@@ -9,6 +9,10 @@ const CROP_OPTIONS: Omit<Parameters<typeof ImagePicker.openCropper>[0], 'path'> 
   mediaType: 'photo',
   cropping: true,
   freeStyleCropEnabled: true,
+  // The crop is scaled to fit inside width × height (aspect kept); left unset, the library uses 200 × 200,
+  // far too small to read a card number or scan a barcode.
+  width: IMAGE_MAX_EDGE,
+  height: IMAGE_MAX_EDGE,
   includeBase64: true,
   forceJpg: true,
   compressImageMaxWidth: IMAGE_MAX_EDGE,
