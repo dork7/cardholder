@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 import { useApp } from '../app/AppProvider';
 import { canAddCard } from '../purchases/limits';
 import { useAppLocked } from '../security/AppLockGate';
+import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
 import { clearShared, copyShared, discardShared } from './sharedFiles';
 import { planShared, setPendingShared, setPendingNoteText, SharedFile } from './sharedIn';
@@ -45,7 +46,7 @@ export function ShareInReceiver() {
     setReceived(null);
     // File shares can carry captions too; preserve the existing document import in that case.
     if (received.files.length === 0) {
-      if (received.text?.trim()) {
+      if (NOTES_ENABLED && received.text?.trim()) {
         setPendingNoteText(received.text);
         router.push('/note/new');
       }

@@ -28,7 +28,7 @@ import { cardMarkdown } from '../../src/cards/cardMarkdown';
 import { addTags, overTagLimit } from '../../src/cards/batch';
 import { removeTagWithUndo } from '../../src/cards/removeTagWithUndo';
 import { hasTag, isId, tagOptions } from '../../src/cards/tags';
-import { MAX_TAGS } from '../../src/config';
+import { MAX_TAGS, NOTES_ENABLED, PEOPLE_ENABLED } from '../../src/config';
 import { AddTagPill, TagPill } from '../../src/ui/TagPill';
 import { TagSheet } from '../../src/ui/TagSheet';
 import { canReadText, readPhotoText } from '../../src/analysis/readPhoto';
@@ -129,7 +129,7 @@ export default function CardView() {
     });
 
   const markdown = cardMarkdown(card, folders);
-  const owner = people.find((person) => person.id === card.personId);
+  const owner = !PEOPLE_ENABLED ? undefined : people.find((person) => person.id === card.personId);
   const linkedNotes = notes.filter((note) => note.documentId === card.id);
   const linkNote = async (noteId: string) => {
     try {
@@ -448,6 +448,7 @@ export default function CardView() {
               <Text selectable style={[styles.markdown, { color: theme.text }]} testID="card-markdown">
                 {markdown}
               </Text>
+              {NOTES_ENABLED && <>
               <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.notes.title}</Text>
               {linkedNotes.map((note) => <Button key={note.id} variant="secondary" label={note.title.trim() || strings.notes.untitled}
                 onPress={() => router.push(`/note-view/${note.id}`)} testID={`linked-note-${note.id}`} />)}
@@ -455,6 +456,7 @@ export default function CardView() {
                 onPress={() => router.push(`/note/new?documentId=${card.id}`)} testID="add-linked-note" />
               <Button variant="secondary" label={strings.notes.linkExistingNote}
                 onPress={() => setLinkingNote(true)} testID="link-existing-note" />
+              </>}
             </ScrollView>
           </Panel>
           <View style={styles.detailsActions}>

@@ -10,7 +10,7 @@ import { addTags, overTagLimit, shouldUnpin, togglePinned } from '../src/cards/b
 import { allTags, isId, sameTag, tagOptions } from '../src/cards/tags';
 import { filterCards, isDocumentSort, isExpiringSoon, sortDocuments, splitPinned } from '../src/cards/listing';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
-import { EXPIRY_SOON_DAYS, MAX_TAGS } from '../src/config';
+import { EXPIRY_SOON_DAYS, MAX_TAGS, NOTES_ENABLED, PEOPLE_ENABLED } from '../src/config';
 import { shareCards } from '../src/share/shareCard';
 import { useConfirmIdShare } from '../src/share/useConfirmIdShare';
 import { strings } from '../src/strings';
@@ -77,11 +77,11 @@ export default function Documents() {
   const present = allTags(cards);
   const tag = (chosen && present.find((t) => sameTag(t, chosen))) || null;
   const [chosenPerson, setChosenPerson] = useState<string | null>(null);
-  const personId = chosenPerson && people.some((person) => person.id === chosenPerson) ? chosenPerson : null;
+  const personId = PEOPLE_ENABLED && chosenPerson && people.some((person) => person.id === chosenPerson) ? chosenPerson : null;
   const byPerson = personId ? cards.filter((card) => card.personId === personId) : cards;
   const searchResults = useDocumentSearch(cards, folders, settledQuery);
   const shown = filterCards(searchResults, { query: '', tag }).filter((card) => !personId || card.personId === personId);
-  const pinnedNotes = notes.filter((note) => note.pinned).map(({ id, title }) => ({ id, title }));
+  const pinnedNotes = !NOTES_ENABLED ? [] : notes.filter((note) => note.pinned).map(({ id, title }) => ({ id, title }));
   const [sort, setSort] = useSavedChoice('gallerySort', isDocumentSort, 'name');
   const [expiringChoice, setExpiringChoice] = useSavedChoice('galleryExpiring', isExpiryChoice, 'off');
   const expiringOnly = expiringChoice === 'on';
@@ -230,7 +230,7 @@ export default function Documents() {
         )}
         {/* Filters sit directly under search, above whatever they filter. */}
         {cards.length > 0 && present.length > 0 && <TagChips tags={present} selected={tag ? [tag] : []} onPress={setChosen} includeAll />}
-        {people.length > 0 && <ChipRow accessibilityLabel={strings.people.person} testID="person-filter"
+        {PEOPLE_ENABLED && people.length > 0 && <ChipRow accessibilityLabel={strings.people.person} testID="person-filter"
           chips={[{ key: 'all', label: strings.people.everyone, selected: personId === null, onPress: () => setChosenPerson(null) },
             ...people.map((person) => ({ key: person.id, label: person.name, selected: personId === person.id,
               onPress: () => setChosenPerson(person.id), testID: `person-filter-${person.id}` }))]} />}
@@ -414,7 +414,7 @@ export default function Documents() {
           <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}>
             <UndoBar undo={undo} />
           </View>
-          <Fab label="Add document or note" onPress={add.open} testID="add-card" />
+          <Fab label={NOTES_ENABLED ? "Add document or note" : "Add document"} onPress={add.open} testID="add-card" />
           {add.sheet}
           <TabBar active="documents" />
         </>

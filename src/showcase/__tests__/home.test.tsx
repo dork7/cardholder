@@ -8,6 +8,9 @@ import { Note } from '../../notes/noteStore';
 import { strings } from '../../strings';
 import { DocumentVisit } from '../documentVisits';
 
+// These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
+jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
+
 let mockCards: Card[];
 let mockNotes: Note[];
 let mockVisits: DocumentVisit[];

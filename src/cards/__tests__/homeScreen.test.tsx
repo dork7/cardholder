@@ -9,6 +9,9 @@ import Home from '../../../app/documents';
 import { FREE_CARD_LIMIT } from '../../config';
 import { strings } from '../../strings';
 
+// These cover notes and people as they work when shown (NOTES_ENABLED / PEOPLE_ENABLED hide them for now).
+jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true, PEOPLE_ENABLED: true }));
+
 let mockCards = [
   makeCard({ id: 'a', name: 'Emirates ID', tags: ['ID'] }),
   makeCard({ id: 'b', name: 'Health insurance', tags: ['Insurance'] }),

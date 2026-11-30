@@ -1,3 +1,9 @@
+// Notes are hidden for now: no tab, add action, shortcut or sections. Their data and screens stay.
+export const NOTES_ENABLED = false;
+// People are hidden for now (owners are tags instead): no People screen, Person field, filter or
+// "belongs to" line. Profiles still create and use a Person behind the scenes. Their data stays.
+export const PEOPLE_ENABLED = false;
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const FREE_CARD_LIMIT = 10;

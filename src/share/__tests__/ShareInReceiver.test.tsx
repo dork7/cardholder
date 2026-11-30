@@ -10,6 +10,9 @@ import { makeStore } from '../../../test/fixtures';
 import { createNoteEditors } from '../../notes/noteEditors';
 import { NoteStore } from '../../notes/noteStore';
 
+// These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
+jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
+
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 const sharedImage = (path: string, fileName: string) => ({ path, mimeType: 'image/jpeg', fileName, size: null, width: null, height: null, duration: null });
 jest.mock('expo-router', () => ({

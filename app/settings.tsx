@@ -4,7 +4,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { backupIsStale } from '../src/backup/autoBackup';
 import { useApp } from '../src/app/AppProvider';
-import { FREE_CARD_LIMIT } from '../src/config';
+import { FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
 import { ProblemsSettings } from '../src/diagnostics/ProblemsSettings';
 import { authenticate, deviceLockAvailable } from '../src/security/deviceAuth';
 import { strings } from '../src/strings';
@@ -132,9 +132,9 @@ export default function SettingsScreen() {
             testID="manage-tags"
           />
         </Section>
-        <Section title={strings.people.title}>
+        {PEOPLE_ENABLED && <Section title={strings.people.title}>
           <Button variant="secondary" label={strings.people.manage} onPress={() => router.push('/people')} testID="manage-people" />
-        </Section>
+        </Section>}
         <Section title={strings.recentlyDeleted.title}>
           <Text style={[styles.caption, { color: theme.muted }]}>{strings.recentlyDeleted.intro}</Text>
           <Button

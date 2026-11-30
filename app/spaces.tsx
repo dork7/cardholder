@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../src/app/AppProvider';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
+import { NOTES_ENABLED } from '../src/config';
 import { findNotes } from '../src/notes/noteStore';
 import { ShowcaseAdd, ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
 import { EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
@@ -15,7 +16,8 @@ import { RADIUS, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
 export default function SpacesScreen() {
-  const { cards, folders, notes } = useApp();
+  const { cards, folders, notes: allNotes } = useApp();
+  const notes = NOTES_ENABLED ? allNotes : [];
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
   const theme = useTheme();
@@ -41,11 +43,11 @@ export default function SpacesScreen() {
         {documents.length ? documents.map((card) => <ShowcaseDocumentRow key={card.id} card={card} />) :
           <EmptySection>{query ? 'No matching documents.' : 'No documents in this space yet.'}</EmptySection>}
       </View>
-      <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
+      {NOTES_ENABLED && <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
         <ShowcaseSectionHeading title="Notes" />
         {spaceNotes.length ? spaceNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} />) :
           <EmptySection>{query ? 'No matching notes.' : 'No notes in this space yet.'}</EmptySection>}
-      </View>
+      </View>}
     </ScrollView>
     <ShowcaseAdd spaceId={selected.id} />
     <TabBar active="spaces" />

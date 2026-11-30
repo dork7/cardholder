@@ -28,7 +28,7 @@ import {
   SaveError,
   SavePlan,
 } from '../../src/cards/editForm';
-import { DEFAULT_REMIND_DAYS, MAX_TAGS, NAME_MAX_LENGTH, PDF_MAX_BYTES, PERSON_NAME_MAX_LENGTH, REMIND_DAY_CHOICES } from '../../src/config';
+import { DEFAULT_REMIND_DAYS, MAX_TAGS, NAME_MAX_LENGTH, PDF_MAX_BYTES, PEOPLE_ENABLED, PERSON_NAME_MAX_LENGTH, REMIND_DAY_CHOICES } from '../../src/config';
 import { parseRemindDays } from '../../src/cards/validate';
 import { personName as parsePersonName, samePersonName } from '../../src/people/names';
 import { dataUri, useCardImage } from '../../src/hooks/useCardImage';
@@ -625,7 +625,7 @@ export default function EditCard() {
                 />
               )}
             </Field>
-            <Field label={strings.people.person}>
+            {PEOPLE_ENABLED && <Field label={strings.people.person}>
               {namingPerson ? <View style={{ gap: 8 }}>
                 <TextInput value={personName} onChangeText={setPersonName} maxLength={PERSON_NAME_MAX_LENGTH} autoFocus autoCorrect={false} autoCapitalize="words"
                   accessibilityLabel={strings.people.name} placeholder={strings.people.name}
@@ -641,7 +641,7 @@ export default function EditCard() {
                   }} testID="person-create" />
                 </View>
               </View> : <ChipRow chips={personChips} accessibilityLabel={strings.people.person} />}
-            </Field>
+            </Field>}
           </Panel>
           <Panel style={styles.group} onLayout={onPanelLayout('expiry')}>
             <ExpiryField
