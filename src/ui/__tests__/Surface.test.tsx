@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { ActionFooter, Panel, Screen } from '../Surface';
 import { TYPE } from '../theme';
 import { Text } from '../Text';
@@ -41,6 +41,17 @@ test('screen content sits in an entrance wrapper and the title is 31', async () 
   await render(<Screen><Text>Inside</Text></Screen>);
   expect(screen.getByTestId('screen-content')).toBeTruthy();
   expect(TYPE.title).toBe(31);
+});
+
+test('Android screen content has no entrance animation so the first FAB tap is hittable', async () => {
+  const original = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+  try {
+    await render(<Screen><Text>Inside</Text></Screen>);
+    expect(screen.getByTestId('screen-content').props.entering).toBeUndefined();
+  } finally {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
+  }
 });
 
 test('an action footer is a translucent page-coloured bar', async () => {
