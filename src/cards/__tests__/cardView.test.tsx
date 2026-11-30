@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
 import { makeCard } from '../../../test/fixtures';
 import CardView from '../../../app/card/[id]';
@@ -524,7 +524,7 @@ describe('show to staff', () => {
     expect(mockScreenOptions.gestureEnabled).toBe(true);
   });
 
-  test('locks the screen to the card: no actions, no Close, no swipe away, no back', async () => {
+  test('Show back closes the full-screen view safely', async () => {
     const back = jest.spyOn(require('react-native').BackHandler, 'addEventListener');
     await render(<CardView />);
     expect(mockScreenOptions.gestureEnabled).toBe(true);
@@ -534,8 +534,22 @@ describe('show to staff', () => {
     }
     expect(mockScreenOptions.gestureEnabled).toBe(false);
     const handler = back.mock.calls.at(-1)?.[1] as () => boolean;
-    expect(handler()).toBe(true); // Android back is swallowed
+    await act(async () => expect(handler()).toBe(true));
+    expect(screen.queryByTestId('staff-view')).toBeNull();
+    expect(screen.getByTestId('close-card')).toBeTruthy();
     back.mockRestore();
+  });
+
+  test('Show rotates in quarter turns and exposes full-width brightness and hold controls, with no tap-to-close', async () => {
+    await render(<CardView />);
+    await fireEvent.press(screen.getByTestId('show-to-staff'));
+    await fireEvent(screen.getByTestId('staff-picture-slot'), 'layout', { nativeEvent: { layout: { width: 300, height: 600 } } });
+    await fireEvent.press(screen.getByTestId('rotate-staff'));
+    expect(StyleSheet.flatten(screen.getByTestId('staff-picture').props.style)).toMatchObject({ width: 600, height: 300, transform: [{ rotate: '90deg' }] });
+    await fireEvent.press(screen.getByTestId('brightness-staff'));
+    expect(screen.getByRole('button', { name: strings.card.fullBrightnessOn })).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('staff-action-buttons').props.style).width).toBe('100%');
+    expect(screen.queryByTestId('close-staff')).toBeNull();
   });
 
   test('a tap on finish only explains; holding it unlocks', async () => {
