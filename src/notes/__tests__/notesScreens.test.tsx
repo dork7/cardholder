@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, AppState, Share } from 'react-native';
+import { Alert, AppState, BackHandler, Share } from 'react-native';
+import { createUndo } from '../../app/undo';
 import { explainReminderPermission } from '../../reminders/scheduler';
 jest.mock('../../reminders/scheduler', () => ({ explainReminderPermission: jest.fn(async () => true) }));
 jest.mock('@react-native-community/datetimepicker', () => ({
@@ -42,12 +43,14 @@ jest.mock('expo-router', () => {
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 let mockCards: { id: string; name: string; tags: string[] }[] = Array(10).fill({ id: 'c', name: 'Document', tags: [] });
 let mockServices: { notes: NoteStore; noteEditors: ReturnType<typeof createNoteEditors> };
-jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, refresh: mockRefresh, cards: mockCards, notes: [], unlocked: false }) }));
+const mockUndo = createUndo();
+jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, refresh: mockRefresh, cards: mockCards, notes: [], unlocked: false, undo: mockUndo }) }));
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 const appState = jest.spyOn(AppState, 'addEventListener');
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockUndo.end();
   appState.mockImplementation(() => ({ remove: jest.fn() }));
   mockId = 'new';
   mockSpace = undefined;
@@ -88,6 +91,33 @@ test('empty Notes has an add action even at the free document limit', async () =
   await fireEvent.press(screen.getByTestId('add-note'));
   await fireEvent.press(screen.getByTestId('showcase-add-note'));
   expect(mockRouter.push).toHaveBeenCalledWith('/note/new');
+});
+
+test('Back exits selection and one Undo puts back all selected notes, including pinned notes', async () => {
+  const back = jest.spyOn(BackHandler, 'addEventListener');
+  try {
+    const { notes } = mockServices;
+    await notes.save('a', { title: 'Trip', body: 'Passport', spaceId: 'travel' });
+    await notes.setTags('a', ['Packing']);
+    await notes.setPinned('a', true);
+    await notes.save('b', { title: 'Home', body: 'Keys', spaceId: 'home' });
+    const before = await notes.list();
+    await render(<NotesScreen />);
+    const trip = await screen.findByTestId('note-a');
+    await fireEvent(trip, 'longPress');
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    await act(async () => expect(back.mock.lastCall?.[1]({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true));
+    expect(screen.queryByTestId('note-selection')).toBeNull();
+    await fireEvent(trip, 'longPress');
+    await fireEvent.press(screen.getByTestId('note-b'));
+    expect(screen.getByText('2 selected')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('delete-selected-notes'));
+    await screen.findByText('Deleted 2 notes');
+    expect(await notes.list()).toEqual([]);
+    await fireEvent.press(screen.getByTestId('undo-button'));
+    await screen.findByTestId('note-a');
+    expect(await notes.list()).toEqual(before);
+  } finally { back.mockRestore(); }
 });
 
 test('list shows pinned first, searches bodies and titles, and distinguishes no results', async () => {

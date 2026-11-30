@@ -35,6 +35,7 @@ export const strings = {
         title: "Couldn't undo",
         body: 'Try again. A deleted document can also be restored from Settings → Recently deleted.',
       },
+      undoNotes: { title: "Couldn't restore every note", body: 'Check Notes for the items that were restored.' },
       undoTag: {
         title: "Couldn't put the tag back",
         body: 'Try adding it again with + Tag.',
@@ -527,6 +528,9 @@ export const strings = {
     open: (title: string) => `Open note: ${title}`,
     remove: 'Delete note',
     deleteTitle: 'Delete this note?',
+    selectedCount: (count: number) => `${count} selected`,
+    deletedSelection: (count: number) => `Deleted ${count} ${plural(count, 'note', 'notes')}`,
+    deleteSelectionFailed: (count: number) => `Couldn't delete ${count} ${plural(count, 'note', 'notes')}`,
     deleteBody: 'This note will be permanently deleted. This cannot be undone.',
     blank: 'Empty notes are discarded when you leave.',
     saving: 'Saving…',
