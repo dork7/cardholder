@@ -88,6 +88,7 @@ export const strings = {
     retry: 'Retry',
   },
   tabs: { home: 'Home', documents: 'Documents', notes: 'Notes', spaces: 'Spaces', settings: 'Settings' },
+  navigation: { pressBackAgain: 'Press back again to exit' },
   home: {
     title: 'Documents',
     subtitle: 'Everything you need, kept close.',
