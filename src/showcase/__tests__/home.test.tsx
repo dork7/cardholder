@@ -54,6 +54,7 @@ test('favorites use pinned thumbnails and track the selected page across a wide 
     makeCard({ id: 'gym', name: 'Gym' }),
   ];
   await render(<Home />);
+  expect(screen.getAllByRole('button', { name: 'Add document or note' })).toHaveLength(1);
 
   const favorites = within(screen.getByTestId('showcase-favorites'));
   expect(favorites.queryByRole('button', { name: 'Gym' })).toBeNull();
@@ -72,6 +73,15 @@ test('favorites use pinned thumbnails and track the selected page across a wide 
   expect(favorites.getByRole('button', { name: 'Show favorite 2' }).props.accessibilityState.selected).toBe(true);
   await fireEvent.press(favorites.getByRole('button', { name: 'Show favorite 1' }));
   expect(favorites.getByRole('button', { name: 'Show favorite 1' }).props.accessibilityState.selected).toBe(true);
+});
+
+test('PDF artwork stays upright and fits its preview slot', async () => {
+  mockCards = [makeCard({ id: 'pdf', pinned: true, vertical: true, pdf: { pageCount: 1, coverPage: 0 } })];
+  mockVisits = [{ id: 'pdf', visitedAt: Date.now() }];
+  await render(<Home />);
+  for (const picture of screen.getAllByTestId('card-picture')) {
+    expect(picture.props.resizeMode).toBe('contain');
+  }
 });
 
 test('Home shows the three latest available visits and two latest notes with activity', async () => {

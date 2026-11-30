@@ -18,7 +18,7 @@ export function DocumentArtwork({ card }: { card: Card }) {
   const uri = useCardImage(card, 'thumb');
   const theme = useTheme();
   return <View style={[styles.artwork, { backgroundColor: theme.showcase.spaces[spaceFor(card.spaceId).id] }]}>
-    {uri ? <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} /> : <RetroIcon name="documents" color={theme.accent} />}
+    {uri ? <CardPicture uri={uri} vertical={card.pdf ? false : card.vertical} resizeMode={card.pdf ? 'contain' : 'cover'} blurPreview={card.blurPreview} /> : <RetroIcon name="documents" color={theme.accent} />}
   </View>;
 }
 

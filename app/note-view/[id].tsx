@@ -50,7 +50,7 @@ export default function NoteDetail() {
       <Text style={{ color: theme.muted }}>Updated {formatAgo(note.updatedAt, Date.now()).toLowerCase()}</Text>
       {note.reminderAt !== undefined && note.reminderAt > Date.now() && <View style={styles.reminder}>
         <RetroIcon name="expiry" size={20} color={theme.accent} />
-        <Text style={{ color: theme.text, flex: 1 }}>{strings.notes.reminderScheduled(new Date(note.reminderAt).toLocaleString())}</Text>
+        <Text style={{ color: theme.text, flex: 1 }}>{strings.notes.reminderScheduled(new Date(note.reminderAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</Text>
       </View>}
       {note.tags.length > 0 && <Text style={{ color: theme.muted }}>{note.tags.join(' · ')}</Text>}
       {linked && <Button label={linked.name || strings.card.unnamed} variant="secondary" onPress={() => router.push(`/card/${linked.id}`)} />}

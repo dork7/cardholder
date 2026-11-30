@@ -50,7 +50,7 @@ test('a future reminder is shown; a past one is not', async () => {
   const at = Date.now() + 86_400_000;
   mockNotes = [note({ reminderAt: at })];
   await render(<NoteDetail />);
-  expect(screen.getByText(strings.notes.reminderScheduled(new Date(at).toLocaleString()))).toBeTruthy();
+  expect(screen.getByText(strings.notes.reminderScheduled(new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })))).toBeTruthy();
 
   await screen.unmount();
   mockNotes = [note({ reminderAt: Date.now() - 1000 })];

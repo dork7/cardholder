@@ -60,7 +60,12 @@ export function createAutoBackup(deps: Dependencies) {
   const save = async (config: AutoBackupConfig, passphrase: string) => {
     const at = now(); // Snapshot start, so edits made during a write still count as new changes.
     const bytes = await encodeBackup(await buildSnapshot(deps.store, at, deps.notes), passphrase);
-    const uri = await destination.write(config.folder, autoBackupName(at), bytes);
+    const baseName = autoBackupName(at);
+    let name = baseName;
+    for (let copy = 2; config.files.some((uri) => uri === name || uri.endsWith(`/${name}`)); copy++) {
+      name = baseName.replace('.cardholder', ` (${copy}).cardholder`);
+    }
+    const uri = await destination.write(config.folder, name, bytes);
     config.files.push(uri);
     config.lastRun = at;
     // Persist ownership before pruning. A failed prune is retried after the next successful save.
