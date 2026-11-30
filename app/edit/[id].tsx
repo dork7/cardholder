@@ -38,7 +38,7 @@ import { checkPhotoQuality, PhotoProblem } from '../../src/images/photoQuality';
 import { canPickPdf, isPdfLocked, PDF_BACK_PAGE, PdfTooLargeError, pickPdf, readPdf, renderCover, renderPdfPage } from '../../src/images/pdf';
 import { discardShared } from '../../src/share/sharedFiles';
 import { takePendingShared } from '../../src/share/sharedIn';
-import { requestReminderPermissionOnce } from '../../src/reminders/scheduler';
+import { explainReminderPermission } from '../../src/reminders/scheduler';
 import { askReplace } from '../../src/ui/askReplace';
 import { askPhotoQuality } from '../../src/ui/askPhotoQuality';
 import { strings } from '../../src/strings';
@@ -426,7 +426,7 @@ export default function EditCard() {
       return;
     }
     if (plan.fields.expiresOn) {
-      await requestReminderPermissionOnce().catch((e) => console.warn('Reminder permission request failed', e));
+      await explainReminderPermission().catch((e) => console.warn('Reminder permission request failed', e));
     }
     await refresh().catch((e) => console.warn('Refresh after save failed', e));
     leave();

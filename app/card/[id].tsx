@@ -1,7 +1,8 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, AppState, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
@@ -64,6 +65,7 @@ export default function CardView() {
   const [rotation, setRotation] = useState(0);
   const [staffSlot, setStaffSlot] = useState<{ width: number; height: number } | null>(null);
   const [fullBrightness, setFullBrightness] = useState(true);
+  const [reminderPermissionDenied, setReminderPermissionDenied] = useState(false);
   const [staffSide, setStaffSide] = useState<'front' | 'back'>('front');
   const [pdfPage, setPdfPage] = useState(0);
   const [holdHint, setHoldHint] = useState(false);
@@ -80,6 +82,16 @@ export default function CardView() {
 
   useMaxBrightness(staff ? fullBrightness : cardBrightness);
   useAllowLandscape();
+  useEffect(() => {
+    if (!cards.some((item) => item.id === id && item.expiresOn)) return;
+    let live = true;
+    const check = () => { void Notifications.getPermissionsAsync().then((value) => {
+      if (live) setReminderPermissionDenied(value.status !== 'granted');
+    }).catch(() => {}); };
+    check();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    return () => { live = false; sub.remove(); };
+  }, [cards, id]);
 
   useEffect(() => {
     if (!staff) return;
@@ -387,6 +399,7 @@ export default function CardView() {
                 {expiryLabel(card, now)}
               </Text>
             </View>}
+            {!!card.expiresOn && reminderPermissionDenied && <LiveText style={{ color: theme.muted }}>{strings.reminders.noAlert}</LiveText>}
             {owner && <Text style={[styles.meta, { color: theme.muted }]}>{strings.people.belongsTo(owner.name)}</Text>}
             {!staff && (
               <View style={styles.tags} testID="card-tags">

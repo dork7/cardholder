@@ -665,6 +665,12 @@ export const strings = {
     failed: "Couldn't open what was shared. Try sharing it again.",
   },
   reminders: {
+    permissionTitle: 'Allow reminders?',
+    permissionBody: 'Doc Keeper needs notification permission to remind you before this expires.',
+    allow: 'Allow',
+    notNow: 'Not now',
+    openSettings: 'Open settings',
+    noAlert: 'This reminder is saved but will not alert until notifications are allowed.',
     title: (name: string, days: number) =>
       days === 0 ? `${name} expires today` : `${name} expires in ${days} ${plural(days, 'day', 'days')}`,
     body: 'Tap to open the document.',
