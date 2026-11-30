@@ -8,7 +8,7 @@ import { sortCards } from './listing';
 import { DAY_MS, DEFAULT_REMIND_DAYS, RECENTLY_DELETED_DAYS } from '../config';
 import { parseRemindDays, toCardText } from './validate';
 import { normalizeTags, sameTag, withLegacyCategory } from './tags';
-import { spaceFor } from '../spaces/spaces';
+import { SpaceId, spaceFor } from '../spaces/spaces';
 import { personName, samePersonName } from '../people/names';
 import { toProfile } from '../profiles/profile';
 import { Card, CardFields, CardPdf, DeletedCard, Folder, ImageChanges, ImageSide, looksVertical, NewCardImages, PdfDocument, Person } from './types';
@@ -51,6 +51,7 @@ export interface CardStore {
   loadPdf(id: string): Promise<string | null>; // base64
   create(fields: CardFields, images: NewCardImages): Promise<Card>;
   update(id: string, fields: CardFields, changes?: ImageChanges): Promise<Card>;
+  setSpace(id: string, spaceId: SpaceId): Promise<void>;
   // Every delete moves the document to Recently deleted; it stays sealed, photos and all, until it is
   // restored or erased. Only current documents are listed, counted or fetched by `get`.
   moveToRecentlyDeleted(id: string): Promise<void>;
@@ -353,6 +354,16 @@ export function createCardStore({
         id,
       ]);
       return next;
+    }),
+
+    setSpace: (id, spaceId) => queueNoteWrite(db, async () => {
+      const row = await getRow(id);
+      if (!row) throw new CardNotFoundError(id);
+      const card = toCard(row);
+      if (spaceFor(card.spaceId).id === spaceId) return;
+      await db.runAsync('UPDATE cards SET payload = ?, updated_at = ? WHERE id = ?', [
+        seal({ ...card, spaceId }), Math.max(now(), card.updatedAt + 1), id,
+      ]);
     }),
 
     moveToRecentlyDeleted(id) {

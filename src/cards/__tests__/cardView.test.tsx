@@ -73,6 +73,7 @@ const mockRestore = jest.fn((_id: string) => Promise.resolve());
 const mockUndo = createUndo();
 const mockOffer = jest.spyOn(mockUndo, 'offer') as jest.SpyInstance<void, [Removal]>;
 const mockSetPinned = jest.fn((_id: string, _pinned: boolean) => Promise.resolve());
+const mockSetSpace = jest.fn(async (_id: string, _space: string) => {});
 const mockUpdate = jest.fn((_id: string, _fields: { tags: string[] }, _images?: unknown) => Promise.resolve());
 const mockServices = {
   store: {
@@ -81,6 +82,7 @@ const mockServices = {
     moveToRecentlyDeleted: (id: string) => mockRemove(id),
     restore: (id: string) => mockRestore(id),
     setPinned: (id: string, pinned: boolean) => mockSetPinned(id, pinned),
+    setSpace: mockSetSpace,
     update: (id: string, fields: { tags: string[] }, images?: unknown) => images === undefined ? mockUpdate(id, fields) : mockUpdate(id, fields, images),
     get: (id: string) => Promise.resolve(mockCards.find((c) => c.id === id) ?? null),
   },
@@ -120,6 +122,24 @@ test('details changes template and saves a new card front', async () => {
 });
 
 const imageUri = (label: string) => screen.getByLabelText(label).props.source?.uri ?? screen.getByLabelText(label).props.source?.[0]?.uri;
+
+test('details shows the current Space and lets you move the document', async () => {
+  mockCards = [makeCard({ id: 'card1', spaceId: 'family' })];
+  const view = await render(<CardView />);
+  await fireEvent.press(screen.getByTestId('view-details'));
+  expect(screen.getByText('Family space')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('more-card'));
+  await fireEvent.press(screen.getByTestId('move-to-space'));
+  expect(screen.getByTestId('assign-space-family').props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('assign-space-travel'));
+  expect(mockSetSpace).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('save-space'));
+  expect(mockSetSpace).toHaveBeenCalledWith('card1', 'travel');
+  expect(mockRefresh).toHaveBeenCalled();
+  mockCards = [makeCard({ id: 'card1', spaceId: 'travel' })];
+  await view.rerender(<CardView />);
+  expect(screen.getByText('Travel space')).toBeTruthy();
+});
 
 test('shows the front and the back of the card', async () => {
   mockCards = [makeCard({ id: 'card1', name: 'Gym', hasBack: true, backAspect: 1.586 })];
@@ -205,6 +225,7 @@ describe('actions', () => {
     const sheet = within(screen.getByTestId('card-more-sheet'));
     expect(sheet.getAllByRole('menuitem').map((b) => b.props.accessibilityLabel)).toEqual([
       strings.card.exportPdf,
+      strings.card.moveToSpace,
       strings.card.edit,
       strings.edit.deleteCard,
     ]);
