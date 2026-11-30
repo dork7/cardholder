@@ -300,6 +300,7 @@ test('checklist boxes toggle from the list, preserving Markdown and ordinary tex
   await mockServices.notes.save('a', { title: 'Packing', body: 'Remember\n- [ ] Passport\n- [x] Keys\nLast line' });
   await render(<NotesScreen />);
   const passport = await screen.findByRole('checkbox', { name: 'Passport' });
+  expect(screen.getByText('1 of 2 checked')).toBeTruthy();
   expect(passport.props.accessibilityState.checked).toBe(false);
   expect(screen.getByRole('checkbox', { name: 'Keys' }).props.accessibilityState.checked).toBe(true);
   await act(async () => fireEvent.press(passport));
@@ -309,11 +310,27 @@ test('checklist boxes toggle from the list, preserving Markdown and ordinary tex
   expect((await mockServices.notes.get('a'))!.body).toBe('Remember\n- [x] Passport\n- [ ] Keys\nLast line');
 });
 
+test('the editor switches text to a checklist and keeps checked state across toggles', async () => {
+  await render(<NoteScreen />);
+  await write('Trip', 'Passport\nKeys');
+  const setChecklist = (enabled: boolean) => fireEvent(screen.getByTestId('note-checklist'), 'valueChange', enabled);
+  await setChecklist(true);
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Passport' }));
+  await setChecklist(false);
+  expect(screen.getByTestId('note-body').props.value).toBe('Passport\nKeys');
+  await fireEvent.changeText(screen.getByTestId('note-body'), 'Keys\nPassport');
+  await setChecklist(true);
+  expect(screen.getByRole('checkbox', { name: 'Passport' }).props.accessibilityState.checked).toBe(true);
+  await act(async () => mockServices.noteEditors.flushAll());
+  expect((await mockServices.notes.list())[0].body).toBe('- [ ] Keys\n- [x] Passport');
+});
+
 test('typed task markers can be toggled in the note and copied as readable Markdown', async () => {
   await render(<NoteScreen />);
   await write('', 'Before\r\n  - [ ] Passport\r\nAfter');
   // Not typing: the checklist shows once, as rows, with no raw Markdown beside it (#45).
   expect(screen.queryByTestId('note-body')).toBeNull();
+  expect(screen.getByTestId('note-checklist').props.value).toBe(true);
   expect(screen.getAllByText('Passport')).toHaveLength(1);
   await fireEvent.press(screen.getByRole('checkbox', { name: 'Passport' }));
   expect(screen.getByTestId('checklist-tick')).toBeTruthy();
