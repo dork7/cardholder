@@ -5,6 +5,17 @@ import { NoteStore } from '../noteStore';
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
+test.each([{ title: 'A', body: '' }, { title: '', body: 'A' }])('a one-character draft is stored before a debounce or background event', async (fields) => {
+  const { notes } = await makeStore();
+  const editor = createNoteEditors(notes).open(null);
+  editor.change(fields);
+  expect(await notes.list()).toEqual([expect.objectContaining({ ...fields, draft: true })]);
+  const reopened = createNoteEditors(notes).open((await notes.list())[0]);
+  await reopened.finish();
+  expect(await notes.list()).toEqual([expect.objectContaining(fields)]);
+  expect((await notes.list())[0].draft).toBeUndefined();
+});
+
 test('autosave creates one note and flushes the latest edit before finishing', async () => {
   const { notes } = await makeStore();
   const editors = createNoteEditors(notes);

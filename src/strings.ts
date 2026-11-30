@@ -485,6 +485,7 @@ export const strings = {
     editTitle: 'Edit note',
     titleLabel: 'Title (optional)',
     bodyLabel: 'Note',
+    draft: 'Draft',
     tags: 'Tags',
     linkedDocument: 'Linked document',
     writeBeforeTagging: 'Write a title or note before adding tags.',

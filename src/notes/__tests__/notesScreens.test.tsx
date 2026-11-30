@@ -90,6 +90,20 @@ test('empty Notes has an add action even at the free document limit', async () =
   expect(mockRouter.push).toHaveBeenCalledWith('/note/new');
 });
 
+test('a saved draft is marked in Notes and opens directly in the editor', async () => {
+  await mockServices.notes.save('draft', { title: '', body: 'A', draft: true });
+  await render(<NotesScreen />);
+  expect(await screen.findByText(strings.notes.draft)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('note-draft'));
+  expect(mockRouter.push).toHaveBeenCalledWith('/note/draft');
+  await screen.unmount();
+  mockId = 'draft';
+  await render(<NoteScreen />);
+  expect((await screen.findByTestId('note-body')).props.value).toBe('A');
+  await act(async () => fireEvent.press(screen.getByTestId('note-done')));
+  expect((await mockServices.notes.get('draft'))?.draft).toBeUndefined();
+});
+
 test('list shows pinned first, searches bodies and titles, and distinguishes no results', async () => {
   await mockServices.notes.save('a', { title: 'Renewal', body: 'First' });
   await mockServices.notes.save('b', { title: '', body: 'Renewal instructions' });

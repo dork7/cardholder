@@ -10,7 +10,7 @@ test.each([false, true])('encrypted notes backup round trip, with documents: %s'
   const a = await makeStore();
   if (withDocument) await a.store.create(fields(), images('doc'));
   await a.notes.save('a', { title: '', body: '  multiline\nnote  ' });
-  await a.notes.save('b', { title: 'Title only', body: '' });
+  await a.notes.save('b', { title: 'Title only', body: '', draft: true });
   await a.notes.setPinned('a', true);
   await a.notes.setReminder('a', 1900000123456);
   const snapshot = await buildSnapshot(a.store, 42, a.notes);
