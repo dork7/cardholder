@@ -88,6 +88,7 @@ export const strings = {
     retry: 'Retry',
   },
   tabs: { home: 'Home', documents: 'Documents', notes: 'Notes', spaces: 'Spaces', settings: 'Settings' },
+  navigation: { pressBackAgain: 'Press back again to exit' },
   home: {
     title: 'Documents',
     subtitle: 'Everything you need, kept close.',
@@ -330,6 +331,9 @@ export const strings = {
     unpin: 'Unpin from home',
     showToStaff: 'Full screen',
     staffHint: 'Shows this document full screen until you hold to finish.',
+    rotate: 'Rotate',
+    fullBrightnessOn: 'Full brightness on',
+    fullBrightnessOff: 'Full brightness off',
     staffDone: 'Hold to finish',
     staffDoneHint: 'Press and hold to unlock the screen.',
     staffHoldReminder: 'Press and hold to finish.',
@@ -661,6 +665,12 @@ export const strings = {
     failed: "Couldn't open what was shared. Try sharing it again.",
   },
   reminders: {
+    permissionTitle: 'Allow reminders?',
+    permissionBody: 'Doc Keeper needs notification permission to remind you before this expires.',
+    allow: 'Allow',
+    notNow: 'Not now',
+    openSettings: 'Open settings',
+    noAlert: 'This reminder is saved but will not alert until notifications are allowed.',
     title: (name: string, days: number) =>
       days === 0 ? `${name} expires today` : `${name} expires in ${days} ${plural(days, 'day', 'days')}`,
     body: 'Tap to open the document.',

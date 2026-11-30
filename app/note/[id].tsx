@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Platform, Pre
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
 import { NoteReminder } from '../../src/notes/NoteReminder';
-import { requestReminderPermissionOnce } from '../../src/reminders/scheduler';
+import { explainReminderPermission } from '../../src/reminders/scheduler';
 import { hasChecklist, NoteBody } from '../../src/notes/NoteBody';
 import { NoteEditor } from '../../src/notes/noteEditors';
 import { isBlankNote, Note, NoteFields } from '../../src/notes/noteStore';
@@ -59,6 +59,7 @@ function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { n
   });
   const [status, setStatus] = useState(editor.status());
   const [reminderAt, setReminderAt] = useState(note?.reminderAt);
+  const [reminderWillNotAlert, setReminderWillNotAlert] = useState(false);
   const [pinned, setPinned] = useState(note?.pinned ?? false);
   const [tags, setTags] = useState(note?.tags ?? []);
   const [namingTag, setNamingTag] = useState(false);
@@ -219,13 +220,15 @@ function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { n
           <NoteReminder value={reminderAt} disabled={busy || isBlankNote(fields)} onSave={async (at) => {
             setBusy(true);
             try {
-              if (at !== null && !(await requestReminderPermissionOnce())) throw new Error('permission-denied');
+              if (at !== null) setReminderWillNotAlert(!(await explainReminderPermission()));
+              else setReminderWillNotAlert(false);
               await editor.flush();
               await services.notes.setReminder(editor.id, at);
               setReminderAt(at ?? undefined);
               await refresh();
             } finally { setBusy(false); }
           }} />
+          {reminderWillNotAlert && <LiveText style={{ color: theme.muted }}>{strings.reminders.noAlert}</LiveText>}
           <View style={styles.secondary}>
             <Button variant="secondary" label={strings.notes.share} onPress={() => transfer('share')}
               disabled={busy || isBlankNote(fields)} testID="note-share" />

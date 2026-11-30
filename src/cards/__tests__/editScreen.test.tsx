@@ -62,7 +62,7 @@ jest.mock('../../app/AppProvider', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../reminders/scheduler', () => ({
-  requestReminderPermissionOnce: () => mockPermission(),
+  explainReminderPermission: () => mockPermission(),
 }));
 // Picking a photo gives the cropped image, plus the whole photo when the crop started cut around the card.
 const mockPickImage = jest.fn(() =>

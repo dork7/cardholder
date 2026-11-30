@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert, AppState, Share } from 'react-native';
-import { requestReminderPermissionOnce } from '../../reminders/scheduler';
-jest.mock('../../reminders/scheduler', () => ({ requestReminderPermissionOnce: jest.fn(async () => true) }));
+import { explainReminderPermission } from '../../reminders/scheduler';
+jest.mock('../../reminders/scheduler', () => ({ explainReminderPermission: jest.fn(async () => true) }));
 jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true, default: (props: unknown) => jest.requireActual('react').createElement(jest.requireActual('react-native').View, props),
   DateTimePickerAndroid: { open: jest.fn() },
@@ -338,21 +338,21 @@ test('a chosen date and time schedules, updates and removes a note reminder', as
   await fireEvent(screen.getByLabelText(strings.notes.reminderDate), 'onChange', { type: 'set' }, tomorrow);
   await fireEvent(screen.getByLabelText(strings.notes.reminderTime), 'onChange', { type: 'set' }, tomorrow);
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderSave)));
-  expect(requestReminderPermissionOnce).toHaveBeenCalledTimes(1);
+  expect(explainReminderPermission).toHaveBeenCalledTimes(1);
   expect((await mockServices.notes.list())[0]).toMatchObject({ reminderAt: tomorrow.getTime() });
   expect(mockRefresh).toHaveBeenCalled();
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderRemove)));
   expect((await mockServices.notes.list())[0].reminderAt).toBeUndefined();
 });
 
-test('denied notifications show help without silently saving a reminder', async () => {
-  jest.mocked(requestReminderPermissionOnce).mockResolvedValueOnce(false);
+test('denied notifications keep the reminder and show inline help', async () => {
+  jest.mocked(explainReminderPermission).mockResolvedValueOnce(false);
   await render(<NoteScreen />);
   await write('', 'Secret');
   await fireEvent.press(screen.getByText(strings.notes.remind));
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderSave)));
-  expect(screen.getByText(strings.notes.reminderDenied)).toBeTruthy();
-  expect((await mockServices.notes.list())[0]?.reminderAt).toBeUndefined();
+  expect(screen.getByText(strings.reminders.noAlert)).toBeTruthy();
+  expect((await mockServices.notes.list())[0]?.reminderAt).toBeDefined();
 });
 
 test('past reminder dates are rejected before permission is requested', async () => {
@@ -362,7 +362,7 @@ test('past reminder dates are rejected before permission is requested', async ()
   await fireEvent(screen.getByLabelText(strings.notes.reminderDate), 'onChange', { type: 'set' }, new Date(2020, 0, 1));
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderSave)));
   expect(screen.getByText(strings.notes.reminderInvalid)).toBeTruthy();
-  expect(requestReminderPermissionOnce).not.toHaveBeenCalled();
+  expect(explainReminderPermission).not.toHaveBeenCalled();
 });
 
 test('a new note starts in Personal and keeps the Space chosen in the editor', async () => {

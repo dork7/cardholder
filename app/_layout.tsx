@@ -1,12 +1,14 @@
 import '../src/backup/androidAutoBackup';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
+import { BackHandler, Platform, ToastAndroid } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLaunchLinks } from '../src/app/useLaunchLinks';
+import { handleAndroidBack } from '../src/app/androidBack';
 import { AppProvider, useApp, useBoot } from '../src/app/AppProvider';
 import { removeModelFiles } from '../src/app/removeModelFiles';
 import { AppLockGate } from '../src/security/AppLockGate';
@@ -53,6 +55,7 @@ function RootNavigator() {
   if (phase.status !== 'ready') return <BootScreen />;
   return (
     <LockedApp>
+      <AndroidBack />
       <StatusBar style={theme.blurTint === 'dark' ? 'light' : 'dark'} />
       <CrashPrompt />
       <Stack
@@ -84,6 +87,29 @@ function RootNavigator() {
        </Stack>
     </LockedApp>
   );
+}
+
+function AndroidBack() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const lastHomeBack = useRef(0);
+  const current = useRef({ pathname, router });
+  current.current = { pathname, router };
+  // Registered once, before any screen's own handler: Android asks the newest handler first, so a
+  // screen's handler (Documents selection, a document's Show view) always runs before this one.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const { pathname: path, router: nav } = current.current;
+      return handleAndroidBack(path, nav.canGoBack(), Date.now(), lastHomeBack, {
+        home: () => nav.replace('/'),
+        hint: () => ToastAndroid.show(strings.navigation.pressBackAgain, ToastAndroid.SHORT),
+        exit: () => BackHandler.exitApp(),
+      });
+    });
+    return () => sub.remove();
+  }, []);
+  return null;
 }
 
 // useApp is only available once boot is ready, so the gate reads it here rather than in RootNavigator.

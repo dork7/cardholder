@@ -117,3 +117,11 @@ test('turning backup off and on in the same folder still keeps only seven files'
 test('an automatic backup is named by its local date and time, like a manual one (#98)', () => {
   expect(autoBackupName(new Date(2026, 10, 22, 9, 5).getTime())).toBe('DocKeeper-auto-2026-11-22-0905.cardholder');
 });
+
+test('two automatic backups in the same minute keep separate names', async () => {
+  const { backup, files } = await setup();
+  await backup.enable('daily', 'picked-folder', 'long enough');
+  await backup.disable();
+  await backup.enable('daily', 'picked-folder', 'long enough');
+  expect([...files.keys()]).toEqual([autoBackupName(40 * DAY), autoBackupName(40 * DAY).replace('.cardholder', ' (2).cardholder')]);
+});

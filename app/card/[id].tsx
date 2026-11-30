@@ -1,13 +1,15 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, AppState, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
 import { useAllowLandscape } from '../../src/hooks/useAllowLandscape';
 import { useMaxBrightness } from '../../src/hooks/useMaxBrightness';
 import { ZoomableImage } from '../../src/ui/ZoomableImage';
+import { sidewaysBox } from '../../src/ui/CardPicture';
 import { Button } from '../../src/ui/Button';
 import { IconButton } from '../../src/ui/IconButton';
 import { ActionSheet } from '../../src/ui/ActionSheet';
@@ -58,9 +60,12 @@ export default function CardView() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
-  // Show to staff: the phone is handed over, so nothing on screen may lead anywhere else until the
-  // owner holds the finish button. Back, swipe-to-dismiss and every action are off.
+  // Show view keeps its own controls and closes back to the document.
   const [staff, setStaff] = useState(show === '1');
+  const [rotation, setRotation] = useState(0);
+  const [staffSlot, setStaffSlot] = useState<{ width: number; height: number } | null>(null);
+  const [fullBrightness, setFullBrightness] = useState(true);
+  const [reminderPermissionDenied, setReminderPermissionDenied] = useState(false);
   const [staffSide, setStaffSide] = useState<'front' | 'back'>('front');
   const [pdfPage, setPdfPage] = useState(0);
   const [holdHint, setHoldHint] = useState(false);
@@ -75,12 +80,25 @@ export default function CardView() {
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const templateView = useRef<ProfileCardView>(null);
 
-  useMaxBrightness(staff || cardBrightness);
+  useMaxBrightness(staff ? fullBrightness : cardBrightness);
   useAllowLandscape();
+  useEffect(() => {
+    if (!cards.some((item) => item.id === id && item.expiresOn)) return;
+    let live = true;
+    const check = () => { void Notifications.getPermissionsAsync().then((value) => {
+      if (live) setReminderPermissionDenied(value.status !== 'granted');
+    }).catch(() => {}); };
+    check();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    return () => { live = false; sub.remove(); };
+  }, [cards, id]);
 
   useEffect(() => {
     if (!staff) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setStaff(false);
+      return true;
+    });
     return () => sub.remove();
   }, [staff]);
 
@@ -267,7 +285,12 @@ export default function CardView() {
         <StatusBar hidden />
         <StaffWindow>
           <View style={[styles.staff, landscape && styles.staffLandscape, { backgroundColor: theme.counterBg }]} testID="staff-view">
-            <View style={styles.fill}>
+            <View style={styles.fill} testID="staff-picture-slot" onLayout={(event) => {
+              const { width, height } = event.nativeEvent.layout;
+              setStaffSlot((old) => old?.width === width && old.height === height ? old : { width, height });
+            }}>
+            <View style={[rotation % 180 === 0 || !staffSlot ? styles.fill : [styles.turnedStaff, sidewaysBox(staffSlot)],
+              { transform: [{ rotate: `${rotation}deg` }] }]} testID="staff-picture">
             {card.pdf ? (
               <PdfPager pdfBase64={pdf} pageCount={card.pdf.pageCount} name={displayName(card)} initialPage={pdfPage} onPageChange={setPdfPage} showPageNumber={false} />
             ) : (
@@ -277,6 +300,7 @@ export default function CardView() {
                 accessibilityLabel={strings.card.imageLabel(displayName(card), strings.card[staffSide])}
               />
             )}
+            </View>
             </View>
             {/* Sideways the label and buttons get a column beside the card, never over it or off screen (#95). */}
             <View pointerEvents="box-none" testID="staff-controls" style={landscape
@@ -288,7 +312,10 @@ export default function CardView() {
                   {strings.card.staffHoldReminder}
                 </LiveText>
               )}
-              <View style={styles.staffControls}>
+              <View style={styles.staffControls} testID="staff-action-buttons">
+                <Button variant="secondary" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
+                <Button variant="secondary" label={fullBrightness ? strings.card.fullBrightnessOff : strings.card.fullBrightnessOn}
+                  onPress={() => setFullBrightness((value) => !value)} testID="brightness-staff" />
                 {!card.pdf && card.hasBack && (
                   <Button
                     variant="secondary"
@@ -372,6 +399,7 @@ export default function CardView() {
                 {expiryLabel(card, now)}
               </Text>
             </View>}
+            {!!card.expiresOn && reminderPermissionDenied && <LiveText style={{ color: theme.muted }}>{strings.reminders.noAlert}</LiveText>}
             {owner && <Text style={[styles.meta, { color: theme.muted }]}>{strings.people.belongsTo(owner.name)}</Text>}
             {!staff && (
               <View style={styles.tags} testID="card-tags">
@@ -545,7 +573,7 @@ export default function CardView() {
 
 // Full screen's own window on iOS. On Android a Modal is a separate window, where hiding the
 // status bar from this screen has no effect (#44), so it fills this screen instead: the route is
-// headerless and the hardware back button is swallowed while it shows.
+// headerless and hardware back closes Show mode.
 function StaffWindow({ children }: { children: ReactNode }) {
   if (Platform.OS === 'android') return <View style={StyleSheet.absoluteFill} testID="staff-modal">{children}</View>;
   return (
@@ -556,7 +584,7 @@ function StaffWindow({ children }: { children: ReactNode }) {
       supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={() => { /* Only holding Finish may leave staff mode. */ }}
+      onRequestClose={() => { /* iOS has no hardware back button. */ }}
     >
       {children}
     </Modal>
@@ -566,10 +594,11 @@ function StaffWindow({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   templateCapture: { position: 'absolute', top: -10000 },
   staff: { flex: 1, padding: 0, overflow: 'hidden' },
-  staffControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
-  staffOverlay: { position: 'absolute', alignItems: 'flex-end', gap: 8 },
+  staffControls: { width: '100%', gap: 8 },
+  staffOverlay: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   staffLandscape: { flexDirection: 'row' },
   fill: { flex: 1 },
+  turnedStaff: { position: 'absolute' },
   staffSide: { width: 220, paddingStart: 8, justifyContent: 'flex-end', alignItems: 'stretch', gap: 8 },
   screenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   screenTitle: { fontSize: TYPE.body, fontWeight: '700' },

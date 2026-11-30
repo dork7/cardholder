@@ -66,10 +66,9 @@ export default function Home() {
         <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>Your private space</Text>
       </View>
       <ShowcaseIcon icon="search" label="Search documents" onPress={() => router.replace('/documents?search=1')} />
-      <ShowcaseIcon icon="plus" label={NOTES_ENABLED ? "Add document or note" : "Add document"} onPress={add.open} />
       <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </View>
-    <ScrollView contentContainerStyle={styles.content} testID="showcase-home">
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: clearance + 72 }]} testID="showcase-home">
       {pdfBackfill && <View style={styles.panel}>
         <Text style={{ color: theme.text }}>{strings.home.backfillProgress(pdfBackfill.done, pdfBackfill.total)}</Text>
         <Button variant="secondary" label={strings.common.cancel} onPress={stopPdfBackfill} testID="backfill-cancel" />
@@ -175,7 +174,7 @@ const styles = StyleSheet.create({
   brandDot: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
   brand: { flex: 1, minWidth: 0 },
   brandName: { fontWeight: '700', fontSize: TYPE.section, letterSpacing: -0.4 },
-  content: { padding: PAGE_INSET, paddingTop: 0, paddingBottom: 88, gap: 16, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
+  content: { padding: PAGE_INSET, paddingTop: 0, gap: 16, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
   panel: { borderRadius: RADIUS.lg, borderWidth: 1, padding: 16, gap: 4 },
   favorites: { borderRadius: RADIUS.lg, overflow: 'hidden', paddingTop: 16, paddingBottom: 5, gap: 12 },
   favoriteHeading: { paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
