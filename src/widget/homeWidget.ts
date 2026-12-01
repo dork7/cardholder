@@ -8,7 +8,19 @@ import { strings } from '../strings';
 import { formatDate, fromIsoDate } from '../time/dates';
 
 // The Android home screen widget (modules/home-widget). On iOS, and in builds before it, nothing.
-const native = requireOptionalNativeModule<{ update(json: string): void }>('HomeWidget');
+const native = requireOptionalNativeModule<{
+  update(json: string): void;
+  isHomePinSupported?(): boolean;
+  requestHomePin?(): Promise<boolean>;
+}>('HomeWidget');
+
+export function isHomePinSupported(): boolean {
+  return native?.isHomePinSupported?.() ?? false;
+}
+
+export async function requestHomePin(): Promise<boolean> {
+  return await native?.requestHomePin?.() ?? false;
+}
 
 export interface WidgetCard {
   id: string;

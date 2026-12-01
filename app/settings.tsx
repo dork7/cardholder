@@ -6,6 +6,7 @@ import { backupIsStale } from '../src/backup/autoBackup';
 import { useApp } from '../src/app/AppProvider';
 import { FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
 import { ProblemsSettings } from '../src/diagnostics/ProblemsSettings';
+import { WidgetSettings } from '../src/widget/WidgetSettings';
 import { authenticate, deviceLockAvailable } from '../src/security/deviceAuth';
 import { strings } from '../src/strings';
 import { showError } from '../src/ui/errorAlert';
@@ -165,6 +166,7 @@ export default function SettingsScreen() {
           {Platform.OS === 'android' && <Button variant="secondary" label={strings.autoBackup.title} onPress={() => router.push('/auto-backup')} />}
         </Section>
         {canSelfUpdate && <UpdateSection />}
+        {Platform.OS === 'android' && <Section title={strings.widget.title}><WidgetSettings /></Section>}
         <Section title={strings.report.title}>
           <ProblemsSettings />
         </Section>

@@ -388,6 +388,9 @@ export const strings = {
   },
   // The widget's own fixed text (Locked, the empty message) is in modules/home-widget's res/values.
   widget: {
+    title: 'Widget',
+    addToHome: 'Add to home screen',
+    addManually: 'Touch and hold an empty area on your home screen, open Widgets, and choose Doc Keeper.',
     expired: (date: string) => `Expired ${date}`,
   },
   update: {
