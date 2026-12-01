@@ -8,7 +8,7 @@ import { useAppLocked } from '../security/AppLockGate';
 import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
 import { clearShared, copyShared, discardShared } from './sharedFiles';
-import { planShared, setPendingShared, setPendingNoteText, SharedFile } from './sharedIn';
+import { fileKind, planShared, setPendingBatch, setPendingShared, setPendingNoteText, SharedFile } from './sharedIn';
 
 // Listens for text, photos and PDFs shared to Doc Keeper and opens a new note or document. Draws nothing.
 // With the app lock up, the share waits underneath until the phone's own lock says yes.
@@ -59,6 +59,19 @@ export function ShareInReceiver() {
       Alert.alert(strings.shareIn.tooMany);
       return;
     }
+    if (plan.kind === 'batch') {
+      discardShared(received.files.filter((file) => !fileKind(file)).map((file) => file.path));
+      void Promise.allSettled(plan.files.map((file) => copyShared([file]))).then((results) => {
+        const copies = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+        if (!copies.length) {
+          Alert.alert(strings.shareIn.failed);
+          return;
+        }
+        setPendingBatch(copies, received.files.length - copies.length);
+        router.push('/batch-add');
+      });
+      return;
+    }
     // At the free limit the purchase screen shows instead, and what was shared is let go.
     if (!canAddCard(cards.length, unlocked)) {
       discardShared(handedOver);
@@ -68,7 +81,7 @@ export function ShareInReceiver() {
     copyShared(received.files)
       .then((copies) => {
         const ours = planShared(copies);
-        if (!ours) return discardShared(copies.map((c) => c.path));
+        if (!ours || ours.kind === 'batch') return discardShared(copies.map((c) => c.path));
         setPendingShared(ours);
         router.push('/edit/new');
       })

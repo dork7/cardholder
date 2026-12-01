@@ -1,0 +1,306 @@
+import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { readPhotoText } from '../src/analysis/readPhoto';
+import { useApp } from '../src/app/AppProvider';
+import { indexPdfAfterSave } from '../src/cards/readBackfill';
+import { CARD_LIMIT_ENABLED, FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
+import { dataUri } from '../src/hooks/useCardImage';
+import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
+import { readPdf, renderCover } from '../src/images/pdf';
+import { checkPhotoQuality } from '../src/images/photoQuality';
+import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
+import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
+import { SpaceField } from '../src/spaces/SpaceField';
+import { spaceFor } from '../src/spaces/spaces';
+import { strings } from '../src/strings';
+import { askPhotoQuality } from '../src/ui/askPhotoQuality';
+import { BottomSheet } from '../src/ui/BottomSheet';
+import { Button } from '../src/ui/Button';
+import { sidewaysBox } from '../src/ui/CardPicture';
+import { ChipRow } from '../src/ui/ChipRow';
+import { Field, useInputStyle } from '../src/ui/Field';
+import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
+import { LiveText } from '../src/ui/LiveText';
+import { RetroIcon } from '../src/ui/RetroIcon';
+import { Panel, Screen } from '../src/ui/Surface';
+import { Text } from '../src/ui/Text';
+import { RADIUS, TYPE, useTheme } from '../src/ui/theme';
+
+const s = strings.batchAdd;
+
+export default function BatchAddScreen() {
+  const { space } = useLocalSearchParams<{ space?: string }>();
+  const router = useRouter();
+  const navigation = useNavigation();
+  const { cards, services, unlocked, people = [], refresh } = useApp();
+  const theme = useTheme();
+  const inputStyle = useInputStyle();
+  const width = Math.max(1, useWindowDimensions().width - 32);
+  const pager = useRef<FlatList<BatchItem>>(null);
+  const owned = useRef(new Set<string>());
+  const leaving = useRef(false);
+  const mounted = useRef(false);
+  const working = useRef(false);
+  const [defaults, setDefaults] = useState<BatchDefaults>(() => ({ tags: '', personId: null, spaceId: spaceFor(space).id }));
+  const initialDefaults = useRef(defaults);
+  const [items, setItems] = useState<BatchItem[]>([]);
+  const [selected, setSelected] = useState(0);
+  const [editingDefaults, setEditingDefaults] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [message, setMessage] = useState<string>();
+  const current = items[selected];
+  const allowed = !CARD_LIMIT_ENABLED || unlocked ? items.length : Math.min(items.length, Math.max(0, FREE_CARD_LIMIT - cards.length));
+
+  useEffect(() => {
+    mounted.current = true;
+    const incoming = takePendingBatch();
+    const paths = owned.current;
+    if (incoming) {
+      for (const file of incoming.files) paths.add(file.path);
+      setItems(incoming.files.map((file) => batchItem(file, initialDefaults.current)));
+      if (incoming.failed) setMessage(s.unreadable(incoming.failed));
+    }
+    return () => {
+      mounted.current = false;
+      for (const path of paths) discardFile(path);
+      paths.clear();
+    };
+  }, []);
+
+  usePreventRemove(items.length > 0 || busy, ({ data }) => {
+    if (leaving.current) navigation.dispatch(data.action);
+    else if (!working.current) Alert.alert(s.leave, s.leaveBody, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: strings.common.delete, style: 'destructive', onPress: () => {
+        leaving.current = true;
+        navigation.dispatch(data.action);
+      } },
+    ]);
+  });
+
+  const run = async (action: () => Promise<void>) => {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch {
+      if (mounted.current) setMessage(s.failed);
+    } finally {
+      working.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
+
+  const own = (files: readonly SharedFile[]) => {
+    for (const file of files) {
+      if (mounted.current) owned.current.add(file.path);
+      else discardFile(file.path);
+    }
+    return mounted.current;
+  };
+  const discard = (path: string) => {
+    if (owned.current.delete(path)) discardFile(path);
+  };
+  const update = (path: string, updateItem: (item: BatchItem) => BatchItem) => {
+    setItems((previous) => previous.map((item) => item.file.path === path ? updateItem(item) : item));
+  };
+  const goTo = (index: number, animated: boolean) => {
+    setSelected(index);
+    pager.current?.scrollToOffset({ offset: width * index, animated });
+  };
+  const choose = (photos = false) => run(async () => {
+    const { files, failed: unavailable } = photos ? await pickBatchPhotos() : { files: await pickBatchFiles(true), failed: 0 };
+    if (!own(files)) return;
+    setItems((previous) => {
+      const paths = new Set(previous.map((item) => item.file.path));
+      return [...previous, ...files.filter((file) => !paths.has(file.path)).map((file) => batchItem(file, defaults))];
+    });
+    if (unavailable) setMessage(s.unreadable(unavailable));
+  });
+  const replace = (item: BatchItem, camera = false) => run(async () => {
+    const path = camera ? await takePhoto() : null;
+    const files = camera ? path ? [{ path, mimeType: 'image/jpeg' }] : [] : await pickBatchFiles(false);
+    if (!own(files) || !files.length) return;
+    const [file] = files;
+    discard(item.file.path);
+    update(item.file.path, (previous) => ({ ...previous, file, cropped: null, rotation: 0 }));
+  });
+  const remove = (item: BatchItem) => {
+    discard(item.file.path);
+    setItems((previous) => previous.filter((entry) => entry.file.path !== item.file.path));
+    goTo(Math.min(selected, Math.max(0, items.length - 2)), false);
+  };
+  const useBothSides = () => {
+    const paths = items.map((item) => item.file.path);
+    for (const path of paths) owned.current.delete(path);
+    setPendingShared({ kind: 'photos', paths });
+    leaving.current = true;
+    router.replace(space ? `/edit/new?space=${space}` : '/edit/new');
+  };
+  const save = () => run(async () => {
+    setMessage(s.progress(0, items.length));
+    const result = await saveBatch(services.store, items, unlocked, (done) => setMessage(s.progress(done, items.length)), batchImages,
+      async (image) => {
+        const problem = await checkPhotoQuality(image.jpegBase64).catch(() => null);
+        return !problem || await askPhotoQuality(problem, 'front', false) === 'keep';
+      });
+    const retained = items.filter((item, index) => {
+      if (index >= result.attempted || result.failed.has(item.file.path)) return true;
+      owned.current.delete(item.file.path);
+      return false;
+    });
+    setItems(retained);
+    goTo(0, false);
+    setFailed(result.failed);
+    const summary = s.results(result.saved.length, retained.length);
+    setMessage(summary);
+    await refresh().catch(() => {});
+    void (async () => {
+      for (const card of result.saved) {
+        if (card.pdf) await indexPdfAfterSave(services.store, card, readPhotoText, refresh).catch(() => {});
+      }
+    })();
+    if (!retained.length) {
+      leaving.current = true;
+      Alert.alert(summary);
+      router.back();
+    }
+  });
+
+  return <Screen>
+    <KeyboardAvoid>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {!!items.length && <>
+          <Text accessibilityRole="header" style={styles.heading}>{s.review}</Text>
+          <Text style={{ color: theme.muted }}>{s.position(selected + 1, items.length)}</Text>
+          <FlatList horizontal pagingEnabled ref={pager} data={items} scrollEnabled={!busy} keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false} keyExtractor={(item) => item.file.path} extraData={selected}
+            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+            onMomentumScrollEnd={(event) => setSelected(Math.max(0, Math.min(items.length - 1, Math.round(event.nativeEvent.contentOffset.x / width))))}
+            renderItem={({ item, index }) => <FilePreview item={item} active={index === selected} width={width} />} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} keyboardShouldPersistTaps="handled">
+            {items.map((item, index) => <Pressable key={item.file.path} accessibilityRole="button"
+              accessibilityLabel={item.name || s.position(index + 1, items.length)} testID={`batch-item-${index}`}
+              accessibilityState={{ selected: index === selected, disabled: busy }} disabled={busy} onPress={() => goTo(index, true)}
+              style={[styles.tile, { backgroundColor: index === selected ? theme.bannerBg : theme.surface, borderColor: index === selected ? theme.accent : theme.border }]}>
+              {fileKind(item.file) === 'photo'
+                ? <Image source={{ uri: item.cropped ? dataUri(item.cropped.thumbJpegBase64) : item.file.path }} style={styles.thumbnail} resizeMode="contain" />
+                : <RetroIcon name="pdf" color={theme.muted} />}
+              <Text numberOfLines={1} style={{ fontSize: TYPE.caption }}>{item.name || index + 1}</Text>
+            </Pressable>)}
+          </ScrollView>
+        </>}
+        {current && <Panel style={styles.group}>
+          <Field label={s.name}>
+            <TextInput value={current.name} onChangeText={(name) => update(current.file.path, (item) => ({ ...item, name }))}
+              editable={!busy} accessibilityLabel={s.name} style={inputStyle} testID="batch-name" />
+          </Field>
+          <BatchFields value={current} people={people} disabled={busy}
+            onChange={(values) => update(current.file.path, (item) => ({ ...item, ...values }))} />
+          {failed.has(current.file.path) && <LiveText style={{ color: theme.danger }}>{s.failed}</LiveText>}
+          <View style={styles.actions}>
+            {fileKind(current.file) === 'photo' && <>
+              <Button variant="secondary" label={s.crop} disabled={busy} onPress={() => run(async () => {
+                const cropped = await cropBatchPhoto(current);
+                if (cropped) update(current.file.path, (item) => ({ ...item, cropped, rotation: 0 }));
+              })} />
+              <Button variant="secondary" label={s.rotate} disabled={busy} onPress={() => update(current.file.path, (item) => ({ ...item, rotation: (item.rotation + 90) % 360 }))} />
+              {canTakePhoto && <Button variant="secondary" label={strings.edit.takePhoto} disabled={busy} onPress={() => replace(current, true)} />}
+            </>}
+            <Button variant="secondary" label={s.replace} disabled={busy} onPress={() => replace(current)} />
+          </View>
+          <Button variant="danger" label={s.remove} disabled={busy} onPress={() => remove(current)} />
+        </Panel>}
+        <Button label={s.choose} variant={items.length ? 'secondary' : 'primary'} disabled={busy} onPress={() => choose()} testID="batch-choose" />
+        <Button label={s.photoLibrary} variant="secondary" disabled={busy} onPress={() => choose(true)} />
+        {!!items.length && <Button variant="secondary" label={s.defaults} disabled={busy} onPress={() => setEditingDefaults(true)} />}
+        {items.length === 2 && items.every((item) => fileKind(item.file) === 'photo' && !item.cropped && !item.rotation)
+          && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
+        {allowed < items.length && <LiveText style={{ color: theme.muted }}>{s.limit(allowed, items.length)}</LiveText>}
+        {!!message && <LiveText style={{ color: theme.text }} testID="batch-status">{message}</LiveText>}
+        {items.length > 0 && (allowed === 0
+          ? <Button label={s.unlock} disabled={busy} onPress={() => router.push('/paywall')} />
+          : <Button label={s.save} disabled={busy} onPress={save} testID="batch-save" />)}
+      </ScrollView>
+    </KeyboardAvoid>
+    {editingDefaults && <DefaultsSheet defaults={defaults} people={people} close={() => setEditingDefaults(false)} apply={(values) => {
+      setDefaults(values);
+      setItems((previous) => previous.map((item) => ({ ...item, ...values })));
+      setEditingDefaults(false);
+    }} />}
+  </Screen>;
+}
+
+function DefaultsSheet({ defaults, people, close, apply }: {
+  defaults: BatchDefaults;
+  people: { id: string; name: string }[];
+  close(): void;
+  apply(values: BatchDefaults): void;
+}) {
+  const [value, setValue] = useState(defaults);
+  return <BottomSheet visible title={s.defaults} onClose={close}>
+    <BatchFields value={value} people={people} onChange={setValue} />
+    <Button variant="secondary" label={strings.common.cancel} onPress={close} />
+    <Button label={s.apply} onPress={() => apply(value)} />
+  </BottomSheet>;
+}
+
+function BatchFields({ value, onChange, people, disabled }: {
+  value: BatchDefaults;
+  onChange(values: BatchDefaults): void;
+  people: readonly { id: string; name: string }[];
+  disabled?: boolean;
+}) {
+  const inputStyle = useInputStyle();
+  return <>
+    <Field label={strings.tagsScreen.title} hint={s.tagHint}>
+      <TextInput value={value.tags} onChangeText={(tags) => onChange({ tags, personId: value.personId, spaceId: value.spaceId })}
+        editable={!disabled} accessibilityLabel={strings.tagsScreen.title} style={inputStyle} testID="batch-tags" />
+    </Field>
+    {!disabled && <>
+      {PEOPLE_ENABLED && <Field label={strings.people.person}>
+        <ChipRow accessibilityLabel={strings.people.person} chips={[{ id: 'none', name: strings.people.none }, ...people].map(({ id, name }) => {
+          const personId = id === 'none' ? null : id;
+          return { key: id, label: name, selected: personId === value.personId, onPress: () => onChange({ tags: value.tags, personId, spaceId: value.spaceId }) };
+        })} />
+      </Field>}
+      <SpaceField value={value.spaceId} onChange={(spaceId) => onChange({ tags: value.tags, personId: value.personId, spaceId })} />
+    </>}
+  </>;
+}
+
+function FilePreview({ item, active, width }: { item: BatchItem; active: boolean; width: number }) {
+  const theme = useTheme();
+  const [cover, setCover] = useState<{ path: string; uri: string } | null>(null);
+  const pdf = fileKind(item.file) === 'pdf';
+  useEffect(() => {
+    if (!pdf || !active) return;
+    let live = true;
+    void readPdf(item.file.path).then(renderCover).then((image) => {
+      if (live) setCover({ path: item.file.path, uri: dataUri(image.thumbJpegBase64) });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [item.file.path, pdf, active]);
+  const uri = pdf ? cover?.path === item.file.path ? cover.uri : null :
+    item.cropped ? dataUri(item.cropped.thumbJpegBase64) : item.file.path;
+  const box = item.rotation % 180 === 90 ? { position: 'absolute' as const, ...sidewaysBox({ width, height: PREVIEW_HEIGHT }) } : StyleSheet.absoluteFill;
+  return <View style={[styles.preview, { width, backgroundColor: theme.surface }]}>
+    {uri ? <Image source={{ uri }} style={[box, { transform: [{ rotate: `${item.rotation}deg` }] }]} resizeMode="contain" />
+      : <RetroIcon name="pdf" size={40} color={theme.muted} />}
+  </View>;
+}
+
+const PREVIEW_HEIGHT = 208;
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 12, paddingBottom: 24 },
+  group: { padding: 16, gap: 12 },
+  heading: { fontSize: TYPE.section, fontWeight: '700' },
+  preview: { height: PREVIEW_HEIGHT, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: RADIUS.sm },
+  strip: { gap: 8 },
+  tile: { width: 84, minHeight: 64, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: RADIUS.sm },
+  thumbnail: { width: 72, height: 40 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});

@@ -22,6 +22,7 @@ export function useShowcaseAdd(spaceId?: SpaceId) {
     sheet: <ActionSheet visible={visible} title="Add to your library" onClose={() => setVisible(false)} testID="showcase-add"
       actions={[
         { key: 'document', icon: 'pdf', label: strings.home.addCard, onPress: () => router.push(canAddCard(cards.length, unlocked) ? `/edit/new${suffix}` : '/paywall'), testID: 'showcase-add-document' },
+        { key: 'batch', icon: 'pdf', label: strings.batchAdd.title, onPress: () => router.push(`/batch-add${suffix}`), testID: 'showcase-add-batch' },
         { key: 'profile', icon: 'profile', label: strings.profiles.add, onPress: () => router.push(canAddCard(cards.length, unlocked) ? `/profile/new${suffix}` : '/paywall'), testID: 'showcase-add-profile' },
         ...(NOTES_ENABLED ? [{ key: 'note', icon: 'edit' as const, label: strings.notes.add, onPress: () => router.push(`/note/new${suffix}`), testID: 'showcase-add-note' }] : []),
       ]} />,
