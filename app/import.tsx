@@ -1,14 +1,13 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
 import { BackupError, BackupSnapshot, decodeBackup, looksLikeBackup } from '../src/backup/backupFile';
-import { applySnapshot, ImportMode } from '../src/backup/backupService';
+import { applySnapshot, findRestoreConflicts, RestoreConflict } from '../src/backup/backupService';
 import { recordExport } from '../src/backup/lastExport';
 import { strings } from '../src/strings';
-import { formatDate } from '../src/time/dates';
 import { Button } from '../src/ui/Button';
 import { Field, useInputStyle } from '../src/ui/Field';
 import { Panel, Screen } from '../src/ui/Surface';
@@ -20,7 +19,7 @@ import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 type Step =
   | { kind: 'pick' }
   | { kind: 'unlock'; fileName: string; bytes: Uint8Array }
-  | { kind: 'choose'; snapshot: BackupSnapshot };
+  | { kind: 'choose'; snapshot: BackupSnapshot; conflicts: RestoreConflict[] };
 
 export default function ImportScreen() {
   const { services, refresh } = useApp();
@@ -31,6 +30,8 @@ export default function ImportScreen() {
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const working = useRef(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   const pickFile = async () => {
     setError(null);
@@ -62,29 +63,12 @@ export default function ImportScreen() {
     }
   };
 
-  const unlock = async () => {
-    if (step.kind !== 'unlock' || passphrase.length === 0 || busy) return;
-    setBusy(true);
-    setError(null);
+  const restore = async (snapshot: BackupSnapshot, replacements: ReadonlySet<string>) => {
     try {
-      const snapshot = await decodeBackup(step.bytes, passphrase);
-      setPassphrase('');
-      setStep({ kind: 'choose', snapshot });
-    } catch (e) {
-      setError(e instanceof BackupError ? strings.import.errors[e.code] : strings.import.failed);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const apply = async (mode: ImportMode) => {
-    if (step.kind !== 'choose' || busy) return;
-    setBusy(true);
-    try {
-      const result = await applySnapshot(services.store, step.snapshot, mode, services.notes);
+      const result = await applySnapshot(services.store, snapshot, replacements, services.notes);
       // A restored phone already has a backup: the file we just imported.
       if ((await services.settings.getNumber('lastExportAt')) === null) {
-        await recordExport(services.settings, step.snapshot.exportedAt);
+        await recordExport(services.settings, snapshot.exportedAt);
       }
       await refresh();
       Alert.alert(strings.import.done(result.added, result.skipped, result.notesAdded, result.notesSkipped));
@@ -93,16 +77,48 @@ export default function ImportScreen() {
       else router.replace('/');
     } catch (e) {
       console.warn('Import failed', e);
-      setBusy(false);
       Alert.alert(strings.import.failed);
     }
   };
 
-  const confirmReplace = () =>
-    Alert.alert(strings.import.replaceConfirmTitle, strings.import.replaceConfirmBody, [
-      { text: strings.common.cancel, style: 'cancel' },
-      { text: strings.import.replace, style: 'destructive', onPress: () => apply('replace') },
-    ]);
+  const run = async (action: () => Promise<void>) => {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  };
+
+  const unlock = () => {
+    if (step.kind !== 'unlock' || passphrase.length === 0) return;
+    return run(async () => {
+      try {
+        const snapshot = await decodeBackup(step.bytes, passphrase);
+        const conflicts = await findRestoreConflicts(services.store, snapshot, services.notes);
+        if (conflicts.length) {
+          setPassphrase('');
+          setSelected(new Set());
+          setStep({ kind: 'choose', snapshot, conflicts });
+        } else {
+          await restore(snapshot, new Set());
+        }
+      } catch (e) {
+        setError(e instanceof BackupError ? strings.import.errors[e.code] : strings.import.failed);
+      }
+    });
+  };
+
+  const toggleReplacement = (key: string) => setSelected((previous) => {
+    const next = new Set(previous);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
 
   const busyRow = (
     <View style={styles.busy}>
@@ -149,28 +165,26 @@ export default function ImportScreen() {
 
           {step.kind === 'choose' && (
             <>
-              <Panel style={styles.group}>
-                <Text style={[styles.body, { color: theme.text }]} testID="import-summary">
-                  {strings.import.summary(step.snapshot.cards.length, formatDate(step.snapshot.exportedAt), step.snapshot.notes?.length ?? 0)}
-                </Text>
-              </Panel>
               {busy ? (
                 busyRow
               ) : (
                 <>
-                  <View style={styles.option}>
-                    <Button label={strings.import.merge} onPress={() => apply('merge')} accessibilityHint={strings.import.mergeHint} />
-                    <Text style={[styles.hint, { color: theme.muted }]}>{strings.import.mergeHint}</Text>
-                  </View>
-                  <View style={styles.option}>
-                    <Button
-                      variant="danger"
-                      label={strings.import.replace}
-                      onPress={confirmReplace}
-                      accessibilityHint={strings.import.replaceHint}
-                    />
-                    <Text style={[styles.hint, { color: theme.muted }]}>{strings.import.replaceHint}</Text>
-                  </View>
+                  <Text style={[styles.body, { color: theme.text }]}>{strings.import.conflictHint}</Text>
+                  <Button variant="secondary" label={strings.import.replaceAll} onPress={() => setSelected(new Set(step.conflicts.map(({ key }) => key)))} />
+                  {step.conflicts.map(({ key, kind, currentName, backupName }) => (
+                    <Panel style={styles.group} key={key}>
+                      <Text style={styles.body}>{strings.import.conflictNames(strings.import.conflictKind[kind], currentName, backupName)}</Text>
+                      <Button
+                        variant="secondary"
+                        label={selected.has(key) ? strings.import.keepCurrent : strings.import.replaceOne}
+                        accessibilityLabel={selected.has(key) ? strings.import.keepNamed(currentName) : strings.import.replaceNamed(currentName)}
+                        onPress={() => toggleReplacement(key)}
+                      />
+                    </Panel>
+                  ))}
+                  {selected.size > 0 && <Text style={[styles.body, { color: theme.danger }]}>{strings.import.replacementWarning(selected.size)}</Text>}
+                  <Button variant="secondary" label={strings.common.cancel} onPress={() => setStep({ kind: 'pick' })} />
+                  <Button label={strings.import.restore} onPress={() => run(() => restore(step.snapshot, selected))} />
                 </>
               )}
             </>
@@ -190,8 +204,6 @@ export default function ImportScreen() {
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 32 },
   group: { padding: 16, gap: 20 },
-  option: { gap: 8 },
   body: { fontSize: TYPE.body },
-  hint: { fontSize: TYPE.secondary, paddingHorizontal: 4 },
   busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 48 },
 });
