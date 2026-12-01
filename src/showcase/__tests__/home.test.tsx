@@ -83,7 +83,7 @@ test('PDF artwork stays upright and fits its preview slot', async () => {
   mockVisits = [{ id: 'pdf', visitedAt: Date.now() }];
   await render(<Home />);
   for (const picture of screen.getAllByTestId('card-picture')) {
-    expect(picture.props.resizeMode).toBe('contain');
+    expect(picture.props.contentFit).toBe('contain');
   }
 });
 
