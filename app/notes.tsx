@@ -1,15 +1,19 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShowcaseHeader, ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
 import { spaceFor } from '../src/spaces/spaces';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
+import { addSelectionTags, setSelectionPinned } from '../src/app/librarySelection';
+import { useLibrarySelection } from '../src/app/useLibrarySelection';
 import { useApp } from '../src/app/AppProvider';
 import { NoteBody } from '../src/notes/NoteBody';
 import { deleteNotesWithUndo } from '../src/notes/deleteNotesWithUndo';
 import { findNotes, Note } from '../src/notes/noteStore';
 import { allTags } from '../src/cards/tags';
+import { LibrarySelectionBar } from '../src/ui/LibrarySelectionBar';
+import { TagSheet } from '../src/ui/TagSheet';
 import { TagChips } from '../src/ui/TagChips';
 import { strings } from '../src/strings';
 import { Button } from '../src/ui/Button';
@@ -42,23 +46,9 @@ export default function NotesScreen() {
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const selecting = selected.size > 0;
-  const clearSelection = useCallback(() => setSelected(new Set()), []);
-  const toggleSelection = (id: string) => setSelected((current) => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
-  useFocusEffect(useCallback(() => {
-    if (!selecting) return;
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      clearSelection();
-      return true;
-    });
-    return () => listener.remove();
-  }, [clearSelection, selecting]));
+  const { keys: selected, active: selecting, clear: clearSelection, toggle: toggleSelection } = useLibrarySelection();
+  const [tagging, setTagging] = useState(false);
+  const inFlight = useRef(false);
   const load = useCallback(async () => {
     setFailed(false);
     try { setNotes(await services.notes.list()); }
@@ -76,16 +66,20 @@ export default function NotesScreen() {
     finally { setSaving(false); }
   };
   const filtered = findNotes(notes, settledQuery, activeTag);
-  const deleteSelected = async () => {
+  const picked = { cards: [], notes: filtered.filter((item) => selected.has(item.id)) };
+  const allPinned = picked.notes.length > 0 && picked.notes.every((item) => item.pinned);
+  const reload = async () => { await load(); await refresh(); };
+  const runSelection = async (action: () => Promise<number>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     try {
-      const failures = await deleteNotesWithUndo(services.notes, undo, [...selected], async () => {
-        await load();
-        await refresh();
-      });
+      const failures = await action();
       clearSelection();
-      if (failures) Alert.alert(strings.notes.deleteSelectionFailed(failures));
-    } finally { setSaving(false); }
+      await reload();
+      if (failures) Alert.alert(strings.selection.failed(failures));
+    } catch { setSaveFailed(true); }
+    finally { inFlight.current = false; setSaving(false); }
   };
   const pinnedCount = filtered.filter((note) => note.pinned).length;
   const pin = async (note: Note) => {
@@ -104,11 +98,11 @@ export default function NotesScreen() {
         <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
       </ShowcaseHeader>
       <View style={styles.search}>
-        <TextInput value={query} onChangeText={setQuery} accessibilityLabel={strings.notes.search}
+        <TextInput value={query} onChangeText={(value) => { clearSelection(); setQuery(value); }} accessibilityLabel={strings.notes.search}
           placeholder={strings.notes.search} placeholderTextColor={theme.muted}
           autoCorrect={false} autoCapitalize="none" style={inputStyle} testID="notes-search" />
       </View>
-      {presentTags.length > 0 && <TagChips tags={presentTags} selected={activeTag ? [activeTag] : []} includeAll onPress={setTag} />}
+      {presentTags.length > 0 && <TagChips tags={presentTags} selected={activeTag ? [activeTag] : []} includeAll onPress={(value) => { clearSelection(); setTag(value); }} />}
       {saveFailed && <LiveText style={{ color: theme.danger, padding: 16 }}>{strings.notes.failed}</LiveText>}
       {loading ? <ActivityIndicator color={theme.accent} /> : failed ? (
         <View style={styles.search}>
@@ -152,23 +146,23 @@ export default function NotesScreen() {
             </View>
           )} />
       )}
-      {selecting ? <View style={[styles.selection, { paddingBottom: insets.bottom + 8, backgroundColor: theme.surface }]}
-        testID="note-selection">
-        <LiveText style={{ flex: 1, color: theme.text }}>{strings.notes.selectedCount(selected.size)}</LiveText>
-        <Button label={strings.common.cancel} variant="secondary" onPress={clearSelection} disabled={saving} />
-        <Button label={strings.common.delete} variant="danger" onPress={() => void deleteSelected()} disabled={saving} testID="delete-selected-notes" />
-      </View> : <>
+      {selecting ? <LibrarySelectionBar count={picked.notes.length} allPinned={allPinned} busy={saving}
+        clear={clearSelection} pin={() => void runSelection(() => setSelectionPinned(services, picked, !allPinned))}
+        tag={() => setTagging(true)}
+        remove={() => void runSelection(() => deleteNotesWithUndo(services.notes, undo, picked.notes.map(({ id }) => id), reload))}
+        testID="note-selection" deleteID="delete-selected-notes" /> : <>
         <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
         <Fab label="Add document or note" onPress={add.open} testID="add-note" />
         {add.sheet}
         <TabBar active="notes" />
       </>}
+      {tagging && <TagSheet visible title={strings.tags.add} existing={presentTags} onClose={() => setTagging(false)}
+        onApply={(tags) => { setTagging(false); void runSelection(() => addSelectionTags(services, picked, tags)); }} />}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  selection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 16 },
   undoDock: { position: 'absolute', start: 16, end: 72 },
   search: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
   heading: { fontSize: TYPE.section, fontWeight: '700', paddingTop: 12, paddingBottom: 6 },

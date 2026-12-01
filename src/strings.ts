@@ -35,6 +35,7 @@ export const strings = {
         title: "Couldn't undo",
         body: 'Try again. A deleted document can also be restored from Settings → Recently deleted.',
       },
+      undoSelection: { title: "Couldn't restore every item", body: 'Check the library for restored items. For a missing document, try Settings → Recently deleted.' },
       undoNotes: { title: "Couldn't restore every note", body: 'Check Notes for the items that were restored.' },
       undoTag: {
         title: "Couldn't put the tag back",
@@ -478,6 +479,10 @@ export const strings = {
   },
   shortcuts: {
     show: (name: string) => `Show ${name}`,
+  },
+  selection: {
+    deleted: (n: number) => `Deleted ${n} ${plural(n, 'item', 'items')}`,
+    failed: (n: number) => `${n} ${plural(n, 'item couldn’t', 'items couldn’t')} be changed.`,
   },
   notes: {
     title: 'Notes',
