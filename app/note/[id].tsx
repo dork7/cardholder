@@ -21,12 +21,14 @@ import { Field, useInputStyle } from '../../src/ui/Field';
 import { LiveText } from '../../src/ui/LiveText';
 import { ActionFooter, Screen } from '../../src/ui/Surface';
 import { SpaceField } from '../../src/spaces/SpaceField';
-import { SpaceId, spaceFor } from '../../src/spaces/spaces';
+import { useSpaces } from '../../src/spaces/useSpaces';
+import { SpaceId } from '../../src/spaces/spaces';
 import { TYPE, useTheme } from '../../src/ui/theme';
 
 export default function NoteScreen() {
   const { id, documentId, space } = useLocalSearchParams<{ id: string; documentId?: string; space?: string }>();
   const { services } = useApp();
+  const spaces = useSpaces();
   const theme = useTheme();
   const [loaded, setLoaded] = useState<{ note: Note | null; initialBody?: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export default function NoteScreen() {
   }, [id, services]);
   if (problem) return <Screen><LiveText style={{ color: theme.danger, padding: 16 }}>{problem}</LiveText></Screen>;
   if (!loaded) return <Screen><ActivityIndicator color={theme.accent} /></Screen>;
-  return <Editor key={id} note={loaded.note} initialBody={loaded.initialBody} initialDocumentId={documentId} initialSpace={space ? spaceFor(space).id : undefined} />;
+  return <Editor key={id} note={loaded.note} initialBody={loaded.initialBody} initialDocumentId={documentId} initialSpace={space ? spaces.find(space).id : undefined} />;
 }
 
 function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { note: Note | null; initialBody?: string; initialDocumentId?: string; initialSpace?: SpaceId }) {

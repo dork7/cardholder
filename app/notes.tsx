@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShowcaseHeader, ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
-import { spaceFor } from '../src/spaces/spaces';
+import { useSpaces } from '../src/spaces/useSpaces';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
 import { useApp } from '../src/app/AppProvider';
 import { NoteBody } from '../src/notes/NoteBody';
@@ -25,6 +25,7 @@ export default function NotesScreen() {
   const { services, refresh } = useApp();
   const router = useRouter();
   const theme = useTheme();
+  const spaces = useSpaces();
   const inputStyle = useInputStyle();
   const add = useShowcaseAdd();
   const insets = useSafeAreaInsets();
@@ -108,7 +109,7 @@ export default function NotesScreen() {
                     style={({ pressed }) => [styles.noteLink, { backgroundColor: pressed ? theme.glass : undefined }]}
                   >
                     <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{item.title.trim() || strings.notes.untitled}</Text>
-                    <Text style={[styles.caption, { color: theme.muted }]}>{spaceFor(item.spaceId).name} space</Text>
+                    <Text style={[styles.caption, { color: theme.muted }]}>{spaces.find(item.spaceId).name} space</Text>
                     {!!item.tags.length && <Text style={[styles.caption, { color: theme.muted }]}>{item.tags.join(' · ')}</Text>}
                   </Pressable>
                   <ShowcasePin pinned={item.pinned} disabled={saving} onPress={() => void pin(item)} />

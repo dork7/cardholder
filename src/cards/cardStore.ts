@@ -1,4 +1,4 @@
-import { importNotes, Note, queueNoteWrite, unlinkNotesFromDocument } from '../notes/noteStore';
+import { importNotes, Note, unlinkNotesFromDocument } from '../notes/noteStore';
 import { Aead } from '../crypto/aead';
 import { base64, toHex, utf8 } from '../crypto/bytes';
 import { engine } from '../crypto/engine';
@@ -8,7 +8,9 @@ import { sortCards } from './listing';
 import { DAY_MS, DEFAULT_REMIND_DAYS, RECENTLY_DELETED_DAYS } from '../config';
 import { parseRemindDays, toCardText } from './validate';
 import { normalizeTags, sameTag, withLegacyCategory } from './tags';
-import { spaceFor } from '../spaces/spaces';
+import { CustomSpace, isCustomSpaceId, storedSpaceId } from '../spaces/spaces';
+import { createSpaceStore, currentSpaceId, importSpaces, SpaceStore } from '../spaces/spaceStore';
+import { queueLibraryWrite } from '../storage/libraryWrites';
 import { personName, samePersonName } from '../people/names';
 import { toProfile } from '../profiles/profile';
 import { Card, CardFields, CardPdf, DeletedCard, Folder, ImageChanges, ImageSide, looksVertical, NewCardImages, PdfDocument, Person } from './types';
@@ -41,6 +43,7 @@ export interface ImportEntry {
 }
 
 export interface CardStore {
+  spaces: SpaceStore;
   list(): Promise<Card[]>;
   // Every id in use, Recently deleted included, so an import never reuses one.
   ids(): Promise<string[]>;
@@ -71,7 +74,7 @@ export interface CardStore {
   reorderPinned(orderedIds: string[]): Promise<void>;
   migrateFoldersToTags(): Promise<void>;
   // Folders given here are written with the cards; ones already on the phone keep their name.
-  insertMany(entries: ImportEntry[], options: { replace: boolean; folders?: Folder[]; people?: Person[]; notes?: Note[]; notesBackedUpAt?: number }): Promise<void>;
+  insertMany(entries: ImportEntry[], options: { replace: boolean; folders?: Folder[]; people?: Person[]; spaces?: CustomSpace[]; notes?: Note[]; notesBackedUpAt?: number }): Promise<void>;
   listFolders(): Promise<Folder[]>;
   createFolder(name: string): Promise<Folder>;
   renameFolder(id: string, name: string): Promise<Folder>;
@@ -142,7 +145,7 @@ export function createCardStore({
   const seal = (card: Card): Uint8Array => {
     const payload: Payload = {
       name: card.name,
-      ...(card.spaceId !== undefined && { spaceId: spaceFor(card.spaceId).id }),
+      ...(card.spaceId !== undefined && { spaceId: storedSpaceId(card.spaceId) }),
       expiresOn: card.expiresOn,
       remindDaysBefore: card.remindDaysBefore,
       tags: card.tags,
@@ -166,7 +169,7 @@ export function createCardStore({
     // from before categories became tags, which is read as the card's first tag.
     return {
       name: payload.name,
-      ...(payload.spaceId !== undefined && { spaceId: spaceFor(payload.spaceId).id }),
+      ...(payload.spaceId !== undefined && { spaceId: storedSpaceId(payload.spaceId) }),
       expiresOn: profile ? null : payload.expiresOn,
       remindDaysBefore: parseRemindDays(payload.remindDaysBefore) ?? DEFAULT_REMIND_DAYS, // cards saved before the setting
       tags: withLegacyCategory(Array.isArray(payload.tags) ? payload.tags : [], (payload as { category?: unknown }).category), // cards saved before tags have none
@@ -273,6 +276,7 @@ export function createCardStore({
 
   return {
     list: listCards,
+    spaces: createSpaceStore(db, aead, now),
 
     ids,
 
@@ -293,13 +297,14 @@ export function createCardStore({
 
     loadPdf: (id) => load(id, 'pdf'),
 
-    async create(fields, images) {
+    create: (fields, images) => queueLibraryWrite(db, async () => {
       await checkProfileOwner(fields, null);
       const id = newId();
       const t = now();
       await writeImages(id, images);
       const card: Card = {
         ...fields,
+        ...(fields.spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, fields.spaceId) }),
         expiresOn: fields.profile ? null : fields.expiresOn,
         id,
         pinned: false,
@@ -313,9 +318,9 @@ export function createCardStore({
       };
       await db.runAsync(INSERT_SQL, [card.id, card.pinned ? 1 : 0, card.position, card.folderId, card.personId, seal(card), t, t]);
       return card;
-    },
+    }),
 
-    update: (id, fields, changes = {}) => queueNoteWrite(db, async () => {
+    update: (id, fields, changes = {}) => queueLibraryWrite(db, async () => {
       const row = await getRow(id);
       if (!row) throw new CardNotFoundError(id);
       const current = toCard(row);
@@ -337,7 +342,7 @@ export function createCardStore({
         ...current,
         ...updates,
         expiresOn: (updates.profile ?? current.profile) ? null : updates.expiresOn,
-        ...(spaceId !== undefined && { spaceId }),
+        ...(spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, spaceId) }),
         frontAspect: changes.front?.aspect ?? current.frontAspect,
         hasBack: backChanged ? changes.back !== null : current.hasBack,
         backAspect: backChanged ? (changes.back?.aspect ?? null) : current.backAspect,
@@ -356,7 +361,7 @@ export function createCardStore({
     }),
 
     moveToRecentlyDeleted(id) {
-      return queueNoteWrite(db, () => db.withTransactionAsync(async () => {
+      return queueLibraryWrite(db, () => db.withTransactionAsync(async () => {
         const row = await getRow(id);
         if (!row || row.deleted_at !== null) return;
         const at = now();
@@ -389,7 +394,7 @@ export function createCardStore({
       });
     },
 
-    removeTagFromRecentlyDeleted: (tag) => queueNoteWrite(db, async () => {
+    removeTagFromRecentlyDeleted: (tag) => queueLibraryWrite(db, async () => {
       let changed = 0;
       await db.withTransactionAsync(async () => {
         for (const row of await db.getAllAsync<Row>('SELECT * FROM cards WHERE deleted_at IS NOT NULL', [])) {
@@ -447,7 +452,7 @@ export function createCardStore({
       });
     },
 
-    async insertMany(entries, { replace, folders = [], people = [], notes, notesBackedUpAt }) {
+    async insertMany(entries, { replace, folders = [], people = [], spaces = [], notes, notesBackedUpAt }) {
       const existingBefore = new Set(await ids());
       const previousIds = replace ? [...existingBefore] : [];
       const newBlobIds: string[] = [];
@@ -464,7 +469,7 @@ export function createCardStore({
         const pinnedInOrder = entries.filter((e) => e.card.pinned).sort((a, b) => a.card.position - b.card.position);
         const positions = new Map(pinnedInOrder.map((e) => [e.card.id, position++] as const));
 
-        await queueNoteWrite(db, () => db.withTransactionAsync(async () => {
+        await queueLibraryWrite(db, () => db.withTransactionAsync(async () => {
           if (replace) {
             await db.runAsync('DELETE FROM document_visits', []);
             await db.runAsync('DELETE FROM cards', []);
@@ -479,9 +484,14 @@ export function createCardStore({
             const exists = await db.getFirstAsync('SELECT id FROM people WHERE id = ?', [person.id]);
             if (!exists) await db.runAsync(INSERT_PERSON_SQL, [person.id, sealPerson(person), person.createdAt]);
           }
-          if (notes !== undefined) await importNotes(db, aead, notes, replace, notesBackedUpAt, new Set(entries.map((entry) => entry.card.id)));
+          const spaceIds = await importSpaces(db, aead, spaces, replace, notesBackedUpAt ?? now());
+          const assignment = (id: Card['spaceId']) => isCustomSpaceId(id) ? spaceIds.get(id) ?? 'personal' : id;
+          if (notes !== undefined) {
+            const mapped = notes.map((note) => ({ ...note, spaceId: assignment(note.spaceId) }));
+            await importNotes(db, aead, mapped, replace, notesBackedUpAt, new Set(entries.map((entry) => entry.card.id)));
+          }
           for (const { card } of entries) {
-            const stored: Card = { ...card, position: positions.get(card.id) ?? 0 };
+            const stored: Card = { ...card, spaceId: assignment(card.spaceId), position: positions.get(card.id) ?? 0 };
             await db.runAsync(INSERT_SQL, [
               stored.id,
               stored.pinned ? 1 : 0,
@@ -570,7 +580,7 @@ export function createCardStore({
       return person;
     },
     removePerson(id) {
-      return queueNoteWrite(db, () => db.withTransactionAsync(async () => {
+      return queueLibraryWrite(db, () => db.withTransactionAsync(async () => {
         const rows = await db.getAllAsync<Row>('SELECT * FROM cards WHERE person_id = ?', [id]);
         const at = now();
         for (const row of rows) {

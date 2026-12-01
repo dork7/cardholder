@@ -5,7 +5,8 @@ import { displayName } from '../cards/display';
 import { Card } from '../cards/types';
 import { useCardImage } from '../hooks/useCardImage';
 import { Note } from '../notes/noteStore';
-import { SPACES, SpaceId, spaceFor } from '../spaces/spaces';
+import { SpaceId } from '../spaces/spaces';
+import { spaceTint, useSpaces } from '../spaces/useSpaces';
 import { strings } from '../strings';
 import { CardPicture } from '../ui/CardPicture';
 import { RetroIcon } from '../ui/RetroIcon';
@@ -17,7 +18,8 @@ import { ShowcaseIcon } from './ShowcaseActions';
 export function DocumentArtwork({ card }: { card: Card }) {
   const uri = useCardImage(card, 'thumb');
   const theme = useTheme();
-  return <View style={[styles.artwork, { backgroundColor: theme.showcase.spaces[spaceFor(card.spaceId).id] }]}>
+  const { find } = useSpaces();
+  return <View style={[styles.artwork, { backgroundColor: spaceTint(find(card.spaceId), theme) }]}>
     {uri ? <CardPicture uri={uri} vertical={card.pdf ? false : card.vertical} resizeMode={card.pdf ? 'contain' : 'cover'} blurPreview={card.blurPreview} /> : <RetroIcon name="documents" color={theme.accent} />}
   </View>;
 }
@@ -41,11 +43,12 @@ export function ShowcaseNoteRow({ note, subtitle }: { note: Note; subtitle?: str
   const { services, refresh } = useApp();
   const theme = useTheme();
   const router = useRouter();
+  const { find } = useSpaces();
   const name = note.title.trim() || strings.notes.untitled;
   const pin = () => void services.notes.setPinned(note.id, !note.pinned).then(refresh).catch(() => showError(note.pinned ? 'unpin' : 'pin', null));
   return <View style={[styles.row, { borderColor: theme.border }]}>
     <Pressable style={styles.rowLink} accessibilityRole="button" accessibilityLabel={name} accessibilityHint={subtitle} onPress={() => router.push(`/note-view/${note.id}`)}>
-      <View style={[styles.thumb, styles.noteIcon, { backgroundColor: theme.showcase.spaces[spaceFor(note.spaceId).id] }]}>
+      <View style={[styles.thumb, styles.noteIcon, { backgroundColor: spaceTint(find(note.spaceId), theme) }]}>
         <RetroIcon name="note" color={theme.accent} />
       </View>
       <RowText name={name} spaceId={note.spaceId} subtitle={subtitle} />
@@ -64,9 +67,10 @@ export function ShowcasePin({ pinned, onPress, disabled = false }: { pinned: boo
 
 function RowText({ name, spaceId, subtitle }: { name: string; spaceId?: SpaceId; subtitle?: string }) {
   const theme = useTheme();
+  const { find } = useSpaces();
   return <View style={styles.rowCopy}>
     <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={2}>{name}</Text>
-    <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>{spaceFor(spaceId).name} space</Text>
+    <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>{find(spaceId).name} space</Text>
     {!!subtitle && <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{subtitle}</Text>}
   </View>;
 }
@@ -84,29 +88,38 @@ export function EmptySection({ children }: { children: string }) {
   return <Text style={[styles.empty, { color: theme.muted }]}>{children}</Text>;
 }
 
-export function SpaceCarousel({ cards, notes, selected, onSelect }: {
+export function SpaceCarousel({ cards, notes, selected, onSelect, onNew }: {
   cards: readonly Card[];
   notes: readonly Note[];
   selected?: SpaceId;
   onSelect(id: SpaceId): void;
+  onNew?(): void;
 }) {
   const theme = useTheme();
+  const { all, find } = useSpaces();
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.spaces} testID="space-carousel">
-    {SPACES.map(({ id, name }) => {
-      const documents = cards.filter((card) => spaceFor(card.spaceId).id === id).length;
-      const noteCount = notes.filter((note) => spaceFor(note.spaceId).id === id).length;
+    {all.map((space) => {
+      const { id, name } = space;
+      const tint = spaceTint(space, theme);
+      const documents = cards.filter((card) => find(card.spaceId).id === id).length;
+      const noteCount = notes.filter((note) => find(note.spaceId).id === id).length;
       const counts = `${strings.home.documentCount(documents)}, ${noteCount} ${noteCount === 1 ? 'note' : 'notes'}`;
       return <Pressable key={id} testID={`browse-space-${id}`} accessibilityRole="button" accessibilityLabel={`${name} space, ${counts}`}
         accessibilityState={{ selected: selected === id }}
         onPress={() => onSelect(id)} style={styles.space}>
-        <View style={[styles.spaceBack, { backgroundColor: theme.showcase.spaces[id] }]} />
-        <View style={[styles.spaceFront, { backgroundColor: theme.showcase.spaces[id], borderColor: selected === id ? theme.accent : theme.border }]}>
+        <View style={[styles.spaceBack, { backgroundColor: tint }]} />
+        <View style={[styles.spaceFront, { backgroundColor: tint, borderColor: selected === id ? theme.accent : theme.border }]}>
           <RetroIcon name="folder" color={theme.accent} />
           <Text style={[styles.rowTitle, { color: theme.text }]}>{name}</Text>
           <Text style={{ color: theme.text, fontSize: TYPE.caption }}>{counts}</Text>
         </View>
       </Pressable>;
     })}
+    {onNew && <Pressable testID="new-space" accessibilityRole="button" accessibilityLabel={strings.spaces.newSpace} onPress={onNew} style={styles.space}>
+      <View style={[styles.spaceFront, { backgroundColor: theme.surface, borderColor: theme.rosette }]}>
+        <Text style={[styles.rowTitle, { color: theme.text }]}>+ {strings.spaces.newSpace}</Text>
+      </View>
+    </Pressable>}
   </ScrollView>;
 }
 

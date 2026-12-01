@@ -47,7 +47,8 @@ export async function buildSnapshot(store: CardStore, now: number, notes?: NoteS
       },
     });
   }
-  return { formatVersion: 1, exportedAt: now, cards, folders: [], people: await store.listPeople(), notes: notes ? await notes.list() : [] };
+  const spaces = await store.spaces.list();
+  return { formatVersion: 1, exportedAt: now, cards, folders: [], people: await store.listPeople(), notes: notes ? await notes.list() : [], ...(spaces.length > 0 && { spaces }) };
 }
 
 // The snapshot must come from decodeBackup, which has already validated every card.
@@ -59,7 +60,7 @@ export async function applySnapshot(store: CardStore, snapshot: BackupSnapshot, 
   const notesAdded = mode === 'replace' ? incomingNotes.length : incomingNotes.filter((note) => !existingNotes.has(note.id)).length;
   const notesSkipped = incomingNotes.length - notesAdded;
   if (mode === 'replace') {
-    await store.insertMany(converted, { replace: true, people: snapshot.people, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
+    await store.insertMany(converted, { replace: true, people: snapshot.people, spaces: snapshot.spaces, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
     return { added: snapshot.cards.length, skipped: 0, notesAdded, notesSkipped };
   }
   const existing = new Set(await store.ids());
@@ -81,8 +82,8 @@ export async function applySnapshot(store: CardStore, snapshot: BackupSnapshot, 
   });
   const newPeople = (snapshot.people ?? []).filter((person) =>
     personMap.get(person.id) === person.id && !currentPeople.some((current) => current.id === person.id));
-  if (fresh.length > 0 || newPeople.length > 0 || notesAdded > 0) {
-    await store.insertMany(fresh, { replace: false, people: newPeople, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
+  if (fresh.length > 0 || newPeople.length > 0 || notesAdded > 0 || snapshot.spaces?.length) {
+    await store.insertMany(fresh, { replace: false, people: newPeople, spaces: snapshot.spaces, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
   }
   return { added: fresh.length, skipped: snapshot.cards.length - fresh.length, notesAdded, notesSkipped };
 }

@@ -14,7 +14,8 @@ import { BLOOD_GROUPS, BloodGroup, defaultVisibleFields, emptyProfile, PROFILE_F
 import { ProfileCard, ProfileCardView } from '../../src/profiles/ProfileCard';
 import { canAddCard } from '../../src/purchases/limits';
 import { SpaceField } from '../../src/spaces/SpaceField';
-import { SpaceId, spaceFor } from '../../src/spaces/spaces';
+import { useSpaces } from '../../src/spaces/useSpaces';
+import { SpaceId } from '../../src/spaces/spaces';
 import { strings } from '../../src/strings';
 import { Button } from '../../src/ui/Button';
 import { Chip, ChipRow } from '../../src/ui/ChipRow';
@@ -100,9 +101,10 @@ export default function ProfileForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  const spaces = useSpaces();
   const [draft, setDraft] = useState<Draft>(() => {
     const details = existing?.profile ?? emptyProfile();
-    const spaceId = existing ? existing.spaceId : space ? spaceFor(space).id : undefined;
+    const spaceId = existing ? existing.spaceId : space ? spaces.find(space).id : undefined;
     return {
       personId: existing?.personId ?? (person && people.some((p) => p.id === person) ? person : null),
       newName: null,

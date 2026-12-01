@@ -56,7 +56,7 @@ import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
 import { useConfirmDiscard } from '../../src/ui/useConfirmDiscard';
 import { SpaceField } from '../../src/spaces/SpaceField';
-import { spaceFor } from '../../src/spaces/spaces';
+import { useSpaces } from '../../src/spaces/useSpaces';
 import { LiveText } from '../../src/ui/LiveText';
 import { KeyboardAvoid } from '../../src/ui/KeyboardAvoid';
 import { canAddCard } from '../../src/purchases/limits';
@@ -71,10 +71,11 @@ export default function EditCard() {
   const inputStyle = useInputStyle();
   const insets = useSafeAreaInsets();
 
+  const spaces = useSpaces();
   const [form, setForm] = useState(() => {
     const initial = formFor(existing);
     if (!isNew || !space) return initial;
-    const spaceId = spaceFor(space).id;
+    const spaceId = spaces.find(space).id;
     return { ...initial, draft: { ...initial.draft, spaceId } };
   });
   const draft = form.draft;

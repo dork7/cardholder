@@ -16,7 +16,7 @@ import { ActionSheet } from '../../src/ui/ActionSheet';
 import { Sheet } from '../../src/ui/Sheet';
 import { Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { TRACKING, TYPE, useTheme } from '../../src/ui/theme';
+import { RADIUS, TRACKING, TYPE, useTheme } from '../../src/ui/theme';
 import { useCardImage } from '../../src/hooks/useCardImage';
 import { useCardPdf } from '../../src/hooks/usePdf';
 import { PdfPager } from '../../src/ui/PdfPager';
@@ -43,7 +43,7 @@ import { LiveText } from '../../src/ui/LiveText';
 import { useAppLocked } from '../../src/security/AppLockGate';
 import { ShowcaseIcon } from '../../src/showcase/ShowcaseActions';
 import { recordDocumentVisit } from '../../src/showcase/documentVisits';
-import { spaceFor } from '../../src/spaces/spaces';
+import { spaceTint, useSpaces } from '../../src/spaces/useSpaces';
 import { UndoBar } from '../../src/ui/UndoBar';
 import { profileSummary } from '../../src/profiles/ProfileCard';
 import { ProfileCard, ProfileCardView } from '../../src/profiles/ProfileCard';
@@ -52,6 +52,7 @@ import { PROFILE_TEMPLATES, ProfileTemplate, defaultVisibleFields } from '../../
 import { fieldsOf } from '../../src/cards/batch';
 
 export default function CardView() {
+  const spaces = useSpaces();
   const { id, show } = useLocalSearchParams<{ id: string; show?: string }>();
   const { cards, folders, notes = [], people = [], services, refresh, undo, cardBrightness } = useApp();
   const confirmIdShare = useConfirmIdShare();
@@ -392,7 +393,7 @@ export default function CardView() {
                 {displayName(card)}
               </Text>
             </View>
-            <Text style={[styles.meta, { color: theme.muted }]}>{spaceFor(card.spaceId).name} space</Text>
+            <Text style={[styles.meta, styles.spaceChip, { color: theme.text, backgroundColor: spaceTint(spaces.find(card.spaceId), theme) }]}>{spaces.find(card.spaceId).name} space</Text>
             {!card.profile && <View style={styles.expiryRow}>
               {needsExpiryAlert(card, now) && <ExpiryAlert size={18} pop testID="card-expiry-alert" />}
               <Text style={[styles.meta, { color: expiryColor }]} testID="card-expiry">
@@ -608,6 +609,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   meta: { fontSize: TYPE.secondary, fontWeight: '600' },
+  spaceChip: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm, overflow: 'hidden' },
   expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The card's tags as small pills under its expiry, wrapping onto more lines when there are many.
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },

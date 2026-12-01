@@ -8,6 +8,7 @@ export interface Chip {
   onPress: () => void;
   selected?: boolean; // a choice; leave undefined for an action like "Manage"
   testID?: string;
+  swatch?: string;
 }
 
 // A scrolling row of square chips, styled like TagChips. The choices are radios in one group; an
@@ -57,6 +58,7 @@ function ChipButton({ chip }: { chip: Chip }) {
           : { backgroundColor: selected ? theme.accent : theme.glass, borderColor: selected ? theme.accent : theme.border },
       ]}
     >
+      {chip.swatch && <View style={[styles.swatch, { backgroundColor: chip.swatch, borderColor: theme.rosette }]} />}
       <Text
         style={[styles.text, { color: selected ? theme.onAccent : theme.text, fontWeight: selected || action ? '700' : '400' }]}
       >
@@ -71,6 +73,7 @@ const styles = StyleSheet.create({
   scroller: { flexGrow: 0 },
   row: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
   // 44 pt: the smallest comfortable touch target.
-  chip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
+  chip: { minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: RADIUS.lg, borderWidth: 1 },
+  swatch: { width: 14, height: 14, borderWidth: 1 },
   text: { fontSize: TYPE.secondary },
 });
