@@ -26,7 +26,7 @@ internal object EmergencyNotification {
 
   fun update(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
-    if (EmergencyStorage.read(context) == null || !canNotify(context)) {
+    if (EmergencyStorage.read(context).isEmpty() || !canNotify(context)) {
       manager.cancel(ID)
       return
     }

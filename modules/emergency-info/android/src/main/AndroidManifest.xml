@@ -4,6 +4,7 @@
     <activity
       android:name="expo.modules.emergencyinfo.EmergencyInfoActivity"
       android:directBootAware="true"
+      android:enableOnBackInvokedCallback="false"
       android:excludeFromRecents="true"
       android:exported="false"
       android:noHistory="true"

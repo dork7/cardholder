@@ -15,18 +15,24 @@ internal data class EmergencyProfile(
   val allergies: List<String>,
   val conditions: List<String>,
   val contact: EmergencyContact?,
+  val dateOfBirth: String,
+  val address: String,
+  val email: String,
 ) {
-  fun json(): String = JSONObject()
+  fun json(): JSONObject = JSONObject()
     .put("name", name)
     .put("bloodGroup", bloodGroup)
     .put("allergies", JSONArray(allergies))
     .put("conditions", JSONArray(conditions))
     .also { obj -> contact?.let { obj.put("contact", JSONObject().put("name", it.name).put("phone", it.phone)) } }
-    .toString()
+    .also { obj ->
+      if (dateOfBirth.isNotBlank()) obj.put("dateOfBirth", dateOfBirth)
+      if (address.isNotBlank()) obj.put("address", address)
+      if (email.isNotBlank()) obj.put("email", email)
+    }
 
   companion object {
-    fun parse(json: String): EmergencyProfile? = runCatching {
-      val obj = JSONObject(json)
+    fun parse(obj: JSONObject): EmergencyProfile? {
       val name = obj.optString("name").trim().take(80)
       if (name.isEmpty()) return null
       fun list(key: String): List<String> {
@@ -40,8 +46,11 @@ internal data class EmergencyProfile(
         val phone = it.optString("phone").trim().take(40)
         if (contactName.isNotEmpty() && phone.isNotEmpty()) EmergencyContact(contactName, phone) else null
       }
-      EmergencyProfile(name, obj.optString("bloodGroup").take(10), list("allergies"), list("conditions"), contact)
-    }.getOrNull()
+      return EmergencyProfile(
+        name, obj.optString("bloodGroup").take(10), list("allergies"), list("conditions"), contact,
+        obj.optString("dateOfBirth").take(10), obj.optString("address").take(500), obj.optString("email").take(200),
+      )
+    }
   }
 }
 
@@ -49,17 +58,24 @@ internal object EmergencyStorage {
   private fun file(context: Context) =
     File(context.createDeviceProtectedStorageContext().noBackupFilesDir, "emergency-info.json")
 
-  fun read(context: Context): EmergencyProfile? = runCatching {
-    EmergencyProfile.parse(file(context).readText())
-  }.getOrNull()
+  fun parse(json: String): List<EmergencyProfile> = runCatching {
+    // The first version wrote one object instead of an array.
+    if (json.startsWith("{")) return listOfNotNull(EmergencyProfile.parse(JSONObject(json)))
+    val array = JSONArray(json)
+    (0 until array.length()).mapNotNull { index -> array.optJSONObject(index)?.let(EmergencyProfile::parse) }
+  }.getOrDefault(emptyList())
+
+  fun read(context: Context): List<EmergencyProfile> = runCatching {
+    parse(file(context).readText())
+  }.getOrDefault(emptyList())
 
   @Synchronized
-  fun save(context: Context, profile: EmergencyProfile) {
+  fun save(context: Context, profiles: List<EmergencyProfile>) {
     val destination = file(context)
     val staged = File(destination.parentFile, "${destination.name}.next")
     try {
       FileOutputStream(staged).use { output ->
-        output.write(profile.json().toByteArray(Charsets.UTF_8))
+        output.write(JSONArray(profiles.map { it.json() }).toString().toByteArray(Charsets.UTF_8))
         output.fd.sync()
       }
       // A same-directory rename keeps an in-progress write invisible to the other process.

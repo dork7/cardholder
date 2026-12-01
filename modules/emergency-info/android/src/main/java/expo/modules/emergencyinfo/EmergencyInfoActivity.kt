@@ -14,10 +14,26 @@ import android.widget.TextView
 import android.widget.Toast
 
 class EmergencyInfoActivity : Activity() {
+  private var selectedIndex: Int? = null
+
   override fun onResume() {
     super.onResume()
-    val profile = EmergencyStorage.read(this)
-    if (profile == null) {
+    render()
+  }
+
+  @Suppress("DEPRECATION")
+  override fun onBackPressed() {
+    if (selectedIndex != null) {
+      selectedIndex = null
+      render()
+    } else {
+      finish()
+    }
+  }
+
+  private fun render() {
+    val profiles = EmergencyStorage.read(this)
+    if (profiles.isEmpty()) {
       finish()
       return
     }
@@ -40,6 +56,31 @@ class EmergencyInfoActivity : Activity() {
       textSize = 18f
       isAccessibilityHeading = true
     })
+    val profile = selectedIndex?.let(profiles::getOrNull)
+    if (profile == null) {
+      selectedIndex = null
+      profiles.forEachIndexed { index, option ->
+        content.addView(Button(this).apply {
+          text = listOf(option.name, option.bloodGroup).filter(String::isNotBlank).joinToString(" · ")
+          setOnClickListener {
+            selectedIndex = index
+            render()
+          }
+        })
+      }
+    } else {
+      addDetails(content, profile)
+    }
+    content.addView(Button(this).apply {
+      val label = if (profile == null) R.string.emergency_close else R.string.emergency_back
+      text = getString(label)
+      setOnClickListener { onBackPressed() }
+    })
+    setContentView(ScrollView(this).apply { addView(content) })
+    content.requestApplyInsets()
+  }
+
+  private fun addDetails(content: LinearLayout, profile: EmergencyProfile) {
     content.addView(TextView(this).apply {
       text = profile.name
       textSize = 32f
@@ -59,6 +100,9 @@ class EmergencyInfoActivity : Activity() {
     section(R.string.emergency_blood, profile.bloodGroup)
     section(R.string.emergency_allergies, profile.allergies.joinToString("\n"))
     section(R.string.emergency_conditions, profile.conditions.joinToString("\n"))
+    section(R.string.emergency_dob, profile.dateOfBirth)
+    section(R.string.emergency_address, profile.address)
+    section(R.string.emergency_email, profile.email)
     profile.contact?.let { contact ->
       section(R.string.emergency_contact, "${contact.name}\n${contact.phone}")
       content.addView(Button(this).apply {
@@ -72,12 +116,6 @@ class EmergencyInfoActivity : Activity() {
         }
       })
     }
-    content.addView(Button(this).apply {
-      text = getString(R.string.emergency_close)
-      setOnClickListener { finish() }
-    })
-    setContentView(ScrollView(this).apply { addView(content) })
-    content.requestApplyInsets()
   }
 
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()

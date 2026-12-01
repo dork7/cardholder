@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
+import { clearEmergencyChoices } from '../src/profiles/emergencyInfo';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -81,6 +82,7 @@ export default function ImportScreen() {
     if (step.kind !== 'choose' || busy) return;
     setBusy(true);
     try {
+      await clearEmergencyChoices(services.settings);
       const result = await applySnapshot(services.store, step.snapshot, mode, services.notes);
       // A restored phone already has a backup: the file we just imported.
       if ((await services.settings.getNumber('lastExportAt')) === null) {

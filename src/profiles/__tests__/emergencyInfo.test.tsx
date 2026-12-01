@@ -3,7 +3,7 @@ import EmergencySettings from '../../../app/emergency-info';
 import { makeCard } from '../../../test/fixtures';
 import { strings } from '../../strings';
 import { Card } from '../../cards/types';
-import { syncEmergencyProfile } from '../emergencyInfo';
+import { clearEmergencyChoices, getEmergencyChoices, syncEmergencyProfile } from '../emergencyInfo';
 
 const mockNative = { canNotify: jest.fn(() => true), clear: jest.fn(async () => {}), write: jest.fn(async (_json: string) => {}) };
 const mockSettings = {
@@ -58,37 +58,59 @@ beforeEach(() => {
   mockCards = [profile];
 });
 
-test('starts disabled and publishes only the previewed emergency fields after opt-in', async () => {
+test('previews several profiles and publishes only their explicitly selected fields', async () => {
+  mockCards.push({ ...profile, id: 'second-profile', name: 'Sam Example' });
   await render(<EmergencySettings />);
-  const toggle = screen.getByTestId('emergency-enable');
-  expect(toggle.props.value).toBe(false);
+  expect(screen.queryByTestId('emergency-enable')).toBeNull();
   expect(mockNative.write).not.toHaveBeenCalled();
   expect(screen.getByText(strings.emergency.warning)).toBeTruthy();
-  await fireEvent(toggle, 'valueChange', true);
+  await fireEvent.press(screen.getByTestId('emergency-profile-emergency-profile'));
+  expect(screen.queryByText('Email · private@example.test')).toBeNull();
+  await fireEvent(screen.getByTestId('emergency-field-email'), 'valueChange', true);
+  expect(screen.getByText('Email · private@example.test')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('emergency-profile-second-profile'));
+  await fireEvent(screen.getByTestId('emergency-field-contact'), 'valueChange', false);
+  await fireEvent.press(screen.getByTestId('emergency-enable'));
   await waitFor(() => expect(mockNative.write).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(mockNative.write.mock.calls[0][0])).toEqual({
-    name: 'Kai Example', bloodGroup: 'O+', conditions: ['Asthma'], allergies: ['Pollen'],
-    contact: { name: 'First Contact', phone: '5550101' },
-  });
-  await fireEvent(screen.getByTestId('emergency-enable'), 'valueChange', false);
+  expect(JSON.parse(mockNative.write.mock.calls[0][0])).toEqual([
+    {
+      name: 'Kai Example', bloodGroup: 'O+', conditions: ['Asthma'], allergies: ['Pollen'],
+      contact: { name: 'First Contact', phone: '5550101' }, email: 'private@example.test',
+    },
+    { name: 'Sam Example', bloodGroup: 'O+', conditions: ['Asthma'], allergies: ['Pollen'] },
+  ]);
+  await fireEvent.press(screen.getByTestId('emergency-remove'));
+  await waitFor(() => expect(mockNative.write).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(mockNative.write.mock.calls[1][0]).map(({ name }: { name: string }) => name)).toEqual(['Kai Example']);
+  await fireEvent.press(screen.getByTestId('emergency-off'));
   await waitFor(() => expect(mockNative.clear).toHaveBeenCalledTimes(1));
   expect(enabledId).toBeNull();
 });
 
-test('a refresh republishes edits and clears the snapshot if the selected profile is removed', async () => {
+test('migrates a prior choice and clears it immediately when its profile is deleted', async () => {
   enabledId = profile.id;
   await syncEmergencyProfile(mockSettings, [{ ...profile, name: 'Changed name' }]);
-  expect(JSON.parse(mockNative.write.mock.calls[0][0]).name).toBe('Changed name');
+  expect(JSON.parse(mockNative.write.mock.calls[0][0])[0].name).toBe('Changed name');
   await syncEmergencyProfile(mockSettings, []);
   expect(mockNative.clear).toHaveBeenCalledTimes(1);
   expect(enabledId).toBeNull();
 });
 
-test('shows how to allow notifications and keeps the lock-screen copy disabled without permission', async () => {
+test('shows how to allow notifications and publishes nothing if permission is unavailable', async () => {
   mockNative.canNotify.mockReturnValue(false);
   await render(<EmergencySettings />);
-  await fireEvent(screen.getByTestId('emergency-enable'), 'valueChange', true);
+  await fireEvent.press(screen.getByTestId('emergency-profile-emergency-profile'));
+  await fireEvent.press(screen.getByTestId('emergency-enable'));
   expect(screen.getByText(strings.emergency.notifications)).toBeTruthy();
   expect(mockNative.write).not.toHaveBeenCalled();
   expect(enabledId).toBeNull();
+});
+
+test('restoring leaves the lock-screen choice off even when a profile with the same ID is present', async () => {
+  enabledId = profile.id;
+  await clearEmergencyChoices(mockSettings);
+  await syncEmergencyProfile(mockSettings, [profile]);
+  expect(mockNative.clear).toHaveBeenCalled();
+  expect(mockNative.write).not.toHaveBeenCalled();
+  expect(await getEmergencyChoices(mockSettings)).toEqual([]);
 });

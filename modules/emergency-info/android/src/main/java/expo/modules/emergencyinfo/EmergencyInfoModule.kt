@@ -11,8 +11,9 @@ class EmergencyInfoModule : Module() {
     Name("EmergencyInfo")
     Function("canNotify") { EmergencyNotification.canNotify(context) }
     AsyncFunction("write") { json: String ->
-      val profile = EmergencyProfile.parse(json) ?: throw IllegalArgumentException("Invalid emergency profile")
-      EmergencyStorage.save(context, profile)
+      val profiles = EmergencyStorage.parse(json)
+      require(profiles.isNotEmpty()) { "Invalid emergency profiles" }
+      EmergencyStorage.save(context, profiles)
       EmergencyNotification.update(context)
     }
     AsyncFunction("clear") {
