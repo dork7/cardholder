@@ -46,6 +46,11 @@ export function ShowcaseIcon({ icon, label, onPress, testID }: {
   </Pressable>;
 }
 
+export function ShowcaseSearchButton() {
+  const router = useRouter();
+  return <ShowcaseIcon icon="search" label={strings.librarySearch.title} onPress={() => router.push('/search')} />;
+}
+
 export function ShowcaseHeader({ title, subtitle, children }: {
   title: string;
   subtitle?: string;

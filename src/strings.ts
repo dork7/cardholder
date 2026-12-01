@@ -89,6 +89,14 @@ export const strings = {
   },
   tabs: { home: 'Home', documents: 'Documents', notes: 'Notes', spaces: 'Spaces', settings: 'Settings' },
   navigation: { pressBackAgain: 'Press back again to exit' },
+  librarySearch: {
+    title: 'Search library',
+    prompt: 'Enter a name or text to search your library.',
+    noResults: 'No matching items.',
+    document: 'Document',
+    profile: 'Profile',
+    note: 'Note',
+  },
   home: {
     title: 'Documents',
     subtitle: 'Everything you need, kept close.',

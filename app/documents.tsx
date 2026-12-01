@@ -37,7 +37,7 @@ import { LiveText } from '../src/ui/LiveText';
 import { GestureTip, useGestureTips } from '../src/ui/GestureTip';
 import { SortSheet } from '../src/ui/SortSheet';
 import { DocumentVisit, listDocumentVisits } from '../src/showcase/documentVisits';
-import { useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { ShowcaseSearchButton, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
 import { formatActivityAgo } from '../src/time/dates';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
@@ -218,6 +218,7 @@ export default function Documents() {
             </Text>
             <Text style={[styles.subtitle, { color: theme.muted }]}>{strings.home.subtitle}</Text>
           </View>
+          <ShowcaseSearchButton />
           <AppearanceToggle />
           <SettingsButton onPress={() => router.push('/settings')} />
         </View>

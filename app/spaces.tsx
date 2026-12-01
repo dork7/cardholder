@@ -6,7 +6,7 @@ import { useApp } from '../src/app/AppProvider';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
 import { NOTES_ENABLED } from '../src/config';
 import { findNotes } from '../src/notes/noteStore';
-import { ShowcaseAdd, ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
+import { ShowcaseAdd, ShowcaseHeader, ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
 import { spaceFor } from '../src/spaces/spaces';
 import { useInputStyle } from '../src/ui/Field';
@@ -30,6 +30,7 @@ export default function SpacesScreen() {
   const spaceNotes = findNotes(notes, settled).filter((note) => spaceFor(note.spaceId).id === selected.id);
   return <Screen style={{ paddingTop: insets.top }}>
     <ShowcaseHeader title="Your spaces">
+      <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label="Settings" onPress={() => router.push('/settings')} />
     </ShowcaseHeader>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>

@@ -136,8 +136,8 @@ test('the empty dashboard offers real library, search, space and creation routes
   expect(mockReplace).toHaveBeenLastCalledWith('/spaces');
   await fireEvent.press(screen.getByTestId('browse-space-travel'));
   expect(mockReplace).toHaveBeenLastCalledWith('/spaces?space=travel');
-  await fireEvent.press(screen.getByRole('button', { name: 'Search documents' }));
-  expect(mockReplace).toHaveBeenLastCalledWith('/documents?search=1');
+  await fireEvent.press(screen.getByRole('button', { name: strings.librarySearch.title }));
+  expect(mockPush).toHaveBeenLastCalledWith('/search');
 
   await fireEvent.press(screen.getByTestId('showcase-add-button'));
   await fireEvent.press(screen.getByTestId('showcase-add-document'));
