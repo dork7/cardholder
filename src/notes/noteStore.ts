@@ -50,6 +50,7 @@ export interface NoteStore {
   setReminder(id: string, at: number | null): Promise<void>;
   setTags(id: string, tags: string[]): Promise<void>;
   setDocument(id: string, documentId: string | null): Promise<void>;
+  setSpace(id: string, spaceId: SpaceId): Promise<void>;
   lastChangeAt(): Promise<number | null>;
   newId(): string;
 }
@@ -187,6 +188,15 @@ export function createNoteStore({ db, aead, now = Date.now, newId = () => toHex(
       if (JSON.stringify(note.tags) === JSON.stringify(normalized)) return;
       await db.withTransactionAsync(async () => {
         await db.runAsync('UPDATE notes SET payload = ? WHERE id = ?', [seal(aead, { ...note, tags: normalized }), id]);
+        await changed(db, now());
+      });
+    }),
+    setSpace: (id, spaceId) => write(async () => {
+      const note = await get(id);
+      if (!note) throw new Error('Note not found');
+      if (spaceFor(note.spaceId).id === spaceId) return;
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('UPDATE notes SET payload = ? WHERE id = ?', [seal(aead, { ...note, spaceId }), id]);
         await changed(db, now());
       });
     }),

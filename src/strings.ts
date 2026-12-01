@@ -36,6 +36,7 @@ export const strings = {
         body: 'Try again. A deleted document can also be restored from Settings → Recently deleted.',
       },
       undoSelection: { title: "Couldn't restore every item", body: 'Check the library for restored items. For a missing document, try Settings → Recently deleted.' },
+      undoMove: { title: "Couldn't move every item back", body: 'Check the Space for the items that moved back.' },
       undoNotes: { title: "Couldn't restore every note", body: 'Check Notes for the items that were restored.' },
       undoTag: {
         title: "Couldn't put the tag back",
@@ -481,6 +482,10 @@ export const strings = {
     show: (name: string) => `Show ${name}`,
   },
   selection: {
+    moveToSpace: 'Move to space',
+    moveCaption: 'Move',
+    moved: (n: number) => `Moved ${n} ${plural(n, 'item', 'items')}`,
+    alreadyThere: 'The selected items are already in this space.',
     deleted: (n: number) => `Deleted ${n} ${plural(n, 'item', 'items')}`,
     failed: (n: number) => `${n} ${plural(n, 'item couldn’t', 'items couldn’t')} be changed.`,
   },

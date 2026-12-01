@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShowcaseHeader, ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
 import { spaceFor } from '../src/spaces/spaces';
+import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
 import { addSelectionTags, setSelectionPinned } from '../src/app/librarySelection';
 import { useLibrarySelection } from '../src/app/useLibrarySelection';
@@ -48,6 +49,7 @@ export default function NotesScreen() {
   const [saveFailed, setSaveFailed] = useState(false);
   const { keys: selected, active: selecting, clear: clearSelection, toggle: toggleSelection } = useLibrarySelection();
   const [tagging, setTagging] = useState(false);
+  const [moving, setMoving] = useState(false);
   const inFlight = useRef(false);
   const load = useCallback(async () => {
     setFailed(false);
@@ -149,6 +151,7 @@ export default function NotesScreen() {
       {selecting ? <LibrarySelectionBar count={picked.notes.length} allPinned={allPinned} busy={saving}
         clear={clearSelection} pin={() => void runSelection(() => setSelectionPinned(services, picked, !allPinned))}
         tag={() => setTagging(true)}
+        move={() => setMoving(true)}
         remove={() => void runSelection(() => deleteNotesWithUndo(services.notes, undo, picked.notes.map(({ id }) => id), reload))}
         testID="note-selection" deleteID="delete-selected-notes" /> : <>
         <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
@@ -158,6 +161,8 @@ export default function NotesScreen() {
       </>}
       {tagging && <TagSheet visible title={strings.tags.add} existing={presentTags} onClose={() => setTagging(false)}
         onApply={(tags) => { setTagging(false); void runSelection(() => addSelectionTags(services, picked, tags)); }} />}
+      {moving && <MoveSelectionSheet items={picked} services={services} undo={undo} refresh={reload}
+        clear={clearSelection} close={() => setMoving(false)} />}
     </Screen>
   );
 }

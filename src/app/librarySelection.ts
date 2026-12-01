@@ -9,9 +9,10 @@ import { MAX_TAGS } from '../config';
 import { deleteNotesWithUndo } from '../notes/deleteNotesWithUndo';
 import type { Note, NoteStore } from '../notes/noteStore';
 import { strings } from '../strings';
+import { SpaceId, spaceFor } from '../spaces/spaces';
 
 export type LibrarySelection = { cards: Card[]; notes: Note[] };
-type Stores = { store: CardStore; notes: NoteStore };
+export type LibraryStores = { store: CardStore; notes: NoteStore };
 
 async function applyEach(items: LibrarySelection, applyCard: (card: Card) => Promise<unknown>, applyNote: (note: Note) => Promise<unknown>) {
   let failed = 0;
@@ -24,11 +25,11 @@ async function applyEach(items: LibrarySelection, applyCard: (card: Card) => Pro
   return failed;
 }
 
-export function setSelectionPinned(services: Stores, items: LibrarySelection, pinned: boolean) {
+export function setSelectionPinned(services: LibraryStores, items: LibrarySelection, pinned: boolean) {
   return applyEach(items, (card) => services.store.setPinned(card.id, pinned), (note) => services.notes.setPinned(note.id, pinned));
 }
 
-export function addSelectionTags(services: Stores, items: LibrarySelection, additions: string[]) {
+export function addSelectionTags(services: LibraryStores, items: LibrarySelection, additions: string[]) {
   const combine = (existing: string[]) => {
     const tags = normalizeTags([...existing, ...additions]);
     if (tags.length > MAX_TAGS) throw new Error('Too many tags');
@@ -43,7 +44,7 @@ export function addSelectionTags(services: Stores, items: LibrarySelection, addi
   });
 }
 
-export async function deleteLibrarySelection(services: Stores, undo: Undo, items: LibrarySelection, refresh: () => Promise<void>) {
+export async function deleteLibrarySelection(services: LibraryStores, undo: Undo, items: LibrarySelection, refresh: () => Promise<void>) {
   const { cards, notes } = items;
   if (!notes.length) return deleteAllWithUndo(services.store, undo, cards, refresh);
   const noteIds = notes.map(({ id }) => id);
@@ -73,4 +74,42 @@ export async function deleteLibrarySelection(services: Stores, undo: Undo, items
   }
   await refreshAfter(refresh, 'delete');
   return failed;
+}
+
+export async function moveLibrarySelection(
+  services: LibraryStores,
+  undo: Undo,
+  items: LibrarySelection,
+  destination: SpaceId,
+  refresh: () => Promise<void>,
+) {
+  const moved: (() => Promise<void>)[] = [];
+  const move = async (store: Pick<CardStore | NoteStore, 'get' | 'setSpace'>, id: string) => {
+    const item = await store.get(id);
+    if (!item) throw new Error('Item no longer exists');
+    const previous = spaceFor(item.spaceId).id;
+    if (previous === destination) return;
+    await store.setSpace(id, destination);
+    moved.push(async () => {
+      const current = await store.get(id);
+      if (current && spaceFor(current.spaceId).id === destination) await store.setSpace(id, previous);
+    });
+  };
+  const failed = await applyEach(items, (card) => move(services.store, card.id), (note) => move(services.notes, note.id));
+  if (moved.length) {
+    undo.offer({
+      message: strings.selection.moved(moved.length),
+      failure: 'undoMove',
+      undo: async () => {
+        let restoreFailed = false;
+        for (const restore of moved) {
+          try { await restore(); } catch { restoreFailed = true; }
+        }
+        await refreshAfter(refresh, 'undo');
+        if (restoreFailed) throw new Error('Some items could not be moved back');
+      },
+    });
+  }
+  await refreshAfter(refresh, 'move');
+  return { moved: moved.length, failed };
 }

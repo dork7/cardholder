@@ -5,13 +5,14 @@ import { Button } from './Button';
 import { LiveText } from './LiveText';
 import { useTheme } from './theme';
 
-export function LibrarySelectionBar({ count, allPinned, busy, clear, pin, tag, remove, share, testID, deleteID }: {
+export function LibrarySelectionBar({ count, allPinned, busy, clear, pin, tag, move, remove, share, testID, deleteID }: {
   count: number;
   allPinned: boolean;
   busy: boolean;
   clear(): void;
   pin(): void;
   tag(): void;
+  move(): void;
   remove(): void;
   share?(): void;
   testID: string;
@@ -27,6 +28,7 @@ export function LibrarySelectionBar({ count, allPinned, busy, clear, pin, tag, r
     <View style={styles.row}>
       <Button label={allPinned ? strings.card.unpin : strings.card.pin} variant="secondary" onPress={pin} disabled={busy} />
       <Button label={strings.tags.add} variant="secondary" onPress={tag} disabled={busy} />
+      <Button label={strings.selection.moveToSpace} variant="secondary" onPress={move} disabled={busy} />
       {share && <Button label={strings.card.share} variant="secondary" onPress={share} disabled={busy} />}
       <Button label={strings.common.delete} variant="danger" onPress={remove} disabled={busy} testID={deleteID} />
     </View>

@@ -80,3 +80,17 @@ test('pins and tags both selected types, then exits when the last item is desele
   await fireEvent.press(screen.getByTestId('space-note-note1'));
   expect(screen.queryByTestId('space-selection')).toBeNull();
 });
+
+test('the Space picker moves documents and notes with one Undo', async () => {
+  await render(<SpacesScreen />);
+  await selectBoth();
+  await fireEvent.press(within(screen.getByTestId('space-selection')).getByRole('button', { name: strings.selection.moveToSpace }));
+  await fireEvent.press(screen.getByTestId('assign-space-family'));
+  await fireEvent.press(screen.getByTestId('apply-selection-space'));
+  expect(await screen.findByText(strings.selection.moved(2))).toBeTruthy();
+  expect(await mockPhone.store.get('card1')).toMatchObject({ spaceId: 'family' });
+  expect(await mockPhone.notes.get('note1')).toMatchObject({ spaceId: 'family' });
+  await fireEvent.press(screen.getByTestId('undo-button'));
+  await waitFor(async () => expect(await mockPhone.notes.get('note1')).toMatchObject({ spaceId: 'travel' }));
+  expect(await mockPhone.store.get('card1')).toMatchObject({ spaceId: 'travel' });
+});
