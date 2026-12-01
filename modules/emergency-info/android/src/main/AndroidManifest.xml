@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <application>
+    <activity
+      android:name="expo.modules.emergencyinfo.EmergencyInfoActivity"
+      android:directBootAware="true"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:noHistory="true"
+      android:process=":emergency"
+      android:showWhenLocked="true"
+      android:taskAffinity="${applicationId}.emergency"
+      android:theme="@android:style/Theme.Material.NoActionBar" />
+    <receiver
+      android:name="expo.modules.emergencyinfo.EmergencyBootReceiver"
+      android:directBootAware="true"
+      android:exported="false"
+      android:process=":emergency">
+      <intent-filter>
+        <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

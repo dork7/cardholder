@@ -4,6 +4,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { backupIsStale } from '../src/backup/autoBackup';
 import { useApp } from '../src/app/AppProvider';
+import { emergencyInfoAvailable } from '../src/profiles/emergencyInfo';
 import { FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
 import { ProblemsSettings } from '../src/diagnostics/ProblemsSettings';
 import { authenticate, deviceLockAvailable } from '../src/security/deviceAuth';
@@ -164,6 +165,9 @@ export default function SettingsScreen() {
           <Button variant="secondary" label={strings.verify.title} onPress={() => router.push('/verify-backup')} />
           {Platform.OS === 'android' && <Button variant="secondary" label={strings.autoBackup.title} onPress={() => router.push('/auto-backup')} />}
         </Section>
+        {emergencyInfoAvailable && <Section title={strings.emergency.title}>
+          <Button variant="secondary" label={strings.emergency.settings} onPress={() => router.push('/emergency-info')} />
+        </Section>}
         {canSelfUpdate && <UpdateSection />}
         <Section title={strings.report.title}>
           <ProblemsSettings />

@@ -387,6 +387,19 @@ export const strings = {
     version: (v: string) => `Version ${v}`,
   },
   // The widget's own fixed text (Locked, the empty message) is in modules/home-widget's res/values.
+  emergency: {
+    title: 'Emergency info',
+    settings: 'Lock-screen emergency info',
+    warning: 'Anyone holding this phone can read the fields shown here without unlocking it.',
+    pick: 'Choose a profile',
+    empty: 'Create a profile to use emergency info.',
+    preview: 'Visible on the lock screen',
+    contact: 'Emergency contact',
+    enable: 'Show on the lock screen',
+    notifications: 'Allow Doc Keeper notifications and enable the Emergency info channel to open it from the lock screen.',
+    openSettings: 'Open notification settings',
+    failed: 'Couldn’t update the emergency view. Try again.',
+  },
   widget: {
     expired: (date: string) => `Expired ${date}`,
   },

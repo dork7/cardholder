@@ -1,3 +1,4 @@
+import { syncEmergencyProfile } from '../profiles/emergencyInfo';
 import { Note } from '../notes/noteStore';
 import { syncAutoBackup } from '../backup/androidAutoBackup';
 import { AppState } from 'react-native';
@@ -207,6 +208,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, [services, undo, refresh]);
+
+  useEffect(() => {
+    if (services) void syncEmergencyProfile(services.settings, cards).catch(() => console.warn('Emergency profile sync failed'));
+  }, [services, cards]);
 
   // The home screen widget follows the pinned cards and app lock. Only once the cards are open: before
   // that the list is empty, and the widget would lose its cards on every launch.
