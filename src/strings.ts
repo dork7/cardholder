@@ -413,6 +413,22 @@ export const strings = {
       install: "Android's installer didn't open. Please try again.",
     },
   },
+  feedback: {
+    open: 'Report a problem or send feedback',
+    title: 'Feedback',
+    crashTitle: 'Doc Keeper stopped last time',
+    crashBody: 'Would you like to add details about what happened?',
+    addDetails: 'Add details',
+    type: 'Type',
+    kinds: { crash: 'Crash', bug: 'Bug', feedback: 'Feedback' },
+    message: 'Message',
+    attach: 'Include diagnostic info',
+    attachHint: 'Includes app version, device and operating system, plus technical details about the last unexpected close.',
+    preview: 'Preview report',
+    previewTitle: 'Report preview',
+    edit: 'Edit report',
+    share: 'Share report',
+  },
   report: {
     title: 'Problems',
     about:
@@ -430,10 +446,6 @@ export const strings = {
     share: 'Share report',
     shareLog: 'Share log',
     dismiss: 'Dismiss',
-    promptTitle: 'Doc Keeper closed unexpectedly',
-    promptBody:
-      'Send a short technical report to the developer? It says what went wrong and your phone model, never anything about your documents. You can read it first in Settings → Problems.',
-    promptSend: 'Send report',
     promptNotNow: 'Not now',
     crashScreenTitle: 'Something went wrong',
     crashScreenBody: "Doc Keeper hit an error it couldn't recover from. Your documents are safe on this phone.",
