@@ -82,8 +82,11 @@ export default function EditCard() {
   const [customRemind, setCustomRemind] = useState(
     () => !REMIND_DAY_CHOICES.some((d) => String(d) === form.draft.remindDaysBefore),
   );
-  // Every tag in use and the starters, then any typed here that no saved card has yet.
-  const offeredTags = normalizeTags([...tagOptions([...cards, ...notes]), ...draft.tags]);
+  // A newly saved tag moves from the end of the draft's chips to the list of tags in use.
+  // Keep the editor's chips in place while refresh publishes the card and the native sheet closes.
+  const [tagsAtSave, setTagsAtSave] = useState<string[] | null>(null);
+  const saving = tagsAtSave !== null;
+  const offeredTags = tagsAtSave ?? normalizeTags([...tagOptions([...cards, ...notes]), ...draft.tags]);
   // How many photos are being read right now, and which read is current for each side: a result for a
   // photo that has since been replaced or removed is dropped.
   const [reading, setReading] = useState(0);
@@ -111,7 +114,6 @@ export default function EditCard() {
     return clearOriginals;
   }, []);
   const [errors, setErrors] = useState<SaveError[]>([]);
-  const [saving, setSaving] = useState(false);
   // What the screen is waiting on between the OS picker closing and the form changing: the photo
   // being cut around the card, or the PDF's pages being drawn. Null when nothing is.
   const [busy, setBusy] = useState<string | null>(null);
@@ -400,7 +402,7 @@ export default function EditCard() {
   };
 
   const write = async (plan: Extract<SavePlan, { kind: 'create' | 'update' }>) => {
-    setSaving(true);
+    setTagsAtSave(offeredTags);
     // The store write is the only step that can fail the save. Once it has succeeded the card exists,
     // so `saving` stays true (Save can't write it again) and the follow-ups below are best-effort.
     try {
@@ -421,7 +423,7 @@ export default function EditCard() {
     } catch (e) {
       console.warn('Save failed', e);
       writing.current = false;
-      setSaving(false);
+      setTagsAtSave(null);
       showError('save', e);
       return;
     }
