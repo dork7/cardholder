@@ -168,6 +168,7 @@ export default function SettingsScreen() {
         {canSelfUpdate && <UpdateSection />}
         {Platform.OS === 'android' && <Section title={strings.widget.title}><WidgetSettings /></Section>}
         <Section title={strings.report.title}>
+          <Button variant="secondary" label={strings.feedback.open} onPress={() => router.push('/feedback')} />
           <ProblemsSettings />
         </Section>
         <Section title={strings.settings.about}>
