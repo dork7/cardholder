@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { readPhotoText } from '../src/analysis/readPhoto';
@@ -32,14 +32,12 @@ const s = strings.batchAdd;
 export default function BatchAddScreen() {
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
-  const navigation = useNavigation();
   const { cards, services, unlocked, people = [], refresh } = useApp();
   const theme = useTheme();
   const inputStyle = useInputStyle();
   const width = Math.max(1, useWindowDimensions().width - 32);
   const pager = useRef<FlatList<BatchItem>>(null);
   const owned = useRef(new Set<string>());
-  const leaving = useRef(false);
   const mounted = useRef(false);
   const working = useRef(false);
   const [defaults, setDefaults] = useState<BatchDefaults>(() => ({ tags: '', personId: null, spaceId: storedSpaceId(space) }));
@@ -48,6 +46,7 @@ export default function BatchAddScreen() {
   const [selected, setSelected] = useState(0);
   const [editingDefaults, setEditingDefaults] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState<string>();
   const current = items[selected];
@@ -69,16 +68,20 @@ export default function BatchAddScreen() {
     };
   }, []);
 
-  usePreventRemove(items.length > 0 || busy, ({ data }) => {
-    if (leaving.current) navigation.dispatch(data.action);
-    else if (!working.current) Alert.alert(s.leave, s.leaveBody, [
+  const disablePrevention = usePreventRemove(!leaving && (items.length > 0 || busy), ({ repeat }) => {
+    if (!working.current) Alert.alert(s.leave, s.leaveBody, [
       { text: strings.common.cancel, style: 'cancel' },
       { text: strings.common.delete, style: 'destructive', onPress: () => {
-        leaving.current = true;
-        navigation.dispatch(data.action);
+        setLeaving(true);
+        repeat();
       } },
     ]);
   });
+
+  const leave = () => {
+    setLeaving(true);
+    disablePrevention();
+  };
 
   const run = async (action: () => Promise<void>) => {
     if (working.current) return;
@@ -137,7 +140,7 @@ export default function BatchAddScreen() {
     const paths = items.map((item) => item.file.path);
     for (const path of paths) owned.current.delete(path);
     setPendingShared({ kind: 'photos', paths });
-    leaving.current = true;
+    leave();
     router.replace(space ? `/edit/new?space=${space}` : '/edit/new');
   };
   const save = () => run(async () => {
@@ -164,7 +167,7 @@ export default function BatchAddScreen() {
       }
     })();
     if (!retained.length) {
-      leaving.current = true;
+      leave();
       Alert.alert(summary);
       router.back();
     }
