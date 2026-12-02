@@ -1,4 +1,5 @@
 import { syncEmergencyProfile } from '../profiles/emergencyInfo';
+import { CustomSpace } from '../spaces/spaces';
 import { Note } from '../notes/noteStore';
 import { syncAutoBackup } from '../backup/androidAutoBackup';
 import { AppState } from 'react-native';
@@ -40,6 +41,7 @@ export interface AppContextValue {
   notes: Note[];
   folders: Folder[];
   people: Person[];
+  spaces: CustomSpace[];
   unlocked: boolean;
   refresh(): Promise<void>;
   pdfBackfill: { done: number; total: number } | null;
@@ -73,14 +75,15 @@ const purgeRecentlyDeleted = (services: Services): Promise<number> =>
   });
 
 async function readSnapshot(services: Services): Promise<AppSnapshot> {
-  const [cards, folders, people, unlocked, notes] = await Promise.all([
+  const [cards, folders, people, unlocked, notes, spaces] = await Promise.all([
     services.store.list(),
     services.store.listFolders(),
     services.store.listPeople(),
     isUnlocked(services.settings),
     services.notes.list(),
+    services.store.spaces.list(),
   ]);
-  return { cards, folders, people, unlocked, notes };
+  return { cards, folders, people, unlocked, notes, spaces };
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -88,6 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [spaces, setSpaces] = useState<CustomSpace[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [unlocked, setUnlocked] = useState(false);
   const [openImportOnReady, setOpenImportOnReady] = useState(false);
@@ -115,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNotes(snapshot.notes);
         setFolders(snapshot.folders);
         setPeople(snapshot.people);
+        setSpaces(snapshot.spaces);
         setUnlocked(snapshot.unlocked);
       },
       // Shortcuts follow the cards too; a failure there must not stop reminders being scheduled.
@@ -217,11 +222,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // that the list is empty, and the widget would lose its cards on every launch.
   useEffect(() => {
     if (!services) return;
-    try {
-      syncWidget(cards, appLock);
-    } catch (e) {
-      console.warn('Widget sync failed', e);
-    }
+    const controller = new AbortController();
+    void syncWidget(cards, appLock, services.store, controller.signal).catch(() => console.warn('Widget sync failed'));
+    return () => controller.abort();
   }, [services, cards, appLock]);
 
   // Once per launch, after the cards are open: read the cards saved before their text was kept, so
@@ -282,6 +285,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             notes,
             folders,
             people,
+            spaces,
             unlocked,
             refresh,
             pdfBackfill,
@@ -305,6 +309,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notes,
       folders,
       people,
+      spaces,
       unlocked,
       refresh,
       pdfBackfill,

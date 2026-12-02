@@ -7,30 +7,44 @@ export interface SharedFile {
   fileName?: string;
 }
 
-export type SharedIn = { kind: 'photos'; paths: string[] } | { kind: 'pdf'; path: string };
+export type SharedIn = { kind: 'photos'; paths: string[] } | { kind: 'pdf'; path: string } | { kind: 'batch'; files: SharedFile[] };
 
 const isPdf = (f: SharedFile) => f.mimeType === 'application/pdf' || /\.pdf$/i.test(f.fileName ?? f.path);
 const isImage = (f: SharedFile) => f.mimeType.startsWith('image/');
+export const fileKind = (file: SharedFile) => isPdf(file) ? 'pdf' :
+  isImage(file) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.fileName ?? file.path) ? 'photo' : null;
 
-// What to make of what was shared; null when it isn't something a document can be made from (three
-// or more photos, a PDF with anything else, another kind of file).
+// A single file opens the document editor. A multi-file share goes through review, which can also
+// hand two photos to the existing front-and-back workflow.
 export function planShared(files: readonly SharedFile[]): SharedIn | null {
-  if (files.length === 1 && isPdf(files[0])) return { kind: 'pdf', path: files[0].path };
-  if (files.length >= 1 && files.length <= 2 && files.every(isImage)) return { kind: 'photos', paths: files.map((f) => f.path) };
-  return null;
+  const supported = files.filter((file) => fileKind(file) !== null);
+  if (supported.length === 0) return null;
+  if (files.length > 1) return { kind: 'batch', files: supported };
+  return fileKind(supported[0]) === 'pdf' ? { kind: 'pdf', path: supported[0].path } : { kind: 'photos', paths: [supported[0].path] };
 }
 
 // Handed from the receiver to the New document screen it opens, which takes it once.
-let pending: SharedIn | null = null;
+let pending: Exclude<SharedIn, { kind: 'batch' }> | null = null;
+let pendingBatch: { files: SharedFile[]; failed: number } | null = null;
 
-export function setPendingShared(shared: SharedIn): void {
+export function setPendingShared(shared: NonNullable<typeof pending>): void {
   pending = shared;
 }
 
-export function takePendingShared(): SharedIn | null {
+export function takePendingShared(): typeof pending {
   const shared = pending;
   pending = null;
   return shared;
+}
+
+export function setPendingBatch(files: SharedFile[], failed: number): void {
+  pendingBatch = { files, failed };
+}
+
+export function takePendingBatch(): typeof pendingBatch {
+  const batch = pendingBatch;
+  pendingBatch = null;
+  return batch;
 }
 
 // Shared text stays in memory until the new note editor takes it; never put it in a route URL.

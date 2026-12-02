@@ -51,7 +51,7 @@ _Avoid_: trash, bin, recycle
 
 **Space**:
 A place that holds documents and notes together. Every document and note has one space.
-Spaces are Personal, Family, Home, and Travel.
+Personal, Family, Home, and Travel are built-in Spaces. A custom Space has a user-selected name and colour. Deleting a custom Space moves its documents and notes to Personal.
 
 ## Keeping notes
 

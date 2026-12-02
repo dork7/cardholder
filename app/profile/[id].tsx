@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
 import { fieldsOf } from '../../src/cards/batch';
@@ -13,8 +13,10 @@ import { pickContact } from '../../src/profiles/contactPicker';
 import { BLOOD_GROUPS, BloodGroup, defaultVisibleFields, emptyProfile, PROFILE_FIELDS, PROFILE_TEMPLATES, ProfileDetails, ProfileField, ProfileTemplate, profileOf } from '../../src/profiles/profile';
 import { ProfileCard, ProfileCardView } from '../../src/profiles/ProfileCard';
 import { canAddCard } from '../../src/purchases/limits';
+import { LoadingPhoto } from '../../src/ui/LoadingPhoto';
 import { SpaceField } from '../../src/spaces/SpaceField';
-import { SpaceId, spaceFor } from '../../src/spaces/spaces';
+import { useSpaces } from '../../src/spaces/useSpaces';
+import { SpaceId } from '../../src/spaces/spaces';
 import { strings } from '../../src/strings';
 import { Button } from '../../src/ui/Button';
 import { Chip, ChipRow } from '../../src/ui/ChipRow';
@@ -100,9 +102,10 @@ export default function ProfileForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  const spaces = useSpaces();
   const [draft, setDraft] = useState<Draft>(() => {
     const details = existing?.profile ?? emptyProfile();
-    const spaceId = existing ? existing.spaceId : space ? spaceFor(space).id : undefined;
+    const spaceId = existing ? existing.spaceId : space ? spaces.find(space).id : undefined;
     return {
       personId: existing?.personId ?? (person && people.some((p) => p.id === person) ? person : null),
       newName: null,
@@ -264,7 +267,7 @@ export default function ProfileForm() {
   const templateChips: Chip[] = PROFILE_TEMPLATES.map((template) => ({
     key: template, label: strings.profiles[template], selected: draft.template === template,
     onPress: () => update({ template, visibleFields: !draft.visibleFields ||
-      JSON.stringify(draft.visibleFields) === JSON.stringify(defaultVisibleFields(draft.template))
+      (isNew && JSON.stringify(draft.visibleFields) === JSON.stringify(defaultVisibleFields(draft.template)))
       ? defaultVisibleFields(template) : draft.visibleFields }), testID: `profile-template-${template}`,
   }));
   const visibleFields = draft.visibleFields ?? defaultVisibleFields(draft.template);
@@ -286,7 +289,7 @@ export default function ProfileForm() {
           </View>
           <Panel style={styles.group}>
             <Field label={strings.profiles.photo}>
-              {photo && <Image source={{ uri: `data:image/jpeg;base64,${photo.jpegBase64}` }} style={styles.photoPreview}
+              {photo && <LoadingPhoto uri={`data:image/jpeg;base64,${photo.jpegBase64}`} style={styles.photoPreview}
                 accessibilityLabel={strings.profiles.photo} testID="profile-photo-preview" />}
               <View style={styles.photoActions}>
                 <Button variant="secondary" label={strings.profiles.choosePhoto} onPress={() => void choosePhoto()} testID="profile-photo-library" />

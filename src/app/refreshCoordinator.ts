@@ -1,11 +1,13 @@
 import { Note } from '../notes/noteStore';
 import { Card, Folder, Person } from '../cards/types';
+import { CustomSpace } from '../spaces/spaces';
 
 export interface AppSnapshot {
   cards: Card[];
   notes: Note[];
   folders: Folder[];
   people: Person[];
+  spaces: CustomSpace[];
   unlocked: boolean;
 }
 
