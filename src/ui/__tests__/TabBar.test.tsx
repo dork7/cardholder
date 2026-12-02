@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { strings } from '../../strings';
 import { Fab } from '../Fab';
 import { TabBar } from '../TabBar';
 
@@ -6,9 +7,18 @@ import { TabBar } from '../TabBar';
 jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
 
 const mockReplace = jest.fn();
+const mockSetAppearance = jest.fn(async () => {});
+let mockAppearance: 'system' | 'light' | 'dark';
+jest.mock('../../app/AppProvider', () => ({
+  useApp: () => ({ appearance: mockAppearance, setAppearance: mockSetAppearance }),
+}));
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 
-beforeEach(() => mockReplace.mockClear());
+beforeEach(() => {
+  mockReplace.mockClear();
+  mockSetAppearance.mockClear();
+  mockAppearance = 'system';
+});
 
 test('four tabs, with the current one announced as selected', async () => {
   await render(<TabBar active="notes" />);
@@ -26,6 +36,17 @@ test('tapping another tab replaces the screen; tapping the current one does noth
   expect(mockReplace).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('tab-spaces'));
   expect(mockReplace).toHaveBeenCalledWith('/spaces');
+});
+
+test('the appearance button changes the shared preference without switching tabs', async () => {
+  mockAppearance = 'light';
+  await render(<TabBar active="spaces" />);
+  const toggle = screen.getByRole('button', { name: strings.home.appearance });
+  expect(toggle.props.accessibilityValue).toEqual({ text: strings.home.appearances.light });
+  await fireEvent.press(toggle);
+  expect(mockSetAppearance).toHaveBeenCalledWith('dark');
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(screen.getByTestId('tab-spaces').props.accessibilityState.selected).toBe(true);
 });
 
 test('the + button is labelled and presses through', async () => {

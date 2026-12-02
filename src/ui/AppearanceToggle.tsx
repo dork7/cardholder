@@ -7,7 +7,8 @@ import { RADIUS, useTheme } from './theme';
 import { useTooltip } from './Tooltip';
 
 // Cycles System → Light → Dark. The icon shows the current choice, not the one a tap leads to.
-export function AppearanceToggle() {
+export function AppearanceToggle({ placement = 'header' }: { placement?: 'header' | 'tabBar' }) {
+  const inTabBar = placement === 'tabBar';
   const { appearance, setAppearance } = useApp();
   const theme = useTheme();
   const { ref, onLongPress, tooltip } = useTooltip(`${strings.home.appearance}: ${strings.home.appearances[appearance]}`);
@@ -19,13 +20,13 @@ export function AppearanceToggle() {
       ref={ref}
       onPress={change}
       onLongPress={onLongPress}
-      hitSlop={8}
+      hitSlop={inTabBar ? undefined : 8}
       accessibilityRole="button"
       accessibilityLabel={strings.home.appearance}
       accessibilityValue={{ text: strings.home.appearances[appearance] }}
       accessibilityHint={strings.home.appearanceHint}
-      testID="appearance-toggle"
-      style={({ pressed }) => [styles.button, { backgroundColor: theme.glassStrong, borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}
+      testID={inTabBar ? 'tab-bar-appearance-toggle' : 'appearance-toggle'}
+      style={({ pressed }) => [styles.button, inTabBar && styles.tabBarButton, { backgroundColor: theme.glassStrong, borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}
     >
       <RetroIcon name="appearance" size={24} appearance={appearance} />
       {tooltip}
@@ -34,6 +35,7 @@ export function AppearanceToggle() {
 }
 
 const styles = StyleSheet.create({
+  tabBarButton: { width: 48, height: 48 },
   button: {
     width: 44,
     height: 44,

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { planShortcuts, shortcutHref } from '../../shortcuts/quickActions';
 import { TabBar } from '../TabBar';
 
+jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ appearance: 'system' }) }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
 jest.mock('expo-quick-actions', () => ({ maxCount: 4, setItems: jest.fn() }));
 

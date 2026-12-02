@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
+import { AppearanceToggle } from './AppearanceToggle';
 import { Text } from './Text';
 import { RADIUS, TYPE, useTheme } from './theme';
 import { GlassSurface } from './Surface';
@@ -50,7 +51,7 @@ export function TabBar({ active }: Props) {
   return (
     <View style={[styles.dock, { paddingBottom: insets.bottom + GAP, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }]}>
       <GlassSurface testID="tab-bar" style={[styles.bar, { height }]} strong>
-        <View accessibilityRole="tablist" style={styles.row}>
+        <View accessibilityRole="tablist" style={styles.tabs}>
           {TABS.map((tab) => {
             const selected = tab.key === active;
             const color = selected ? theme.accent : theme.muted;
@@ -73,6 +74,7 @@ export function TabBar({ active }: Props) {
             );
           })}
         </View>
+        <AppearanceToggle placement="tabBar" />
       </GlassSurface>
     </View>
   );
@@ -80,8 +82,8 @@ export function TabBar({ active }: Props) {
 
 const styles = StyleSheet.create({
   dock: { paddingTop: GAP },
-  bar: { borderRadius: RADIUS.lg, padding: 6, justifyContent: 'center' },
-  row: { flexDirection: 'row', gap: 4, flex: 1 },
+  bar: { borderRadius: RADIUS.lg, padding: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tabs: { alignSelf: 'stretch', flexDirection: 'row', gap: 4, flex: 1 },
   tab: { flex: 1, minHeight: 48, borderRadius: RADIUS.md + 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
   caption: { fontSize: TYPE.caption, fontWeight: '600', textAlign: 'center' },
 });

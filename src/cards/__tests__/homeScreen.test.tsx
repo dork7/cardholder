@@ -193,7 +193,7 @@ test('with no tags on any card there is nothing to filter, so no filter is shown
 
 test('the appearance toggle says what is on and moves to the next choice', async () => {
   await renderHome();
-  const toggle = screen.getByRole('button', { name: strings.home.appearance });
+  const toggle = screen.getByTestId('appearance-toggle');
   expect(toggle.props.accessibilityValue).toEqual({ text: strings.home.appearances.system });
   await fireEvent.press(toggle);
   expect(mockSetAppearance).toHaveBeenCalledWith('light');
