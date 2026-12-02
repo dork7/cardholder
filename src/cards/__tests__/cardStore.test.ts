@@ -280,6 +280,20 @@ describe('insertMany', () => {
     expect([...blobs.raw.keys()].sort()).toEqual(keepBlobKeys);
   });
 
+  test('a failed selective restore retains the original files and rows', async () => {
+    const { store, blobs } = await makeStoreWithBlobPut((name) => name === 'new.thumb');
+    const original = await store.create(fields({ name: 'Keep me' }), images('keep', true));
+    const keys = [...blobs.raw.keys()].sort();
+    await expect(store.insertMany([importEntry(original.id), importEntry('new')], {
+      replace: false,
+      replaceCards: new Set([original.id]),
+    })).rejects.toThrow('put failed');
+    expect(await store.list()).toEqual([original]);
+    expect(text(await store.loadImage(original.id, 'front'))).toBe('JPEG:keep');
+    expect(text(await store.loadImage(original.id, 'back'))).toBe('JPEG:keep-back');
+    expect([...blobs.raw.keys()].sort()).toEqual(keys);
+  });
+
   test('does not delete committed new blobs when a post-commit existing-id write fails', async () => {
     const { store, blobs } = await makeStoreWithBlobPut(
       (name, prior) => name.endsWith('.front') && prior.some((p) => p.startsWith('imp1.')),

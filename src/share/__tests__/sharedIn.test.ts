@@ -3,9 +3,10 @@ import { planShared, setPendingShared, takePendingShared } from '../sharedIn';
 const photo = (n: number) => ({ path: `/cache/${n}.jpg`, mimeType: 'image/jpeg' });
 const pdf = { path: '/cache/lease.pdf', mimeType: 'application/pdf' };
 
-test('one photo is the front, two are the front and back in the order shared', () => {
+test('one photo uses the existing editor and several files open batch review', () => {
   expect(planShared([photo(1)])).toEqual({ kind: 'photos', paths: ['/cache/1.jpg'] });
-  expect(planShared([photo(1), photo(2)])).toEqual({ kind: 'photos', paths: ['/cache/1.jpg', '/cache/2.jpg'] });
+  expect(planShared([photo(1), photo(2)])).toEqual({ kind: 'batch', files: [photo(1), photo(2)] });
+  expect(planShared([photo(1), pdf, photo(2)])).toEqual({ kind: 'batch', files: [photo(1), pdf, photo(2)] });
 });
 
 test('one PDF is a PDF document, also when the sending app gives no proper type', () => {
@@ -16,11 +17,8 @@ test('one PDF is a PDF document, also when the sending app gives no proper type'
   });
 });
 
-test('anything else is refused', () => {
+test('a share without a supported file is refused', () => {
   expect(planShared([])).toBeNull();
-  expect(planShared([photo(1), photo(2), photo(3)])).toBeNull();
-  expect(planShared([pdf, pdf])).toBeNull();
-  expect(planShared([photo(1), pdf])).toBeNull();
   expect(planShared([{ path: '/cache/a.mp4', mimeType: 'video/mp4' }])).toBeNull();
 });
 

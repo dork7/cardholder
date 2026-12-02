@@ -2,11 +2,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ShowcaseHeader, ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
 import { spaceFor } from '../src/spaces/spaces';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
 import { useApp } from '../src/app/AppProvider';
-import { NoteBody } from '../src/notes/NoteBody';
+import { checklistProgress, NoteBody } from '../src/notes/NoteBody';
 import { findNotes, Note } from '../src/notes/noteStore';
 import { allTags } from '../src/cards/tags';
 import { TagChips } from '../src/ui/TagChips';
@@ -26,7 +26,6 @@ export default function NotesScreen() {
   const router = useRouter();
   const theme = useTheme();
   const inputStyle = useInputStyle();
-  const add = useShowcaseAdd();
   const insets = useSafeAreaInsets();
   const [notes, setNotes] = useState<Note[]>([]);
   const [query, setQuery] = useState('');
@@ -91,35 +90,41 @@ export default function NotesScreen() {
             <LiveText style={[styles.empty, { color: theme.muted }]}>{query.trim() ? (searchPending ? strings.notes.searching : strings.notes.noResults) : strings.notes.empty}</LiveText>
             {!!query.trim() && <Button label={strings.notes.clearSearch} variant="secondary" onPress={() => setQuery('')} />}
           </View>}
-          renderItem={({ item, index }) => (
-            <View>
-              {(index === 0 || index === pinnedCount) && (
-                <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
-                  {item.pinned ? 'Pinned notes' : 'All notes'}
-                </Text>
-              )}
-              <View style={[styles.row, { borderColor: theme.border }]}>
-                <View style={styles.noteHeading}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={item.title.trim() || strings.notes.untitled}
-                    onPress={() => router.push(`/note-view/${item.id}`)}
-                    testID={`note-${item.id}`}
-                    style={({ pressed }) => [styles.noteLink, { backgroundColor: pressed ? theme.glass : undefined }]}
-                  >
-                    <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{item.title.trim() || strings.notes.untitled}</Text>
-                    <Text style={[styles.caption, { color: theme.muted }]}>{spaceFor(item.spaceId).name} space</Text>
-                    {!!item.tags.length && <Text style={[styles.caption, { color: theme.muted }]}>{item.tags.join(' · ')}</Text>}
-                  </Pressable>
-                  <ShowcasePin pinned={item.pinned} disabled={saving} onPress={() => void pin(item)} />
+          renderItem={({ item, index }) => {
+            const progress = checklistProgress(item.body);
+            return (
+              <View>
+                {(index === 0 || index === pinnedCount) && (
+                  <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
+                    {item.pinned ? 'Pinned notes' : 'All notes'}
+                  </Text>
+                )}
+                <View style={[styles.row, { borderColor: theme.border }]}>
+                  <View style={styles.noteHeading}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={item.title.trim() || strings.notes.untitled}
+                      onPress={() => router.push(`/note-view/${item.id}`)}
+                      testID={`note-${item.id}`}
+                      style={({ pressed }) => [styles.noteLink, { backgroundColor: pressed ? theme.glass : undefined }]}
+                    >
+                      <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{item.title.trim() || strings.notes.untitled}</Text>
+                      <Text style={[styles.caption, { color: theme.muted }]}>{spaceFor(item.spaceId).name} space</Text>
+                      {!!item.tags.length && <Text style={[styles.caption, { color: theme.muted }]}>{item.tags.join(' · ')}</Text>}
+                    </Pressable>
+                    <ShowcasePin pinned={item.pinned} disabled={saving} onPress={() => void pin(item)} />
+                  </View>
+                  {progress.total > 0 && <Text style={[styles.caption, { color: theme.muted }]}
+                    accessibilityLabel={strings.notes.checklistProgress(progress.checked, progress.total)}>
+                    {strings.notes.checklistProgress(progress.checked, progress.total)}
+                  </Text>}
+                  {!!item.body && <NoteBody body={item.body} disabled={saving} onChange={(body) => void toggleTask(item, body)} />}
                 </View>
-                {!!item.body && <NoteBody body={item.body} disabled={saving} onChange={(body) => void toggleTask(item, body)} />}
               </View>
-            </View>
-          )} />
+            );
+          }} />
       )}
-      <Fab label="Add document or note" onPress={add.open} testID="add-note" />
-      {add.sheet}
+      <Fab label={strings.notes.add} onPress={() => router.push('/note/new')} testID="add-note" />
       <TabBar active="notes" />
     </Screen>
   );

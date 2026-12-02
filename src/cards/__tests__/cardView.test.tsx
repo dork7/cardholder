@@ -5,9 +5,6 @@ import CardView from '../../../app/card/[id]';
 import { createUndo, Removal } from '../../app/undo';
 import { PdfUnavailableError } from '../../share/pdfUnavailable';
 import { strings } from '../../strings';
-const mockDrawProfile = jest.fn();
-jest.mock('../../profiles/drawCard', () => ({ drawCard: (...args: unknown[]) => mockDrawProfile(...args) }));
-
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockRefresh = jest.fn(() => Promise.resolve());
@@ -109,16 +106,6 @@ beforeEach(() => {
   mockWarnIdShare = true;
   mockCardBrightness = true;
   mockShow = undefined;
-  mockDrawProfile.mockResolvedValue({ jpegBase64: 'new-front', aspect: 1.5 });
-});
-
-test('details changes template and saves a new card front', async () => {
-  mockCards = [makeCard({ id: 'card1', name: 'Sara', personId: 'sara', profile: { dateOfBirth: null, bloodGroup: 'AB-', template: 'medical' } })];
-  await render(<CardView />);
-  await fireEvent.press(screen.getByTestId('more-card'));
-  await fireEvent.press(screen.getByTestId('change-profile-template'));
-  await fireEvent.press(screen.getByTestId('change-template-contact'));
-  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('card1', expect.objectContaining({ profile: expect.objectContaining({ template: 'contact' }) }), { front: { jpegBase64: 'new-front', aspect: 1.5 } }));
 });
 
 const imageUri = (label: string) => screen.getByLabelText(label).props.source?.uri ?? screen.getByLabelText(label).props.source?.[0]?.uri;
@@ -172,6 +159,7 @@ test('a profile shows its drawn card full width with no expiry, and Edit opens t
   expect(screen.queryByText(strings.card.front)).toBeNull();
   expect(screen.queryByTestId('card-expiry')).toBeNull();
   await fireEvent.press(screen.getByTestId('more-card'));
+  expect(screen.queryByTestId('change-profile-template')).toBeNull();
   await fireEvent.press(screen.getByTestId('show-profile-qr'));
   expect(mockPush).toHaveBeenCalledWith('/profile/qr?id=card1');
   await fireEvent.press(screen.getByTestId('more-card'));
