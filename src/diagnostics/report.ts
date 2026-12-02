@@ -12,6 +12,27 @@ export interface ReportContext {
   device: string;
 }
 
+export type FeedbackKind = 'crash' | 'bug' | 'feedback';
+
+// A report includes only selected technical fields from the crash record. Error messages and
+// raw stacks can contain data supplied by the app or the OS, so they aren't copied into feedback.
+export function feedbackText(kind: FeedbackKind, message: string, metadata?: { context: ReportContext; crash: CrashRecord | null }): string {
+  const type = { crash: 'Crash', bug: 'Bug', feedback: 'Feedback' }[kind];
+  const lines = [`Doc Keeper · ${type}`, '', message.trim()];
+  if (metadata) {
+    const { context, crash } = metadata;
+    lines.push('', 'Diagnostic info', `App: ${context.appVersion}${context.build ? ` (${context.build})` : ''}`,
+      `Phone: ${context.device}, ${context.platform} ${context.osVersion}`);
+    if (crash) {
+      lines.push(`Last unexpected close: ${new Date(crash.at).toISOString()}`, `Reason: ${KIND_LABEL[crash.kind]}`);
+      const frames = [...crash.detail.matchAll(/^\s*at ((?:com\.hamza\.cardholder|expo\.modules|com\.facebook\.react|android)\.[\w.$<>]+)\(/gm)]
+        .slice(0, 12).map((frame) => `  at ${frame[1]}`);
+      lines.push(...frames);
+    }
+  }
+  return lines.join('\n');
+}
+
 const KIND_LABEL: Record<CrashRecord['kind'], string> = {
   js: 'Error in the app (JavaScript)',
   native: 'Crash (native)',

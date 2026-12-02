@@ -24,7 +24,7 @@ describe.each(Object.entries(palettes))('%s palette', (_, t) => {
     for (const stop of [t.showcase.start, t.showcase.end]) {
       expect(contrast(t.showcase.ink, stop)).toBeGreaterThanOrEqual(4.5);
     }
-    for (const ground of Object.values(t.showcase.spaces)) {
+    for (const ground of [...Object.values(t.showcase.spaces), ...Object.values(t.spaceColors)]) {
       expect(contrast(t.text, ground)).toBeGreaterThanOrEqual(4.5);
     }
   });

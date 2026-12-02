@@ -3,11 +3,14 @@ import { toHex, utf8 } from '../crypto/bytes';
 import { engine } from '../crypto/engine';
 import { SqlDb } from '../storage/sqlDb';
 import { normalizeTags } from '../cards/tags';
-import { SpaceId, spaceFor } from '../spaces/spaces';
+import { queueLibraryWrite, waitForLibraryWrites } from '../storage/libraryWrites';
+import { currentSpaceId } from '../spaces/spaceStore';
+import { SpaceId, storedSpaceId } from '../spaces/spaces';
 import { MAX_TAGS, TAG_MAX_LENGTH } from '../config';
 
 export interface NoteFields {
   spaceId?: SpaceId;
+  draft?: boolean;
   title: string;
   body: string;
 }
@@ -44,26 +47,19 @@ export interface NoteStore {
   get(id: string): Promise<Note | null>;
   save(id: string, fields: NoteFields): Promise<Note>;
   remove(id: string): Promise<void>;
+  removeForUndo(id: string): Promise<Note | null>;
+  restoreRemoved(note: Note): Promise<void>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   setReminder(id: string, at: number | null): Promise<void>;
   setTags(id: string, tags: string[]): Promise<void>;
   setDocument(id: string, documentId: string | null): Promise<void>;
+  setSpace(id: string, spaceId: SpaceId): Promise<void>;
   lastChangeAt(): Promise<number | null>;
   newId(): string;
 }
 
 const INSERT = 'INSERT INTO notes (id, pinned, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?)';
-const seal = (aead: Aead, fields: NoteFields & { reminderAt?: number; tags?: string[]; documentId?: string | null }) => aead.seal(utf8.encode(JSON.stringify({ title: fields.title, body: fields.body, ...(fields.spaceId !== undefined && { spaceId: spaceFor(fields.spaceId).id }), ...(fields.reminderAt !== undefined && { reminderAt: fields.reminderAt }), tags: fields.tags ?? [], documentId: fields.documentId ?? null })));
-
-// Serialize note writes with document edits, deletion and import. A late note save cannot restore
-// a deleted link, and a document edit reads the payload left by the previous write.
-const writeTails = new WeakMap<SqlDb, Promise<unknown>>();
-export function queueNoteWrite<T>(db: SqlDb, run: () => Promise<T>): Promise<T> {
-  const next = (writeTails.get(db) ?? Promise.resolve()).then(run);
-  writeTails.set(db, next.catch(() => {}));
-  return next;
-}
-const waitForWrites = (db: SqlDb) => writeTails.get(db) ?? Promise.resolve();
+const seal = (aead: Aead, fields: NoteFields & { reminderAt?: number; tags?: string[]; documentId?: string | null }) => aead.seal(utf8.encode(JSON.stringify({ title: fields.title, body: fields.body, ...(fields.draft && { draft: true }), ...(fields.spaceId !== undefined && { spaceId: storedSpaceId(fields.spaceId) }), ...(fields.reminderAt !== undefined && { reminderAt: fields.reminderAt }), tags: fields.tags ?? [], documentId: fields.documentId ?? null })));
 
 async function changed(db: SqlDb, at: number) {
   // A deletion must count as a change too, even if there are no notes left.
@@ -73,15 +69,19 @@ async function changed(db: SqlDb, at: number) {
 // Called inside the document import's transaction so notes and document rows commit together.
 // When the notes left on the phone are exactly the backup's, they changed no later than the backup
 // (backedUpAt), so Settings doesn't report the notes just restored as changed since that backup.
-export async function importNotes(db: SqlDb, aead: Aead, notes: readonly Note[], replace: boolean, backedUpAt?: number, incomingCardIds: ReadonlySet<string> = new Set()) {
+export async function importNotes(db: SqlDb, aead: Aead, notes: readonly Note[], replace: boolean, backedUpAt?: number, incomingCardIds: ReadonlySet<string> = new Set(), replaceIds: ReadonlySet<string> = new Set()) {
   const matchesBackup = replace || !(await db.getFirstAsync('SELECT id FROM notes LIMIT 1', []));
   if (replace) await db.runAsync('DELETE FROM notes', []);
   let inserted = 0;
   for (const note of notes) {
-    if (await db.getFirstAsync('SELECT id FROM notes WHERE id = ?', [note.id])) continue;
+    const exists = await db.getFirstAsync('SELECT id FROM notes WHERE id = ?', [note.id]);
+    if (exists && !replaceIds.has(note.id)) continue;
     const linked = note.documentId && (incomingCardIds.has(note.documentId) || await db.getFirstAsync('SELECT id FROM cards WHERE id = ? AND deleted_at IS NULL', [note.documentId]));
     const safeNote = linked ? note : { ...note, documentId: null };
-    await db.runAsync(INSERT, [note.id, note.pinned ? 1 : 0, seal(aead, safeNote), note.createdAt, note.updatedAt]);
+    await db.runAsync(
+      exists ? `${INSERT} ON CONFLICT(id) DO UPDATE SET pinned = excluded.pinned, payload = excluded.payload, created_at = excluded.created_at, updated_at = excluded.updated_at` : INSERT,
+      [note.id, note.pinned ? 1 : 0, seal(aead, safeNote), note.createdAt, note.updatedAt],
+    );
     inserted++;
   }
   if (replace || inserted) await changed(db, matchesBackup && backedUpAt !== undefined ? backedUpAt : Date.now());
@@ -108,29 +108,40 @@ export function createNoteStore({ db, aead, now = Date.now, newId = () => toHex(
 }): NoteStore {
   const decode = (row: Row): Note => {
     const fields = JSON.parse(utf8.decode(aead.open(row.payload))) as NoteFields & { reminderAt?: number; tags?: string[]; documentId?: string | null };
-    return { ...(fields.spaceId !== undefined && { spaceId: spaceFor(fields.spaceId).id }), ...(fields.reminderAt !== undefined && { reminderAt: fields.reminderAt }), id: row.id, title: fields.title, body: fields.body, tags: normalizeTags(Array.isArray(fields.tags) ? fields.tags : []), documentId: typeof fields.documentId === 'string' ? fields.documentId : null, pinned: row.pinned === 1, createdAt: row.created_at, updatedAt: row.updated_at };
+    return { ...(fields.draft === true && { draft: true }), ...(fields.spaceId !== undefined && { spaceId: storedSpaceId(fields.spaceId) }), ...(fields.reminderAt !== undefined && { reminderAt: fields.reminderAt }), id: row.id, title: fields.title, body: fields.body, tags: normalizeTags(Array.isArray(fields.tags) ? fields.tags : []), documentId: typeof fields.documentId === 'string' ? fields.documentId : null, pinned: row.pinned === 1, createdAt: row.created_at, updatedAt: row.updated_at };
   };
   const get = async (id: string) => {
     const row = await db.getFirstAsync<Row>('SELECT * FROM notes WHERE id = ?', [id]);
     return row ? decode(row) : null;
   };
   // Editors, pin actions and deletes share one queue: no old write can resurrect a deleted note.
-  const write = <T>(run: () => Promise<T>): Promise<T> => queueNoteWrite(db, run);
+  const write = <T>(run: () => Promise<T>): Promise<T> => queueLibraryWrite(db, run);
+  const removeForUndo = (id: string) => write(async () => {
+    const note = await get(id);
+    if (!note) return null;
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM notes WHERE id = ?', [id]);
+      await changed(db, now());
+    });
+    return note;
+  });
   return {
     newId,
     get,
     async list() {
-      await waitForWrites(db);
+      await waitForLibraryWrites(db);
       const rows = await db.getAllAsync<Row>('SELECT * FROM notes', []);
       return findNotes(rows.map(decode));
     },
     save: (id, fields) => write(async () => {
       if (isBlankNote(fields)) throw new Error('Cannot save a blank note');
       const previous = await get(id);
-      const spaceId = fields.spaceId ?? previous?.spaceId;
-      if (previous && previous.title === fields.title && previous.body === fields.body && previous.spaceId === spaceId) return previous;
+      const requestedSpace = fields.spaceId ?? previous?.spaceId;
+      const spaceId = requestedSpace === undefined ? undefined : await currentSpaceId(db, aead, requestedSpace);
+      const draft = fields.draft ?? previous?.draft ?? false;
+      if (previous && previous.title === fields.title && previous.body === fields.body && previous.spaceId === spaceId && Boolean(previous.draft) === draft) return previous;
       const at = Math.max(now(), (previous?.updatedAt ?? 0) + 1);
-      const note: Note = { ...fields, ...(spaceId !== undefined && { spaceId }), ...(previous?.reminderAt !== undefined && { reminderAt: previous.reminderAt }), tags: previous?.tags ?? [], documentId: previous?.documentId ?? null, id, pinned: previous?.pinned ?? false, createdAt: previous?.createdAt ?? at, updatedAt: at };
+      const note: Note = { title: fields.title, body: fields.body, ...(draft && { draft }), ...(spaceId !== undefined && { spaceId }), ...(previous?.reminderAt !== undefined && { reminderAt: previous.reminderAt }), tags: previous?.tags ?? [], documentId: previous?.documentId ?? null, id, pinned: previous?.pinned ?? false, createdAt: previous?.createdAt ?? at, updatedAt: at };
       await db.withTransactionAsync(async () => {
         if (previous) {
           await db.runAsync('UPDATE notes SET payload = ?, updated_at = ? WHERE id = ?', [seal(aead, note), at, id]);
@@ -141,13 +152,12 @@ export function createNoteStore({ db, aead, now = Date.now, newId = () => toHex(
       });
       return note;
     }),
-    remove: (id) => write(async () => {
-      if (!(await get(id))) return;
-      await db.withTransactionAsync(async () => {
-        await db.runAsync('DELETE FROM notes WHERE id = ?', [id]);
-        await changed(db, now());
-      });
-    }),
+    async remove(id) { await removeForUndo(id); },
+    removeForUndo,
+    restoreRemoved: (note) => write(() => db.withTransactionAsync(async () => {
+      if (await get(note.id)) throw new Error('A note already uses this ID');
+      await importNotes(db, aead, [note], false, now());
+    })),
     setPinned: (id, pinned) => write(async () => {
       const note = await get(id);
       if (!note) throw new Error('Note not found');
@@ -180,6 +190,16 @@ export function createNoteStore({ db, aead, now = Date.now, newId = () => toHex(
         await changed(db, now());
       });
     }),
+    setSpace: (id, requested) => write(async () => {
+      const note = await get(id);
+      if (!note) throw new Error('Note not found');
+      const spaceId = await currentSpaceId(db, aead, requested);
+      if (storedSpaceId(note.spaceId) === spaceId) return;
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('UPDATE notes SET payload = ? WHERE id = ?', [seal(aead, { ...note, spaceId }), id]);
+        await changed(db, now());
+      });
+    }),
     setDocument: (id, documentId) => write(async () => {
       if (documentId !== null && !(await db.getFirstAsync('SELECT id FROM cards WHERE id = ? AND deleted_at IS NULL', [documentId]))) throw new Error('Document not found');
       const note = await get(id);
@@ -191,7 +211,7 @@ export function createNoteStore({ db, aead, now = Date.now, newId = () => toHex(
       });
     }),
     async lastChangeAt() {
-      await waitForWrites(db);
+      await waitForLibraryWrites(db);
       const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'notesChangedAt'", []);
       return row ? Number(row.value) : null;
     },

@@ -1,60 +1,173 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { addSelectionTags, deleteLibrarySelection, setSelectionPinned } from '../src/app/librarySelection';
+import { useLibrarySelection } from '../src/app/useLibrarySelection';
 import { useApp } from '../src/app/AppProvider';
+import { allTags, isId } from '../src/cards/tags';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
 import { NOTES_ENABLED } from '../src/config';
 import { findNotes } from '../src/notes/noteStore';
-import { ShowcaseAdd, ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
+import { ShowcaseAdd, ShowcaseHeader, ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
-import { spaceFor } from '../src/spaces/spaces';
+import { SpaceForm } from '../src/spaces/SpaceForm';
+import { CustomSpace, SpaceId } from '../src/spaces/spaces';
+import { useSpaces } from '../src/spaces/useSpaces';
+import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
+import { shareCards } from '../src/share/shareCard';
+import { useConfirmIdShare } from '../src/share/useConfirmIdShare';
+import { strings } from '../src/strings';
+import { Button } from '../src/ui/Button';
+import { ConfirmSheet } from '../src/ui/ConfirmSheet';
+import { LibrarySelectionBar } from '../src/ui/LibrarySelectionBar';
+import { LiveText } from '../src/ui/LiveText';
+import { TagSheet } from '../src/ui/TagSheet';
+import { UndoBar } from '../src/ui/UndoBar';
+import { showError } from '../src/ui/errorAlert';
 import { useInputStyle } from '../src/ui/Field';
 import { Screen } from '../src/ui/Surface';
-import { TabBar } from '../src/ui/TabBar';
+import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
 import { RADIUS, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
 export default function SpacesScreen() {
-  const { cards, folders, notes: allNotes } = useApp();
+  const { cards, folders, notes: allNotes, services, refresh, undo } = useApp();
   const notes = NOTES_ENABLED ? allNotes : [];
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const inputStyle = useInputStyle();
-  const selected = spaceFor(space);
+  const clearance = useTabBarClearance();
+  const confirmIdShare = useConfirmIdShare();
+  const { find } = useSpaces();
+  const selected = find(space);
+  const custom = 'color' in selected ? selected : null;
+  const [form, setForm] = useState<'new' | CustomSpace | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string>();
+  const removing = useRef(false);
   const [query, setQuery] = useState('');
   const settled = useDebouncedQuery(query);
-  const documents = useDocumentSearch(cards, folders, settled).filter((card) => spaceFor(card.spaceId).id === selected.id);
-  const spaceNotes = findNotes(notes, settled).filter((note) => spaceFor(note.spaceId).id === selected.id);
+  const documents = useDocumentSearch(cards, folders, settled).filter((card) => find(card.spaceId).id === selected.id);
+  const spaceNotes = findNotes(notes, settled).filter((note) => find(note.spaceId).id === selected.id);
+  const selection = useLibrarySelection(selected.id);
+  const [busy, setBusy] = useState(false);
+  const [tagging, setTagging] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const writing = useRef(false);
+  const select = (id: SpaceId) => {
+    selection.clear();
+    setQuery('');
+    setError(undefined);
+    router.setParams({ space: id });
+  };
+  const removeSpace = async () => {
+    if (!custom || removing.current) return;
+    removing.current = true;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await services.store.spaces.remove(custom.id);
+      select('personal');
+      await refresh();
+    } catch {
+      setError(strings.spaces.deleteFailed);
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+      removing.current = false;
+    }
+  };
+  const picked = {
+    cards: documents.filter(({ id }) => selection.keys.has(`document:${id}`)),
+    notes: spaceNotes.filter(({ id }) => selection.keys.has(`note:${id}`)),
+  };
+  const count = picked.cards.length + picked.notes.length;
+  const allPinned = count > 0 && [...picked.cards, ...picked.notes].every((item) => item.pinned);
+  const rowSelection = (key: string) => ({
+    active: selection.active, selected: selection.keys.has(key), disabled: busy && selection.active,
+    toggle: () => selection.toggle(key),
+  });
+  const run = async (action: () => Promise<number>) => {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    try {
+      const failures = await action();
+      selection.clear();
+      await refresh();
+      if (failures) Alert.alert(strings.selection.failed(failures));
+    } catch {
+      Alert.alert(strings.selection.failed(count));
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  };
+  const share = () => {
+    const profiles = picked.cards.some((card) => !!card.profile);
+    confirmIdShare({
+      hasId: profiles || picked.cards.some(isId),
+      title: profiles ? strings.profiles.shareTitle : strings.home.shareIdsTitle,
+      body: profiles ? strings.profiles.shareBody : strings.home.shareIdsBody,
+      go: () => shareCards(services.store, picked.cards).catch((error) => showError('shareMany', error)),
+    });
+  };
   return <Screen style={{ paddingTop: insets.top }}>
-    <ShowcaseHeader title="Your spaces">
+    <ShowcaseHeader title={strings.spaces.title}>
+      <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label="Settings" onPress={() => router.push('/settings')} />
     </ShowcaseHeader>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <SpaceCarousel cards={cards} notes={notes} selected={selected.id}
-        onSelect={(id) => { setQuery(''); router.setParams({ space: id }); }} />
+        onSelect={select} onNew={() => setForm('new')} />
       <ShowcaseSectionHeading title={selected.name} />
+      {custom && <Button variant="secondary" label={strings.spaces.editSpace} onPress={() => setForm(custom)} />}
       <TextInput accessibilityLabel="Search this space" placeholder="Search this space" placeholderTextColor={theme.muted}
-        value={query} onChangeText={setQuery} style={inputStyle} testID="space-search" />
+        value={query} onChangeText={(value) => { selection.clear(); setQuery(value); }} style={inputStyle} testID="space-search" />
       <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
         <ShowcaseSectionHeading title="Documents" />
-        {documents.length ? documents.map((card) => <ShowcaseDocumentRow key={card.id} card={card} />) :
+        {documents.length ? documents.map((card) => <ShowcaseDocumentRow key={card.id} card={card} selection={rowSelection(`document:${card.id}`)} />) :
           <EmptySection>{query ? 'No matching documents.' : 'No documents in this space yet.'}</EmptySection>}
       </View>
       {NOTES_ENABLED && <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
         <ShowcaseSectionHeading title="Notes" />
-        {spaceNotes.length ? spaceNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} />) :
+        {spaceNotes.length ? spaceNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} selection={rowSelection(`note:${note.id}`)} />) :
           <EmptySection>{query ? 'No matching notes.' : 'No notes in this space yet.'}</EmptySection>}
       </View>}
+      {error && <LiveText style={{ color: theme.danger }}>{error}</LiveText>}
+      {custom && <Button variant="danger" label={strings.spaces.deleteSpace} onPress={() => setConfirm(true)} />}
     </ScrollView>
-    <ShowcaseAdd spaceId={selected.id} />
-    <TabBar active="spaces" />
+    {form && <SpaceForm space={form === 'new' ? undefined : form} onClose={() => setForm(null)} onSaved={(saved) => {
+      setForm(null);
+      select(saved.id);
+    }} />}
+    {custom && <ConfirmSheet visible={confirm} title={strings.spaces.confirmDelete(custom.name)} body={strings.spaces.confirmMove}
+      confirmLabel={strings.spaces.deleteSpace} onConfirm={removeSpace} onCancel={() => { if (!removing.current) setConfirm(false); }} busy={busy} />}
+    {selection.active ? <LibrarySelectionBar count={count} allPinned={allPinned} busy={busy} clear={selection.clear}
+      pin={() => void run(() => setSelectionPinned(services, picked, !allPinned))} tag={() => setTagging(true)}
+      move={() => setMoving(true)}
+      share={picked.cards.length && !picked.notes.length ? share : undefined}
+      remove={() => void run(() => deleteLibrarySelection(services, undo, picked, refresh))}
+      testID="space-selection" deleteID="delete-space-selection" /> : <>
+      <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
+      <ShowcaseAdd spaceId={selected.id} />
+      <TabBar active="spaces" />
+    </>}
+    {tagging && <TagSheet visible title={strings.tags.add} existing={allTags([...cards, ...notes])}
+      onClose={() => setTagging(false)} onApply={(tags) => {
+        setTagging(false);
+        void run(() => addSelectionTags(services, picked, tags));
+      }} />}
+    {moving && <MoveSelectionSheet items={picked} services={services} undo={undo} refresh={refresh}
+      clear={selection.clear} close={() => setMoving(false)} initialSpace={selected.id} />}
   </Screen>;
 }
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 88 },
+  undoDock: { position: 'absolute', start: 16, end: 72 },
   group: { padding: 16, borderRadius: RADIUS.lg, gap: 4 },
 });

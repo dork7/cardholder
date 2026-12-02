@@ -492,6 +492,26 @@ describe("the card's tags", () => {
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ['Boat papers'] }), expect.anything());
   });
 
+  test('keeps the tag chips in order while refresh publishes the saved tag and the editor closes', async () => {
+    const editor = await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.changeText(screen.getByTestId('card-name'), 'Gym');
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'Boat papers');
+    await fireEvent.press(screen.getByTestId('new-tag-submit'));
+    const chipOrder = () => screen.getAllByRole('checkbox').map((item) => item.props.accessibilityLabel);
+    expect(chipOrder()).toEqual(['ID', 'Insurance', 'Membership', 'Boat papers']);
+
+    mockRefresh.mockImplementationOnce(async () => {
+      mockCards = [makeCard({ tags: ['Boat papers'] })];
+    });
+    await save();
+    await editor.rerender(<EditCard />);
+
+    expect(chipOrder()).toEqual(['ID', 'Insurance', 'Membership', 'Boat papers']);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
   test('typing one that exists picks it instead of making a copy', async () => {
     mockCards = [makeCard({ id: 'c1', name: 'Mulkiya', tags: ['Vehicle'] })];
     await fillNewCard();

@@ -1,6 +1,6 @@
 import { canAddCard } from '../purchases/limits';
 import { DEFAULT_REMIND_DAYS, MAX_TAGS, READ_TEXT_MAX_LENGTH, TAG_MAX_LENGTH } from '../config';
-import { spaceFor } from '../spaces/spaces';
+import { storedSpaceId } from '../spaces/spaces';
 import { Card, CardFields, CardImage, CardText, FrontImage, ImageChanges, NewCardImages, PdfDocument } from './types';
 import { FieldError, parseRemindDays, validateCardFields } from './validate';
 
@@ -37,7 +37,7 @@ export type SavePlan =
 // the fields it changes, so the rest keep their identity and a plain comparison is enough.
 const FOLLOWS_FROM_PHOTOS: (keyof EditDraft)[] = ['readText', 'unreadSides', 'documentKey'];
 export function hasChanges(initial: EditDraft, draft: EditDraft): boolean {
-  return spaceFor(initial.spaceId).id !== spaceFor(draft.spaceId).id ||
+  return storedSpaceId(initial.spaceId) !== storedSpaceId(draft.spaceId) ||
     (Object.keys(initial) as (keyof EditDraft)[]).some((k) => k !== 'spaceId' && !FOLLOWS_FROM_PHOTOS.includes(k) && initial[k] !== draft[k]);
 }
 

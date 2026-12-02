@@ -16,6 +16,7 @@ export function createNoteEditors(store: NoteStore) {
   return {
     open(note: Note | null): NoteEditor {
       const id = note?.id ?? store.newId();
+      const isDraft = !note || note.draft === true;
       let fields: NoteFields = note ? { title: note.title, body: note.body, ...(note.spaceId !== undefined && { spaceId: note.spaceId }) } : { title: '', body: '' };
       let revision = 0;
       let savedRevision = 0;
@@ -28,16 +29,16 @@ export function createNoteEditors(store: NoteStore) {
       const cancelTimer = () => { clearTimeout(timer); timer = undefined; };
       const flush = (): Promise<void> => {
         cancelTimer();
-        if (pending) return pending;
+        if (pending) return pending.then(flush);
         if (closed || revision === savedRevision) return Promise.resolve();
         failed = false;
         pending = (async () => {
           while (savedRevision !== revision) {
             const writing = revision;
             const snapshot = { ...fields };
-            // A blank intermediate edit stays in memory until finish. It must not delete a note
-            // while the user selects all and types replacement text.
-            if (!isBlankNote(snapshot)) await store.save(id, snapshot);
+            // A blank intermediate edit stays in memory until finish, so replacing text does not
+            // delete the note or lose its tags and reminders.
+            if (!isBlankNote(snapshot)) await store.save(id, { ...snapshot, ...(isDraft && { draft: true }) });
             savedRevision = writing;
           }
         })().catch(() => {
@@ -58,7 +59,8 @@ export function createNoteEditors(store: NoteStore) {
           revision++;
           failed = false;
           cancelTimer();
-          timer = setTimeout(() => { void flush().catch(() => {}); }, 300);
+          if (isDraft) void flush().catch(() => {});
+          else timer = setTimeout(() => { void flush().catch(() => {}); }, 300);
           notify();
         },
         flush,
@@ -66,6 +68,7 @@ export function createNoteEditors(store: NoteStore) {
           cancelTimer();
           await flush();
           if (isBlankNote(fields)) await store.remove(id);
+          else if (isDraft) await store.save(id, { ...fields, draft: false });
           closed = true;
           open.delete(editor);
         },

@@ -149,7 +149,7 @@ describe('profile form', () => {
     await render(<ProfileForm />);
     await fireEvent.press(screen.getByTestId('profile-photo-library'));
     await waitFor(() => expect(mockPickImage).toHaveBeenCalledWith('square'));
-    expect(screen.getByTestId('profile-photo-preview').props.source.uri).toContain(frontImage('picked', 1).jpegBase64);
+    expect(screen.getByTestId('profile-photo-preview').props.source[0].uri).toContain(frontImage('picked', 1).jpegBase64);
     expect(screen.getByTestId('profile-card-photo').props.source.uri).toContain(frontImage('picked', 1).jpegBase64);
     expect(StyleSheet.flatten(screen.getByTestId('profile-card-photo').props.style)).toMatchObject({ width: 56, height: 56, borderRadius: 28 });
     await save();
@@ -283,6 +283,18 @@ describe('profile form', () => {
     expect(fields).toMatchObject({ name: 'Sara', personId: 'sara', spaceId: 'family', profile: profile({ bloodGroup: 'O+' }) });
     expect(changes).toEqual({ front: frontImage('drawn') });
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  test('changing a saved profile template preserves its explicit field choices and redraws the card', async () => {
+    const saved = profile({ mobile: '123', visibleFields: ['bloodGroup', 'mobile'] });
+    mockCards = [makeCard({ ...sarasProfile(), profile: saved })];
+    mockParams = { id: 'p1' };
+    await render(<ProfileForm />);
+    await fireEvent.press(screen.getByTestId('profile-template-contact'));
+    await save();
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('p1', expect.objectContaining({
+      profile: expect.objectContaining({ ...saved, template: 'contact' }),
+    }), { front: frontImage('drawn') }));
   });
 
   test('medical lists can be added, edited and removed; contact fields reopen and appear on the card', async () => {

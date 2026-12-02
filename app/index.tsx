@@ -7,10 +7,11 @@ import { useApp } from '../src/app/AppProvider';
 import { displayName } from '../src/cards/display';
 import { splitPinned } from '../src/cards/listing';
 import { Card } from '../src/cards/types';
+import { canAddCard } from '../src/purchases/limits';
 import { listDocumentVisits, DocumentVisit } from '../src/showcase/documentVisits';
-import { ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { DocumentArtwork, EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
-import { spaceFor } from '../src/spaces/spaces';
+import { useSpaces } from '../src/spaces/useSpaces';
 import { NOTES_ENABLED } from '../src/config';
 import { strings } from '../src/strings';
 import { formatActivityAgo } from '../src/time/dates';
@@ -28,12 +29,11 @@ const HOME_MAX_WIDTH = 600;
 const FAVORITE_GAP = 12;
 
 export default function Home() {
-  const { cards, notes: allNotes, services, undo, openImportOnReady, clearOpenImport, pdfBackfill, stopPdfBackfill } = useApp();
+  const { cards, unlocked, notes: allNotes, services, undo, openImportOnReady, clearOpenImport, pdfBackfill, stopPdfBackfill } = useApp();
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const add = useShowcaseAdd();
   const [visits, setVisits] = useState<DocumentVisit[]>([]);
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -65,7 +65,7 @@ export default function Home() {
         <Text style={[styles.brandName, { color: theme.text }]}>doc keeper</Text>
         <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>Your private space</Text>
       </View>
-      <ShowcaseIcon icon="search" label="Search documents" onPress={() => router.replace('/documents?search=1')} />
+      <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </View>
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: clearance + 72 }]} testID="showcase-home">
@@ -92,14 +92,14 @@ export default function Home() {
       </View>
     </ScrollView>
     <View pointerEvents="box-none" style={[styles.undo, { bottom: clearance }]}><UndoBar undo={undo} /></View>
-    <Fab label={NOTES_ENABLED ? "Add document or note" : "Add document"} onPress={add.open} testID="showcase-add-button" />
+    <Fab label={strings.home.addCard} onPress={() => router.push(canAddCard(cards.length, unlocked) ? '/edit/new' : '/paywall')} testID="showcase-add-button" />
     <TabBar active="home" />
-    {add.sheet}
   </Screen>;
 }
 
 function Favorites({ cards }: { cards: readonly Card[] }) {
   const router = useRouter();
+  const spaces = useSpaces();
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const viewportWidth = Math.min(width, HOME_MAX_WIDTH) - 2 * PAGE_INSET;
@@ -150,7 +150,7 @@ function Favorites({ cards }: { cards: readonly Card[] }) {
           <View style={styles.featureLabel}>
             <View style={styles.brand}>
               <Text style={[styles.featureName, { color: theme.text }]} numberOfLines={2}>{displayName(card)}</Text>
-              <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{spaceFor(card.spaceId).name} space</Text>
+              <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{spaces.find(card.spaceId).name} space</Text>
             </View>
             <RetroIcon name="pin" size={20} color={theme.accent} />
           </View>

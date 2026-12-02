@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { strings } from '../strings';
 import { Text } from './Text';
@@ -11,18 +11,20 @@ interface Props {
   onClose: () => void;
   children: ReactNode;
   testID?: string;
+  avoidKeyboard?: boolean;
 }
 
 // One bottom sheet for small flows kept over the screen behind: a drag handle, a header with a Close
 // button, a backdrop that closes on tap, hardware back, safe-area spacing, and content that scrolls
 // when it is long (large text, small screens). Full pages use a routed formSheet instead (app/_layout.tsx).
-export function BottomSheet({ visible, title, onClose, children, testID }: Props) {
+export function BottomSheet({ visible, title, onClose, children, testID, avoidKeyboard }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const Container = avoidKeyboard && Platform.OS === 'ios' ? KeyboardAvoidingView : View;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.fill}>
+      <Container style={styles.fill} behavior={Container === KeyboardAvoidingView ? 'padding' : undefined}>
         <Pressable style={styles.fill} onPress={onClose} accessibilityRole="button" accessibilityLabel={strings.common.close} testID={testID && `${testID}-backdrop`} />
         <View
           accessibilityViewIsModal
@@ -38,7 +40,7 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Props
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
         </View>
-      </View>
+      </Container>
     </Modal>
   );
 }

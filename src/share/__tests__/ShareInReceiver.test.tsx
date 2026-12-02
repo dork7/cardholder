@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { ShareIntent } from 'expo-share-intent';
 import { Alert } from 'react-native';
 import { ShareInReceiver } from '../ShareInReceiver';
-import { takePendingShared } from '../sharedIn';
+import { takePendingBatch, takePendingShared } from '../sharedIn';
 import { strings } from '../../strings';
 import { AppLockGate } from '../../security/AppLockGate';
 import NoteScreen from '../../../app/note/[id]';
@@ -38,6 +38,7 @@ jest.mock('react-native-screens', () => ({ FullWindowOverlay: ({ children }: { c
 beforeEach(async () => {
   jest.clearAllMocks();
   takePendingShared();
+  takePendingBatch();
   mockError = null;
   mockCards = Array(10).fill({ tags: [] });
   const { notes } = await makeStore();
@@ -45,7 +46,8 @@ beforeEach(async () => {
   mockShareIntent = { files: null, text: '  Selected text\nwith a second line العربية  ', webUrl: null, type: 'text' };
 });
 
-test.each([1, 2])('%i shared image(s) from content URIs open New document with front and optional back', async (count) => {
+test('one shared image opens the original document editor', async () => {
+  const count = 1;
   mockCards = [];
   mockShareIntent = {
     files: Array.from({ length: count }, (_, i) => sharedImage(`content://media/images/${i}`, `${i}.jpg`)),
@@ -59,6 +61,21 @@ test.each([1, 2])('%i shared image(s) from content URIs open New document with f
   expect(takePendingShared()).toEqual({
     kind: 'photos',
     paths: Array.from({ length: count }, (_, i) => `file:///cache/shared/test-${i}.jpg`),
+  });
+});
+
+test('a multi-file share opens review and keeps copies that succeeded', async () => {
+  mockCards = [];
+  mockShareIntent = {
+    files: [sharedImage('content://media/images/0', 'bad.jpg'), sharedImage('content://media/images/1', 'good.jpg')],
+    text: null, webUrl: null, type: 'file',
+  };
+  mockCopyShared.mockRejectedValueOnce(new Error('unreadable URI'));
+  await render(<ShareInReceiver />);
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/batch-add'));
+  expect(takePendingBatch()).toEqual({
+    files: [expect.objectContaining({ fileName: 'good.jpg' })],
+    failed: 1,
   });
 });
 
