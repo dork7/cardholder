@@ -1,4 +1,5 @@
 import { useColorScheme } from 'react-native';
+import type { SpaceColor } from '../spaces/spaces';
 
 // Fluid glass direction from prototypes/doc-keeper/?variant=apple. Opaque values are
 // text-safe fallbacks; glass is used only for raised controls and navigation.
@@ -21,10 +22,12 @@ export interface Theme {
   photoDim: string;
   counterBg: string;
   blurTint: 'light' | 'dark';
+  spaceColors: Record<SpaceColor, string>;
   showcase: { start: string; end: string; ink: string; spaces: Record<'personal' | 'family' | 'home' | 'travel', string> };
 }
 
 const light: Theme = {
+  spaceColors: { lavender: '#E9E4FA', sage: '#E2EEEA', sand: '#F1E7D4', blue: '#DCE3FA', rose: '#F6E1E7', graphite: '#E2E2E9' },
   showcase: { start: '#515BE9', end: '#303FE5', ink: '#FFFFFF', spaces: { personal: '#E9E4FA', family: '#E2EEEA', home: '#F1E7D4', travel: '#DCE3FA' } },
   counterBg: '#000000',
   bg: '#F1F3F9', surface: '#FFFFFF',
@@ -38,6 +41,7 @@ const light: Theme = {
 // Graphite direction from prototypes/dark-mode/?variant=graphite: neutral grey, tonal elevation,
 // desaturated accent. Colour only; component structure and spacing are unchanged.
 const dark: Theme = {
+  spaceColors: { lavender: '#2F2B44', sage: '#223532', sand: '#38301F', blue: '#252F4A', rose: '#482D39', graphite: '#34343D' },
   showcase: { start: '#41479F', end: '#2C3178', ink: '#FFFFFF', spaces: { personal: '#2F2B44', family: '#223532', home: '#38301F', travel: '#252F4A' } },
   counterBg: '#000000',
   bg: '#121214', surface: '#1C1C20',

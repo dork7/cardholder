@@ -1,4 +1,4 @@
-import { MAX_TAGS, RECENTLY_DELETED_DAYS } from './config';
+import { FOLDER_NAME_MAX_LENGTH, MAX_TAGS, RECENTLY_DELETED_DAYS } from './config';
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -92,6 +92,23 @@ export const strings = {
   },
   tabs: { home: 'Home', documents: 'Documents', notes: 'Notes', spaces: 'Spaces', settings: 'Settings' },
   navigation: { pressBackAgain: 'Press back again to exit' },
+  spaces: {
+    title: 'Your spaces',
+    label: 'Space',
+    newSpace: 'New space',
+    editSpace: 'Edit space',
+    deleteSpace: 'Delete space',
+    name: 'Space name',
+    color: 'Colour',
+    colors: { lavender: 'Lavender', sage: 'Sage', sand: 'Sand', blue: 'Blue', rose: 'Rose', graphite: 'Graphite' },
+    create: 'Create space',
+    save: 'Save changes',
+    invalidName: `Enter a unique name of up to ${FOLDER_NAME_MAX_LENGTH} characters.`,
+    saveFailed: 'Couldn’t save this space.',
+    deleteFailed: 'Couldn’t delete this space.',
+    confirmDelete: (name: string) => `Delete ${name}?`,
+    confirmMove: 'The documents and notes in this space will move to Personal.',
+  },
   librarySearch: {
     title: 'Search library',
     prompt: 'Enter a name or text to search your library.',

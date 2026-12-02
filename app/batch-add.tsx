@@ -12,7 +12,7 @@ import { checkPhotoQuality } from '../src/images/photoQuality';
 import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
 import { SpaceField } from '../src/spaces/SpaceField';
-import { spaceFor } from '../src/spaces/spaces';
+import { storedSpaceId } from '../src/spaces/spaces';
 import { strings } from '../src/strings';
 import { askPhotoQuality } from '../src/ui/askPhotoQuality';
 import { BottomSheet } from '../src/ui/BottomSheet';
@@ -42,7 +42,7 @@ export default function BatchAddScreen() {
   const leaving = useRef(false);
   const mounted = useRef(false);
   const working = useRef(false);
-  const [defaults, setDefaults] = useState<BatchDefaults>(() => ({ tags: '', personId: null, spaceId: spaceFor(space).id }));
+  const [defaults, setDefaults] = useState<BatchDefaults>(() => ({ tags: '', personId: null, spaceId: storedSpaceId(space) }));
   const initialDefaults = useRef(defaults);
   const [items, setItems] = useState<BatchItem[]>([]);
   const [selected, setSelected] = useState(0);

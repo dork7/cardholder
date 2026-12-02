@@ -44,11 +44,13 @@ import { useAppLocked } from '../../src/security/AppLockGate';
 import { ShowcaseIcon } from '../../src/showcase/ShowcaseActions';
 import { recordDocumentVisit } from '../../src/showcase/documentVisits';
 import { SpaceField } from '../../src/spaces/SpaceField';
-import { SpaceId, spaceFor } from '../../src/spaces/spaces';
+import { SpaceId } from '../../src/spaces/spaces';
+import { spaceTint, useSpaces } from '../../src/spaces/useSpaces';
 import { UndoBar } from '../../src/ui/UndoBar';
 import { profileSummary } from '../../src/profiles/ProfileCard';
 
 export default function CardView() {
+  const spaces = useSpaces();
   const { id, show } = useLocalSearchParams<{ id: string; show?: string }>();
   const { cards, folders, notes = [], people = [], services, refresh, undo, cardBrightness } = useApp();
   const confirmIdShare = useConfirmIdShare();
@@ -213,7 +215,7 @@ export default function CardView() {
   };
 
   const now = new Date();
-  const currentSpace = spaceFor(card.spaceId);
+  const currentSpace = spaces.find(card.spaceId);
   const saveSpace = async () => {
     if (!targetSpace || targetSpace === currentSpace.id || savingSpace) return;
     setSavingSpace(true);
@@ -388,7 +390,7 @@ export default function CardView() {
                 {displayName(card)}
               </Text>
             </View>
-            <Text testID="card-space" style={[styles.meta, styles.spaceChip, { color: theme.bannerText, backgroundColor: theme.bannerBg }]}>
+            <Text testID="card-space" style={[styles.meta, styles.spaceChip, { color: theme.text, backgroundColor: spaceTint(currentSpace, theme) }]}>
               {strings.card.spaceName(currentSpace.name)}
             </Text>
             {!card.profile && <View style={styles.expiryRow}>
@@ -601,7 +603,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   meta: { fontSize: TYPE.secondary, fontWeight: '600' },
-  spaceChip: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm },
+  spaceChip: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm, overflow: 'hidden' },
   expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The card's tags as small pills under its expiry, wrapping onto more lines when there are many.
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },

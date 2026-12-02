@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
 import { ChecklistToggle, NoteBody } from '../../src/notes/NoteBody';
-import { spaceFor } from '../../src/spaces/spaces';
+import { spaceTint, useSpaces } from '../../src/spaces/useSpaces';
 import { strings } from '../../src/strings';
 import { formatAgo } from '../../src/time/dates';
 import { Button } from '../../src/ui/Button';
@@ -22,6 +22,7 @@ export default function NoteDetail() {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const spaces = useSpaces();
   const note = notes.find((item) => item.id === id);
   const draft = note?.draft === true;
   useEffect(() => {
@@ -29,7 +30,7 @@ export default function NoteDetail() {
   }, [draft, id, router]);
   if (!note) return <Screen><Text style={[styles.missing, { color: theme.text }]}>{strings.notes.missing}</Text></Screen>;
   if (draft) return null;
-  const space = spaceFor(note.spaceId);
+  const space = spaces.find(note.spaceId);
   const linked = cards.find((card) => card.id === note.documentId);
   const act = async (action: () => Promise<unknown>, leave = false) => {
     setBusy(true);
@@ -49,7 +50,7 @@ export default function NoteDetail() {
   return <Screen>
     <Stack.Screen options={{ title: strings.notes.title }} />
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={[styles.mark, { backgroundColor: theme.showcase.spaces[space.id] }]}><RetroIcon name="note" color={theme.accent} size={32} /></View>
+      <View style={[styles.mark, { backgroundColor: spaceTint(space, theme) }]}><RetroIcon name="note" color={theme.accent} size={32} /></View>
       <Text style={[styles.space, { color: theme.accent }]}>{space.name} space</Text>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{note.title.trim() || strings.notes.untitled}</Text>
       <ChecklistToggle body={note.body} disabled={busy} onChange={changeBody} />

@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShowcaseHeader, ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
-import { spaceFor } from '../src/spaces/spaces';
+import { useSpaces } from '../src/spaces/useSpaces';
 import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
 import { addSelectionTags, setSelectionPinned } from '../src/app/librarySelection';
@@ -32,6 +32,7 @@ export default function NotesScreen() {
   const { services, refresh, undo } = useApp();
   const router = useRouter();
   const theme = useTheme();
+  const spaces = useSpaces();
   const inputStyle = useInputStyle();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
@@ -141,7 +142,7 @@ export default function NotesScreen() {
                     >
                       <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{item.title.trim() || strings.notes.untitled}</Text>
                       {item.draft && <Text style={[styles.caption, { color: theme.muted }]}>{strings.notes.draft}</Text>}
-                      <Text style={[styles.caption, { color: theme.muted }]}>{spaceFor(item.spaceId).name} space</Text>
+                      <Text style={[styles.caption, { color: theme.muted }]}>{spaces.find(item.spaceId).name} space</Text>
                       {!!item.tags.length && <Text style={[styles.caption, { color: theme.muted }]}>{item.tags.join(' · ')}</Text>}
                     </Pressable>
                     {!selecting && <ShowcasePin pinned={item.pinned} disabled={saving} onPress={() => void pin(item)} />}

@@ -55,7 +55,8 @@ export async function buildSnapshot(store: CardStore, now: number, notes?: NoteS
       },
     });
   }
-  return { formatVersion: 1, exportedAt: now, cards, folders: [], people: await store.listPeople(), notes: notes ? await notes.list() : [] };
+  const spaces = await store.spaces.list();
+  return { formatVersion: 1, exportedAt: now, cards, folders: [], people: await store.listPeople(), notes: notes ? await notes.list() : [], ...(spaces.length > 0 && { spaces }) };
 }
 
 // The snapshot must come from decodeBackup, which has already validated every card.
@@ -64,7 +65,7 @@ export async function applySnapshot(store: CardStore, snapshot: BackupSnapshot, 
   const incomingNotes = snapshot.notes ?? [];
   if (incomingNotes.length && !notes) throw new Error('Note store required to restore notes');
   if (mode === 'replace') {
-    await store.insertMany(converted, { replace: true, people: snapshot.people, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
+    await store.insertMany(converted, { replace: true, people: snapshot.people, spaces: snapshot.spaces, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
     return { added: snapshot.cards.length, skipped: 0, notesAdded: incomingNotes.length, notesSkipped: 0 };
   }
   const plan = await planRestore(store, { ...snapshot, cards: converted }, notes);
@@ -81,8 +82,8 @@ export async function applySnapshot(store: CardStore, snapshot: BackupSnapshot, 
   const cards = plan.cards.filter(({ entry, conflict }) => accepts(entry.card.id, conflict, replaceCards)).map(({ entry }) => entry);
   const people = plan.people.filter(({ entry, conflict }) => accepts(entry.id, conflict, replacePeople)).map(({ entry }) => entry);
   const restoredNotes = plan.notes.filter(({ entry, conflict }) => accepts(entry.id, conflict, replaceNotes)).map(({ entry }) => entry);
-  if (cards.length || people.length || restoredNotes.length) {
-    await store.insertMany(cards, { replace: false, people, notes: restoredNotes, notesBackedUpAt: snapshot.exportedAt, replaceCards, replacePeople, replaceNotes });
+  if (cards.length || people.length || restoredNotes.length || snapshot.spaces?.length) {
+    await store.insertMany(cards, { replace: false, people, spaces: snapshot.spaces, notes: restoredNotes, notesBackedUpAt: snapshot.exportedAt, replaceCards, replacePeople, replaceNotes });
   }
   return {
     added: cards.length,

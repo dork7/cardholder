@@ -11,7 +11,7 @@ import { canAddCard } from '../src/purchases/limits';
 import { listDocumentVisits, DocumentVisit } from '../src/showcase/documentVisits';
 import { ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { DocumentArtwork, EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
-import { spaceFor } from '../src/spaces/spaces';
+import { useSpaces } from '../src/spaces/useSpaces';
 import { NOTES_ENABLED } from '../src/config';
 import { strings } from '../src/strings';
 import { formatActivityAgo } from '../src/time/dates';
@@ -99,6 +99,7 @@ export default function Home() {
 
 function Favorites({ cards }: { cards: readonly Card[] }) {
   const router = useRouter();
+  const spaces = useSpaces();
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const viewportWidth = Math.min(width, HOME_MAX_WIDTH) - 2 * PAGE_INSET;
@@ -149,7 +150,7 @@ function Favorites({ cards }: { cards: readonly Card[] }) {
           <View style={styles.featureLabel}>
             <View style={styles.brand}>
               <Text style={[styles.featureName, { color: theme.text }]} numberOfLines={2}>{displayName(card)}</Text>
-              <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{spaceFor(card.spaceId).name} space</Text>
+              <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{spaces.find(card.spaceId).name} space</Text>
             </View>
             <RetroIcon name="pin" size={20} color={theme.accent} />
           </View>

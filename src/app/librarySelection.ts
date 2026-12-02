@@ -9,7 +9,7 @@ import { MAX_TAGS } from '../config';
 import { deleteNotesWithUndo } from '../notes/deleteNotesWithUndo';
 import type { Note, NoteStore } from '../notes/noteStore';
 import { strings } from '../strings';
-import { SpaceId, spaceFor } from '../spaces/spaces';
+import { SpaceId, storedSpaceId } from '../spaces/spaces';
 
 export type LibrarySelection = { cards: Card[]; notes: Note[] };
 export type LibraryStores = { store: CardStore; notes: NoteStore };
@@ -87,12 +87,12 @@ export async function moveLibrarySelection(
   const move = async (store: Pick<CardStore | NoteStore, 'get' | 'setSpace'>, id: string) => {
     const item = await store.get(id);
     if (!item) throw new Error('Item no longer exists');
-    const previous = spaceFor(item.spaceId).id;
+    const previous = storedSpaceId(item.spaceId);
     if (previous === destination) return;
     await store.setSpace(id, destination);
     moved.push(async () => {
       const current = await store.get(id);
-      if (current && spaceFor(current.spaceId).id === destination) await store.setSpace(id, previous);
+      if (current && storedSpaceId(current.spaceId) === destination) await store.setSpace(id, previous);
     });
   };
   const failed = await applyEach(items, (card) => move(services.store, card.id), (note) => move(services.notes, note.id));

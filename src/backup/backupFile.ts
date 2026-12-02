@@ -1,4 +1,4 @@
-import { spaceFor } from '../spaces/spaces';
+import { CustomSpace, isCustomSpaceId, isSpaceColor, sameSpaceName, spaceFor, spaceName, SPACES, storedSpaceId } from '../spaces/spaces';
 import { isBlankNote, Note } from '../notes/noteStore';
 import { ImportEntry } from '../cards/cardStore';
 import { Card, CardImage, Folder, Person, looksVertical, PdfDocument } from '../cards/types';
@@ -20,6 +20,7 @@ export interface BackupSnapshot {
   notes?: Note[]; // absent in older backups; decoded as an empty collection
   folders: Folder[]; // absent from backups made before folders; read as none
   people?: Person[]; // absent from backups made before family profiles
+  spaces?: CustomSpace[]; // absent from backups made before custom Spaces
 }
 
 export type BackupErrorCode = 'not-a-backup' | 'unsupported-version' | 'wrong-passphrase-or-damaged' | 'invalid-contents';
@@ -198,7 +199,7 @@ function parseNote(value: unknown, seen: Set<string>): Note {
   if (value.documentId !== undefined && value.documentId !== null && (typeof value.documentId !== 'string' || !ID_PATTERN.test(value.documentId))) invalid();
   const note: Note = { ...(value.reminderAt !== undefined && { reminderAt: value.reminderAt as number }), id: value.id, title: value.title, body: value.body, pinned: value.pinned,
     ...(value.draft === true && { draft: true }),
-    ...(value.spaceId !== undefined && { spaceId: spaceFor(value.spaceId).id }),
+    ...(value.spaceId !== undefined && { spaceId: storedSpaceId(value.spaceId) }),
     tags, documentId: typeof value.documentId === 'string' ? value.documentId : null,
     createdAt: value.createdAt, updatedAt: value.updatedAt };
   if (isBlankNote(note) || seen.has(note.id.toLowerCase())) invalid();
@@ -219,12 +220,22 @@ export function parseSnapshot(value: unknown): BackupSnapshot {
   if (value.people !== undefined && !Array.isArray(value.people)) invalid();
   const seenPeople = new Set<string>();
   const people = (value.people ?? []).map((p) => parsePerson(p, seenPeople));
+  if (value.spaces !== undefined && !Array.isArray(value.spaces)) invalid();
+  const spaces: CustomSpace[] = [];
+  for (const space of value.spaces ?? []) {
+    if (!isObject(space) || !isCustomSpaceId(space.id) || !isSpaceColor(space.color)) invalid();
+    const name = spaceName(space.name);
+    if (!name || SPACES.some((item) => sameSpaceName(item.name, name)) ||
+        spaces.some((item) => item.id === space.id || sameSpaceName(item.name, name))) invalid();
+    spaces.push({ id: space.id, name, color: space.color });
+  }
   const folderIds = new Set(folders.map((f) => f.id));
   const personIds = new Set(people.map((p) => p.id));
   const seen = new Set<string>();
   const profiledPeople = new Set<string>();
   const cards = value.cards.map((entry) => {
     const parsed = parseEntry(entry, seen);
+    if (parsed.card.spaceId !== undefined) parsed.card.spaceId = spaceFor(parsed.card.spaceId, spaces).id;
     // A card pointing at a folder the file doesn't hold is kept, outside any folder.
     if (parsed.card.folderId !== null && !folderIds.has(parsed.card.folderId)) parsed.card.folderId = null;
     if (parsed.card.personId !== null && !personIds.has(parsed.card.personId)) parsed.card.personId = null;
@@ -236,6 +247,9 @@ export function parseSnapshot(value: unknown): BackupSnapshot {
     return parsed;
   });
   const cardIds = new Set(cards.map((entry) => entry.card.id));
-  for (const note of notes) if (note.documentId && !cardIds.has(note.documentId)) note.documentId = null;
-  return { formatVersion: 1, exportedAt: value.exportedAt, cards, folders, people, notes };
+  for (const note of notes) {
+    if (note.documentId && !cardIds.has(note.documentId)) note.documentId = null;
+    if (note.spaceId !== undefined) note.spaceId = spaceFor(note.spaceId, spaces).id;
+  }
+  return { formatVersion: 1, exportedAt: value.exportedAt, cards, folders, people, notes, ...(spaces.length > 0 && { spaces }) };
 }
