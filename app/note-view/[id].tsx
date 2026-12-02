@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
@@ -23,7 +23,12 @@ export default function NoteDetail() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const note = notes.find((item) => item.id === id);
+  const draft = note?.draft === true;
+  useEffect(() => {
+    if (draft) router.replace(`/note/${id}`);
+  }, [draft, id, router]);
   if (!note) return <Screen><Text style={[styles.missing, { color: theme.text }]}>{strings.notes.missing}</Text></Screen>;
+  if (draft) return null;
   const space = spaceFor(note.spaceId);
   const linked = cards.find((card) => card.id === note.documentId);
   const act = async (action: () => Promise<unknown>, leave = false) => {

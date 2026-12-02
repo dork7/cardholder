@@ -133,12 +133,13 @@ export default function NotesScreen() {
                       accessibilityLabel={item.title.trim() || strings.notes.untitled}
                       accessibilityState={selecting ? { selected: selected.has(item.id) } : undefined}
                       disabled={saving && selecting}
-                      onPress={() => selecting ? toggleSelection(item.id) : router.push(`/note-view/${item.id}`)}
+                      onPress={() => selecting ? toggleSelection(item.id) : router.push(item.draft ? `/note/${item.id}` : `/note-view/${item.id}`)}
                       onLongPress={() => toggleSelection(item.id)}
                       testID={`note-${item.id}`}
                       style={({ pressed }) => [styles.noteLink, { backgroundColor: selected.has(item.id) ? theme.bannerBg : pressed ? theme.glass : undefined }]}
                     >
                       <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{item.title.trim() || strings.notes.untitled}</Text>
+                      {item.draft && <Text style={[styles.caption, { color: theme.muted }]}>{strings.notes.draft}</Text>}
                       <Text style={[styles.caption, { color: theme.muted }]}>{spaceFor(item.spaceId).name} space</Text>
                       {!!item.tags.length && <Text style={[styles.caption, { color: theme.muted }]}>{item.tags.join(' · ')}</Text>}
                     </Pressable>
