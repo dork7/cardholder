@@ -2,12 +2,15 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
 import { BackupError, BackupSnapshot, decodeBackup, looksLikeBackup } from '../src/backup/backupFile';
 import { applySnapshot, findRestoreConflicts, RestoreConflict } from '../src/backup/backupService';
 import { recordExport } from '../src/backup/lastExport';
+import { DriveError, DriveFile } from '../src/backup/drive/driveApi';
+import { canRestoreFromDrive, driveRestore } from '../src/backup/drive/driveConnect';
 import { strings } from '../src/strings';
+import { formatDate } from '../src/time/dates';
 import { Button } from '../src/ui/Button';
 import { Field, useInputStyle } from '../src/ui/Field';
 import { Panel, Screen } from '../src/ui/Surface';
@@ -18,6 +21,7 @@ import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 
 type Step =
   | { kind: 'pick' }
+  | { kind: 'drive'; files: DriveFile[] | null } // null while the list loads
   | { kind: 'unlock'; fileName: string; bytes: Uint8Array }
   | { kind: 'choose'; snapshot: BackupSnapshot; conflicts: RestoreConflict[] };
 
@@ -32,6 +36,8 @@ export default function ImportScreen() {
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [driveAvailable] = useState(() => Platform.OS === 'android' && canRestoreFromDrive());
+  const drive = useRef<ReturnType<typeof driveRestore> | null>(null);
 
   const pickFile = async () => {
     setError(null);
@@ -94,6 +100,33 @@ export default function ImportScreen() {
     }
   };
 
+  // Restore from Google Drive (ADR-0010): the account chooser, then the backups in its folder.
+  const openDrive = async () => {
+    setError(null);
+    setStep({ kind: 'drive', files: null });
+    drive.current = driveRestore();
+    try {
+      setStep({ kind: 'drive', files: await drive.current.listBackups() });
+    } catch (e) {
+      setStep({ kind: 'pick' });
+      if (!(e instanceof DriveError && e.kind === 'cancelled')) setError(strings.driveBackup.restoreFailed);
+    }
+  };
+
+  const pickDriveFile = (file: DriveFile) => {
+    const source = drive.current;
+    if (!source) return;
+    return run(async () => {
+      try {
+        const bytes = await source.download(file.id);
+        setPassphrase('');
+        setStep({ kind: 'unlock', fileName: driveLabel(file), bytes });
+      } catch {
+        setError(strings.driveBackup.restoreFailed);
+      }
+    });
+  };
+
   const unlock = () => {
     if (step.kind !== 'unlock' || passphrase.length === 0) return;
     return run(async () => {
@@ -132,6 +165,27 @@ export default function ImportScreen() {
       <KeyboardAvoid>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {step.kind === 'pick' && <Button icon="import" label={strings.import.pickFile} onPress={pickFile} testID="import-pick" />}
+          {step.kind === 'pick' && driveAvailable &&
+            <Button icon="backup" variant="secondary" label={strings.driveBackup.restore} onPress={openDrive} testID="import-drive" />}
+
+          {step.kind === 'drive' && (
+            step.files === null || busy ? (
+              <View style={styles.busy}>
+                <ActivityIndicator color={theme.accent} />
+                <LiveText style={[styles.body, { color: theme.muted }]}>
+                  {step.files === null ? strings.driveBackup.restoreLoading : strings.import.working}
+                </LiveText>
+              </View>
+            ) : (
+              <>
+                {step.files.length === 0 && <Text style={[styles.body, { color: theme.text }]}>{strings.driveBackup.restoreNone}</Text>}
+                {step.files.map((file) => (
+                  <Button key={file.id} variant="secondary" label={driveLabel(file)} onPress={() => pickDriveFile(file)} testID={`import-drive-${file.id}`} />
+                ))}
+                <Button icon="import" variant="secondary" label={strings.import.pickFile} onPress={pickFile} />
+              </>
+            )
+          )}
 
           {step.kind === 'unlock' && (
             <>
@@ -200,6 +254,9 @@ export default function ImportScreen() {
     </Screen>
   );
 }
+
+const driveLabel = (file: DriveFile) =>
+  strings.driveBackup.restoreItem(formatDate(Date.parse(file.createdTime)), `${Math.max(0.1, file.size / 1_048_576).toFixed(1)} MB`);
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 32 },
