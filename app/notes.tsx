@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ShowcaseHeader, ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
 import { spaceFor } from '../src/spaces/spaces';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
 import { useApp } from '../src/app/AppProvider';
@@ -26,7 +26,6 @@ export default function NotesScreen() {
   const router = useRouter();
   const theme = useTheme();
   const inputStyle = useInputStyle();
-  const add = useShowcaseAdd();
   const insets = useSafeAreaInsets();
   const [notes, setNotes] = useState<Note[]>([]);
   const [query, setQuery] = useState('');
@@ -118,8 +117,7 @@ export default function NotesScreen() {
             </View>
           )} />
       )}
-      <Fab label="Add document or note" onPress={add.open} testID="add-note" />
-      {add.sheet}
+      <Fab label={strings.notes.add} onPress={() => router.push('/note/new')} testID="add-note" />
       <TabBar active="notes" />
     </Screen>
   );

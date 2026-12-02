@@ -86,8 +86,8 @@ test('empty Notes has an add action even at the free document limit', async () =
   expect(screen.queryByText(strings.notes.search)).toBeNull();
   expect(screen.getByTestId('notes-search').props.placeholder).toBe(strings.notes.search);
   await fireEvent.press(screen.getByTestId('add-note'));
-  await fireEvent.press(screen.getByTestId('showcase-add-note'));
   expect(mockRouter.push).toHaveBeenCalledWith('/note/new');
+  expect(screen.queryByTestId('showcase-add')).toBeNull();
 });
 
 test('list shows pinned first, searches bodies and titles, and distinguishes no results', async () => {

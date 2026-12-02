@@ -7,8 +7,9 @@ import { useApp } from '../src/app/AppProvider';
 import { displayName } from '../src/cards/display';
 import { splitPinned } from '../src/cards/listing';
 import { Card } from '../src/cards/types';
+import { canAddCard } from '../src/purchases/limits';
 import { listDocumentVisits, DocumentVisit } from '../src/showcase/documentVisits';
-import { ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { ShowcaseIcon } from '../src/showcase/ShowcaseActions';
 import { DocumentArtwork, EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
 import { spaceFor } from '../src/spaces/spaces';
 import { NOTES_ENABLED } from '../src/config';
@@ -28,12 +29,11 @@ const HOME_MAX_WIDTH = 600;
 const FAVORITE_GAP = 12;
 
 export default function Home() {
-  const { cards, notes: allNotes, services, undo, openImportOnReady, clearOpenImport, pdfBackfill, stopPdfBackfill } = useApp();
+  const { cards, unlocked, notes: allNotes, services, undo, openImportOnReady, clearOpenImport, pdfBackfill, stopPdfBackfill } = useApp();
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const add = useShowcaseAdd();
   const [visits, setVisits] = useState<DocumentVisit[]>([]);
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -92,9 +92,8 @@ export default function Home() {
       </View>
     </ScrollView>
     <View pointerEvents="box-none" style={[styles.undo, { bottom: clearance }]}><UndoBar undo={undo} /></View>
-    <Fab label={NOTES_ENABLED ? "Add document or note" : "Add document"} onPress={add.open} testID="showcase-add-button" />
+    <Fab label={strings.home.addCard} onPress={() => router.push(canAddCard(cards.length, unlocked) ? '/edit/new' : '/paywall')} testID="showcase-add-button" />
     <TabBar active="home" />
-    {add.sheet}
   </Screen>;
 }
 

@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useApp } from '../app/AppProvider';
-import { NOTES_ENABLED } from '../config';
 import { canAddCard } from '../purchases/limits';
 import { SpaceId } from '../spaces/spaces';
 import { strings } from '../strings';
@@ -23,14 +22,13 @@ export function useShowcaseAdd(spaceId?: SpaceId) {
       actions={[
         { key: 'document', icon: 'pdf', label: strings.home.addCard, onPress: () => router.push(canAddCard(cards.length, unlocked) ? `/edit/new${suffix}` : '/paywall'), testID: 'showcase-add-document' },
         { key: 'profile', icon: 'profile', label: strings.profiles.add, onPress: () => router.push(canAddCard(cards.length, unlocked) ? `/profile/new${suffix}` : '/paywall'), testID: 'showcase-add-profile' },
-        ...(NOTES_ENABLED ? [{ key: 'note', icon: 'edit' as const, label: strings.notes.add, onPress: () => router.push(`/note/new${suffix}`), testID: 'showcase-add-note' }] : []),
       ]} />,
   };
 }
 
 export function ShowcaseAdd({ spaceId }: { spaceId?: SpaceId }) {
   const add = useShowcaseAdd(spaceId);
-  return <><Fab label={NOTES_ENABLED ? "Add document or note" : "Add document"} onPress={add.open} testID="showcase-add-button" />{add.sheet}</>;
+  return <><Fab label={strings.home.addCard} onPress={add.open} testID="showcase-add-button" />{add.sheet}</>;
 }
 
 export function ShowcaseIcon({ icon, label, onPress, testID }: {

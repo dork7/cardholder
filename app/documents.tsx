@@ -414,7 +414,7 @@ export default function Documents() {
           <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}>
             <UndoBar undo={undo} />
           </View>
-          <Fab label={NOTES_ENABLED ? "Add document or note" : "Add document"} onPress={add.open} testID="add-card" />
+          <Fab label={strings.home.addCard} onPress={add.open} testID="add-card" />
           {add.sheet}
           <TabBar active="documents" />
         </>
