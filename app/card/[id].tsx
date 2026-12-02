@@ -1,13 +1,15 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
 import { useAllowLandscape } from '../../src/hooks/useAllowLandscape';
 import { useMaxBrightness } from '../../src/hooks/useMaxBrightness';
 import { ZoomableImage } from '../../src/ui/ZoomableImage';
+import { sidewaysBox } from '../../src/ui/CardPicture';
 import { Button } from '../../src/ui/Button';
 import { IconButton } from '../../src/ui/IconButton';
 import { ActionSheet } from '../../src/ui/ActionSheet';
@@ -28,7 +30,7 @@ import { cardMarkdown } from '../../src/cards/cardMarkdown';
 import { addTags, overTagLimit } from '../../src/cards/batch';
 import { removeTagWithUndo } from '../../src/cards/removeTagWithUndo';
 import { hasTag, isId, tagOptions } from '../../src/cards/tags';
-import { MAX_TAGS } from '../../src/config';
+import { MAX_TAGS, NOTES_ENABLED, PEOPLE_ENABLED } from '../../src/config';
 import { AddTagPill, TagPill } from '../../src/ui/TagPill';
 import { TagSheet } from '../../src/ui/TagSheet';
 import { canReadText, readPhotoText } from '../../src/analysis/readPhoto';
@@ -54,9 +56,12 @@ export default function CardView() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
-  // Show to staff: the phone is handed over, so nothing on screen may lead anywhere else until the
-  // owner holds the finish button. Back, swipe-to-dismiss and every action are off.
+  // Show view keeps its own controls and closes back to the document.
   const [staff, setStaff] = useState(show === '1');
+  const [rotation, setRotation] = useState(0);
+  const [staffSlot, setStaffSlot] = useState<{ width: number; height: number } | null>(null);
+  const [fullBrightness, setFullBrightness] = useState(true);
+  const [reminderPermissionDenied, setReminderPermissionDenied] = useState(false);
   const [staffSide, setStaffSide] = useState<'front' | 'back'>('front');
   const [pdfPage, setPdfPage] = useState(0);
   const [holdHint, setHoldHint] = useState(false);
@@ -67,12 +72,25 @@ export default function CardView() {
   const [more, setMore] = useState(false);
   const [recreating, setRecreating] = useState(false);
 
-  useMaxBrightness(staff || cardBrightness);
+  useMaxBrightness(staff ? fullBrightness : cardBrightness);
   useAllowLandscape();
+  useEffect(() => {
+    if (!cards.some((item) => item.id === id && item.expiresOn)) return;
+    let live = true;
+    const check = () => { void Notifications.getPermissionsAsync().then((value) => {
+      if (live) setReminderPermissionDenied(value.status !== 'granted');
+    }).catch(() => {}); };
+    check();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    return () => { live = false; sub.remove(); };
+  }, [cards, id]);
 
   useEffect(() => {
     if (!staff) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setStaff(false);
+      return true;
+    });
     return () => sub.remove();
   }, [staff]);
 
@@ -108,7 +126,7 @@ export default function CardView() {
     });
 
   const markdown = cardMarkdown(card, folders);
-  const owner = people.find((person) => person.id === card.personId);
+  const owner = !PEOPLE_ENABLED ? undefined : people.find((person) => person.id === card.personId);
   const linkedNotes = notes.filter((note) => note.documentId === card.id);
   const linkNote = async (noteId: string) => {
     try {
@@ -244,16 +262,14 @@ export default function CardView() {
       <>
         <Stack.Screen options={{ gestureEnabled: false }} />
         <StatusBar hidden />
-        <Modal
-          testID="staff-modal"
-          visible
-          presentationStyle="fullScreen"
-          supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}
-          statusBarTranslucent
-          navigationBarTranslucent
-          onRequestClose={() => { /* Only holding Finish may leave staff mode. */ }}
-        >
-          <View style={[styles.staff, { backgroundColor: theme.counterBg }]} testID="staff-view">
+        <StaffWindow>
+          <View style={[styles.staff, landscape && styles.staffLandscape, { backgroundColor: theme.counterBg }]} testID="staff-view">
+            <View style={styles.fill} testID="staff-picture-slot" onLayout={(event) => {
+              const { width, height } = event.nativeEvent.layout;
+              setStaffSlot((old) => old?.width === width && old.height === height ? old : { width, height });
+            }}>
+            <View style={[rotation % 180 === 0 || !staffSlot ? styles.fill : [styles.turnedStaff, sidewaysBox(staffSlot)],
+              { transform: [{ rotate: `${rotation}deg` }] }]} testID="staff-picture">
             {card.pdf ? (
               <PdfPager pdfBase64={pdf} pageCount={card.pdf.pageCount} name={displayName(card)} initialPage={pdfPage} onPageChange={setPdfPage} showPageNumber={false} />
             ) : (
@@ -263,14 +279,22 @@ export default function CardView() {
                 accessibilityLabel={strings.card.imageLabel(displayName(card), strings.card[staffSide])}
               />
             )}
-            <View pointerEvents="box-none" style={[styles.staffOverlay, { bottom: insets.bottom + 8, start: insets.left + 8, end: insets.right + 8 }]}>
+            </View>
+            </View>
+            {/* Sideways the label and buttons get a column beside the card, never over it or off screen (#95). */}
+            <View pointerEvents="box-none" testID="staff-controls" style={landscape
+              ? [styles.staffSide, { paddingBottom: insets.bottom + 8, paddingEnd: insets.right + 8, paddingTop: insets.top + 8 }]
+              : [styles.staffOverlay, { bottom: insets.bottom + 8, start: insets.left + 8, end: insets.right + 8 }]}>
               {owner && <Text style={[styles.hint, { color: theme.text, backgroundColor: theme.surface }]}>{strings.people.belongsTo(owner.name)}</Text>}
               {holdHint && (
                 <LiveText style={[styles.hint, { color: theme.text, backgroundColor: theme.surface }]}>
                   {strings.card.staffHoldReminder}
                 </LiveText>
               )}
-              <View style={styles.staffControls}>
+              <View style={styles.staffControls} testID="staff-action-buttons">
+                <Button variant="secondary" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
+                <Button variant="secondary" label={fullBrightness ? strings.card.fullBrightnessOff : strings.card.fullBrightnessOn}
+                  onPress={() => setFullBrightness((value) => !value)} testID="brightness-staff" />
                 {!card.pdf && card.hasBack && (
                   <Button
                     variant="secondary"
@@ -290,7 +314,7 @@ export default function CardView() {
               </View>
             </View>
           </View>
-        </Modal>
+        </StaffWindow>
       </>
     );
   }
@@ -354,6 +378,7 @@ export default function CardView() {
                 {expiryLabel(card, now)}
               </Text>
             </View>}
+            {!!card.expiresOn && reminderPermissionDenied && <LiveText style={{ color: theme.muted }}>{strings.reminders.noAlert}</LiveText>}
             {owner && <Text style={[styles.meta, { color: theme.muted }]}>{strings.people.belongsTo(owner.name)}</Text>}
             {!staff && (
               <View style={styles.tags} testID="card-tags">
@@ -430,6 +455,7 @@ export default function CardView() {
               <Text selectable style={[styles.markdown, { color: theme.text }]} testID="card-markdown">
                 {markdown}
               </Text>
+              {NOTES_ENABLED && <>
               <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.notes.title}</Text>
               {linkedNotes.map((note) => <Button key={note.id} variant="secondary" label={note.title.trim() || strings.notes.untitled}
                 onPress={() => router.push(`/note-view/${note.id}`)} testID={`linked-note-${note.id}`} />)}
@@ -437,6 +463,7 @@ export default function CardView() {
                 onPress={() => router.push(`/note/new?documentId=${card.id}`)} testID="add-linked-note" />
               <Button variant="secondary" label={strings.notes.linkExistingNote}
                 onPress={() => setLinkingNote(true)} testID="link-existing-note" />
+              </>}
             </ScrollView>
           </Panel>
           <View style={styles.detailsActions}>
@@ -483,6 +510,8 @@ export default function CardView() {
         testID="card-more-sheet"
         actions={[
           { key: 'pdf', icon: 'pdf', label: strings.card.exportPdf, hint: strings.card.exportPdfHint, onPress: exportPdf, testID: 'export-pdf' },
+          ...(card.profile ? [{ key: 'show-qr', icon: 'share' as const, label: strings.profiles.showQr,
+            onPress: () => router.push(`/profile/qr?id=${encodeURIComponent(card.id)}`), testID: 'show-profile-qr' }] : []),
           card.profile
             ? { key: 'edit', icon: 'edit', label: strings.profiles.edit, onPress: () => router.push(`/profile/${card.id}`), testID: 'edit-card' }
             : { key: 'edit', icon: 'edit', label: strings.card.edit, onPress: () => router.push(`/edit/${card.id}`), testID: 'edit-card' },
@@ -509,10 +538,34 @@ export default function CardView() {
   );
 }
 
+// Full screen's own window on iOS. On Android a Modal is a separate window, where hiding the
+// status bar from this screen has no effect (#44), so it fills this screen instead: the route is
+// headerless and hardware back closes Show mode.
+function StaffWindow({ children }: { children: ReactNode }) {
+  if (Platform.OS === 'android') return <View style={StyleSheet.absoluteFill} testID="staff-modal">{children}</View>;
+  return (
+    <Modal
+      testID="staff-modal"
+      visible
+      presentationStyle="fullScreen"
+      supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={() => { /* iOS has no hardware back button. */ }}
+    >
+      {children}
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
   staff: { flex: 1, padding: 0, overflow: 'hidden' },
-  staffControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
-  staffOverlay: { position: 'absolute', alignItems: 'flex-end', gap: 8 },
+  staffControls: { width: '100%', gap: 8 },
+  staffOverlay: { position: 'absolute', alignItems: 'stretch', gap: 8 },
+  staffLandscape: { flexDirection: 'row' },
+  fill: { flex: 1 },
+  turnedStaff: { position: 'absolute' },
+  staffSide: { width: 220, paddingStart: 8, justifyContent: 'flex-end', alignItems: 'stretch', gap: 8 },
   screenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   screenTitle: { fontSize: TYPE.body, fontWeight: '700' },
   documentContent: { gap: 18, paddingBottom: 8 },
@@ -539,5 +592,5 @@ const styles = StyleSheet.create({
   // Share, Pin and More keep their compact captioned actions.
   actions: { flexDirection: 'row', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  hint: { fontSize: TYPE.secondary, textAlign: 'center' },
+  hint: { fontSize: TYPE.secondary, textAlign: 'center', paddingHorizontal: 8, paddingVertical: 4, maxWidth: '100%' },
 });

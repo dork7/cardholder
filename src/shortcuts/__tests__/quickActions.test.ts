@@ -3,6 +3,9 @@ import { makeCard } from '../../../test/fixtures';
 import { strings } from '../../strings';
 import { planShortcuts, shortcutHref, syncShortcuts } from '../quickActions';
 
+// These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
+jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
+
 jest.mock('expo-quick-actions', () => ({ setItems: jest.fn(), maxCount: 4 }));
 
 beforeEach(() => jest.clearAllMocks());

@@ -1,11 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
 import { makeCard } from '../../../test/fixtures';
 import CardView from '../../../app/card/[id]';
 import { createUndo, Removal } from '../../app/undo';
 import { PdfUnavailableError } from '../../share/pdfUnavailable';
 import { strings } from '../../strings';
-
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockRefresh = jest.fn(() => Promise.resolve());
@@ -71,7 +70,7 @@ const mockRestore = jest.fn((_id: string) => Promise.resolve());
 const mockUndo = createUndo();
 const mockOffer = jest.spyOn(mockUndo, 'offer') as jest.SpyInstance<void, [Removal]>;
 const mockSetPinned = jest.fn((_id: string, _pinned: boolean) => Promise.resolve());
-const mockUpdate = jest.fn((_id: string, _fields: { tags: string[] }) => Promise.resolve());
+const mockUpdate = jest.fn((_id: string, _fields: { tags: string[] }, _images?: unknown) => Promise.resolve());
 const mockServices = {
   store: {
     loadImage: (id: string, side: string) => mockLoadImage(id, side),
@@ -79,7 +78,7 @@ const mockServices = {
     moveToRecentlyDeleted: (id: string) => mockRemove(id),
     restore: (id: string) => mockRestore(id),
     setPinned: (id: string, pinned: boolean) => mockSetPinned(id, pinned),
-    update: (id: string, fields: { tags: string[] }) => mockUpdate(id, fields),
+    update: (id: string, fields: { tags: string[] }, images?: unknown) => images === undefined ? mockUpdate(id, fields) : mockUpdate(id, fields, images),
     get: (id: string) => Promise.resolve(mockCards.find((c) => c.id === id) ?? null),
   },
 };
@@ -139,6 +138,10 @@ test('a profile shows its drawn card full width with no expiry, and Edit opens t
   await waitFor(() => expect(picture.props.source?.uri ?? picture.props.source?.[0]?.uri).toBe('data:image/jpeg;base64,card1-front'));
   expect(screen.queryByText(strings.card.front)).toBeNull();
   expect(screen.queryByTestId('card-expiry')).toBeNull();
+  await fireEvent.press(screen.getByTestId('more-card'));
+  expect(screen.queryByTestId('change-profile-template')).toBeNull();
+  await fireEvent.press(screen.getByTestId('show-profile-qr'));
+  expect(mockPush).toHaveBeenCalledWith('/profile/qr?id=card1');
   await fireEvent.press(screen.getByTestId('more-card'));
   await fireEvent.press(screen.getByTestId('edit-card'));
   expect(mockPush).toHaveBeenCalledWith('/profile/card1');
@@ -423,9 +426,39 @@ test('in landscape the front and back sit side by side, with only Close below', 
   }
 });
 
+test('full screen in landscape puts the owner label and buttons beside the card, not over it (#95)', async () => {
+  const dims = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 844, height: 390, scale: 3, fontScale: 1 });
+  try {
+    mockCards = [makeCard({ id: 'card1', name: 'Gym', hasBack: true, backAspect: 1.586 })];
+    mockShow = '1';
+    await render(<CardView />);
+    expect(StyleSheet.flatten(screen.getByTestId('staff-view').props.style).flexDirection).toBe('row');
+    expect(StyleSheet.flatten(screen.getByTestId('staff-controls').props.style).position).toBeUndefined();
+    expect(screen.getByTestId('finish-staff')).toBeTruthy();
+  } finally {
+    dims.mockRestore();
+  }
+});
+
 describe('show to staff', () => {
   beforeEach(() => {
     mockCards = [makeCard({ id: 'card1' })];
+  });
+
+  test('on Android it fills this screen instead of a separate Modal window, so the status bar hides (#44)', async () => {
+    const { Platform } = jest.requireActual<typeof import('react-native')>('react-native');
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      await render(<CardView />);
+      await fireEvent.press(screen.getByTestId('show-to-staff'));
+      expect(screen.getByTestId('staff-modal').props.presentationStyle).toBeUndefined();
+      expect(mockStatusHidden).toBe(true);
+      await fireEvent(screen.getByTestId('finish-staff'), 'longPress');
+      expect(mockStatusHidden).toBe(false);
+    } finally {
+      Platform.OS = os;
+    }
   });
 
   test('fills the display with one fitted photo, hides chrome and status bar, and swallows modal dismissal', async () => {
@@ -479,7 +512,7 @@ describe('show to staff', () => {
     expect(mockScreenOptions.gestureEnabled).toBe(true);
   });
 
-  test('locks the screen to the card: no actions, no Close, no swipe away, no back', async () => {
+  test('Show back closes the full-screen view safely', async () => {
     const back = jest.spyOn(require('react-native').BackHandler, 'addEventListener');
     await render(<CardView />);
     expect(mockScreenOptions.gestureEnabled).toBe(true);
@@ -489,8 +522,22 @@ describe('show to staff', () => {
     }
     expect(mockScreenOptions.gestureEnabled).toBe(false);
     const handler = back.mock.calls.at(-1)?.[1] as () => boolean;
-    expect(handler()).toBe(true); // Android back is swallowed
+    await act(async () => expect(handler()).toBe(true));
+    expect(screen.queryByTestId('staff-view')).toBeNull();
+    expect(screen.getByTestId('close-card')).toBeTruthy();
     back.mockRestore();
+  });
+
+  test('Show rotates in quarter turns and exposes full-width brightness and hold controls, with no tap-to-close', async () => {
+    await render(<CardView />);
+    await fireEvent.press(screen.getByTestId('show-to-staff'));
+    await fireEvent(screen.getByTestId('staff-picture-slot'), 'layout', { nativeEvent: { layout: { width: 300, height: 600 } } });
+    await fireEvent.press(screen.getByTestId('rotate-staff'));
+    expect(StyleSheet.flatten(screen.getByTestId('staff-picture').props.style)).toMatchObject({ width: 600, height: 300, transform: [{ rotate: '90deg' }] });
+    await fireEvent.press(screen.getByTestId('brightness-staff'));
+    expect(screen.getByRole('button', { name: strings.card.fullBrightnessOn })).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('staff-action-buttons').props.style).width).toBe('100%');
+    expect(screen.queryByTestId('close-staff')).toBeNull();
   });
 
   test('a tap on finish only explains; holding it unlocks', async () => {

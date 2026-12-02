@@ -1,3 +1,9 @@
+// Notes are hidden for now: no tab, add action, shortcut or sections. Their data and screens stay.
+export const NOTES_ENABLED = false;
+// People are hidden for now (owners are tags instead): no People screen, Person field, filter or
+// "belongs to" line. Profiles still create and use a Person behind the scenes. Their data stays.
+export const PEOPLE_ENABLED = false;
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const FREE_CARD_LIMIT = 10;
@@ -38,7 +44,7 @@ export const MAX_SCHEDULED_REMINDERS = 60;
 // iOS shows four home-screen quick actions; one is Add card.
 export const MAX_CARD_SHORTCUTS = 3;
 // As many as the home screen widget has rows (modules/home-widget's layout).
-export const MAX_WIDGET_CARDS = 4;
+export const MAX_WIDGET_CARDS = 9;
 
 // With the app lock on, time in the background after which the app asks to be unlocked again.
 export const LOCK_AFTER_BACKGROUND_MS = 30_000;

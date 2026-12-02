@@ -7,7 +7,7 @@ import { SharedFile } from './sharedIn';
 const sharedDir = () => new Directory(Paths.cache, 'shared');
 
 const fileUri = (path: string) =>
-  path.startsWith('file://') ? path : `file://${path.split('/').map(encodeURIComponent).join('/')}`;
+  path.startsWith('file://') || path.startsWith('content://') ? path : `file://${path.split('/').map(encodeURIComponent).join('/')}`;
 
 const extension = (f: SharedFile) => (f.mimeType === 'application/pdf' ? 'pdf' : (/\.([a-z0-9]{1,5})$/i.exec(f.fileName ?? f.path)?.[1] ?? 'jpg'));
 
@@ -23,7 +23,7 @@ function deleteIfInCache(file: File): void {
 export async function copyShared(files: readonly SharedFile[]): Promise<SharedFile[]> {
   const dir = sharedDir();
   dir.create({ intermediates: true, idempotent: true });
-  const stamp = Date.now();
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const copies: SharedFile[] = [];
   try {
     for (const [i, f] of files.entries()) {

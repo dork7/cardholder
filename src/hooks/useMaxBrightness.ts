@@ -8,28 +8,28 @@ export function useMaxBrightness(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     let previousBrightness = 0.5;
+    let cancelled = false;
 
     const setBrightness = async () => {
       try {
         if (Platform.OS === 'ios') {
           previousBrightness = await Brightness.getBrightnessAsync();
         }
-        await Brightness.setBrightnessAsync(1.0);
+        if (!cancelled) await Brightness.setBrightnessAsync(1.0);
       } catch (e) {
         console.warn('Failed to set brightness', e);
       }
     };
 
-    setBrightness();
+    const ready = setBrightness();
 
     return () => {
       // iOS changes the whole phone's brightness, so the old level is put back. Android only
       // overrides this app's window, so handing it back to the system setting is enough.
-      const restore =
-        Platform.OS === 'ios'
-          ? Brightness.setBrightnessAsync(previousBrightness)
-          : Brightness.restoreSystemBrightnessAsync();
-      restore.catch((e) => console.warn('Failed to restore brightness', e));
+      cancelled = true;
+      void ready.then(() => (Platform.OS === 'ios'
+        ? Brightness.setBrightnessAsync(previousBrightness)
+        : Brightness.restoreSystemBrightnessAsync())).catch((e) => console.warn('Failed to restore brightness', e));
     };
   }, [enabled]);
 }

@@ -6,8 +6,9 @@ import { backupIsStale } from '../src/backup/autoBackup';
 import { DriveProblem, loadDriveBackup } from '../src/backup/drive/driveBackup';
 import { googleAuth } from '../src/backup/drive/googleAuth';
 import { useApp } from '../src/app/AppProvider';
-import { FREE_CARD_LIMIT } from '../src/config';
+import { FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
 import { ProblemsSettings } from '../src/diagnostics/ProblemsSettings';
+import { WidgetSettings } from '../src/widget/WidgetSettings';
 import { authenticate, deviceLockAvailable } from '../src/security/deviceAuth';
 import { strings } from '../src/strings';
 import { showError } from '../src/ui/errorAlert';
@@ -136,9 +137,9 @@ export default function SettingsScreen() {
             testID="manage-tags"
           />
         </Section>
-        <Section title={strings.people.title}>
+        {PEOPLE_ENABLED && <Section title={strings.people.title}>
           <Button variant="secondary" label={strings.people.manage} onPress={() => router.push('/people')} testID="manage-people" />
-        </Section>
+        </Section>}
         <Section title={strings.recentlyDeleted.title}>
           <Text style={[styles.caption, { color: theme.muted }]}>{strings.recentlyDeleted.intro}</Text>
           <Button
@@ -171,7 +172,9 @@ export default function SettingsScreen() {
           {Platform.OS === 'android' && <Button variant="secondary" label={strings.autoBackup.title} onPress={() => router.push('/auto-backup')} />}
         </Section>
         {canSelfUpdate && <UpdateSection />}
+        {Platform.OS === 'android' && <Section title={strings.widget.title}><WidgetSettings /></Section>}
         <Section title={strings.report.title}>
+          <Button variant="secondary" label={strings.feedback.open} onPress={() => router.push('/feedback')} />
           <ProblemsSettings />
         </Section>
         <Section title={strings.settings.about}>

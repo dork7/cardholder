@@ -1,7 +1,7 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Image } from 'expo-image';
+import { LoadingPhoto } from './LoadingPhoto';
 import { strings } from '../strings';
 import { Text } from './Text';
 import { useTheme } from './theme';
@@ -53,6 +53,7 @@ export function ZoomableImage({ uri, accessibilityLabel }: ZoomableImageProps) {
   if (!uri) {
     return (
       <View style={[styles.fill, styles.empty, { backgroundColor: theme.surface }]} accessibilityLabel={strings.card.loading} accessible>
+        <LoadingPhoto uri={null} style={StyleSheet.absoluteFill} />
         <ActivityIndicator color={theme.accent} />
         <Text style={{ color: theme.muted }}>{strings.card.loading}</Text>
       </View>
@@ -62,8 +63,8 @@ export function ZoomableImage({ uri, accessibilityLabel }: ZoomableImageProps) {
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View style={[styles.fill, zoomed]}>
-        <Image
-          source={{ uri }}
+        <LoadingPhoto
+          uri={uri}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
           accessibilityLabel={accessibilityLabel}

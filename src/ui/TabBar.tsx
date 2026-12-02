@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
 import { Text } from './Text';
 import { RADIUS, TYPE, useTheme } from './theme';
@@ -9,12 +10,15 @@ import { RetroIcon, RetroIconName } from './RetroIcon';
 
 export type TabKey = 'home' | 'documents' | 'notes' | 'spaces';
 
-const TABS: { key: TabKey; label: string; icon: RetroIconName; href: '/' | '/documents' | '/notes' | '/spaces' }[] = [
+type Tab = { key: TabKey; label: string; icon: RetroIconName; href: '/' | '/documents' | '/notes' | '/spaces' };
+
+const ALL_TABS: Tab[] = [
   { key: 'home', label: strings.tabs.home, icon: 'home', href: '/' },
   { key: 'documents', label: strings.tabs.documents, icon: 'folder', href: '/documents' },
   { key: 'notes', label: strings.tabs.notes, icon: 'note', href: '/notes' },
   { key: 'spaces', label: strings.tabs.spaces, icon: 'spaces', href: '/spaces' },
 ];
+const TABS = ALL_TABS.filter((tab) => NOTES_ENABLED || tab.key !== 'notes');
 
 // Height of the bar itself, and the gap kept under and above it; the + button floats above all that.
 const TAB_BAR_HEIGHT = 68;

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
-import { NoteBody } from '../../src/notes/NoteBody';
+import { ChecklistToggle, NoteBody } from '../../src/notes/NoteBody';
 import { spaceFor } from '../../src/spaces/spaces';
 import { strings } from '../../src/strings';
 import { formatAgo } from '../../src/time/dates';
@@ -40,17 +40,19 @@ export default function NoteDetail() {
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.common.delete, style: 'destructive', onPress: () => void act(() => services.notes.remove(note.id), true) },
   ]);
+  const changeBody = (body: string) => void act(() => services.notes.save(id, { title: note.title, body }));
   return <Screen>
     <Stack.Screen options={{ title: strings.notes.title }} />
     <ScrollView contentContainerStyle={styles.content}>
       <View style={[styles.mark, { backgroundColor: theme.showcase.spaces[space.id] }]}><RetroIcon name="note" color={theme.accent} size={32} /></View>
       <Text style={[styles.space, { color: theme.accent }]}>{space.name} space</Text>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{note.title.trim() || strings.notes.untitled}</Text>
-      <NoteBody body={note.body} disabled={busy} onChange={(body) => void act(() => services.notes.save(id, { title: note.title, body }))} />
+      <ChecklistToggle body={note.body} disabled={busy} onChange={changeBody} />
+      <NoteBody body={note.body} disabled={busy} onChange={changeBody} />
       <Text style={{ color: theme.muted }}>Updated {formatAgo(note.updatedAt, Date.now()).toLowerCase()}</Text>
       {note.reminderAt !== undefined && note.reminderAt > Date.now() && <View style={styles.reminder}>
         <RetroIcon name="expiry" size={20} color={theme.accent} />
-        <Text style={{ color: theme.text, flex: 1 }}>{strings.notes.reminderScheduled(new Date(note.reminderAt).toLocaleString())}</Text>
+        <Text style={{ color: theme.text, flex: 1 }}>{strings.notes.reminderScheduled(new Date(note.reminderAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</Text>
       </View>}
       {note.tags.length > 0 && <Text style={{ color: theme.muted }}>{note.tags.join(' · ')}</Text>}
       {linked && <Button label={linked.name || strings.card.unnamed} variant="secondary" onPress={() => router.push(`/card/${linked.id}`)} />}

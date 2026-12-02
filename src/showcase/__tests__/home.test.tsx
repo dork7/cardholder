@@ -8,6 +8,9 @@ import { Note } from '../../notes/noteStore';
 import { strings } from '../../strings';
 import { DocumentVisit } from '../documentVisits';
 
+// These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
+jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
+
 let mockCards: Card[];
 let mockNotes: Note[];
 let mockVisits: DocumentVisit[];
@@ -54,6 +57,7 @@ test('favorites use pinned thumbnails and track the selected page across a wide 
     makeCard({ id: 'gym', name: 'Gym' }),
   ];
   await render(<Home />);
+  expect(screen.getAllByRole('button', { name: strings.home.addCard })).toHaveLength(1);
 
   const favorites = within(screen.getByTestId('showcase-favorites'));
   expect(favorites.queryByRole('button', { name: 'Gym' })).toBeNull();
@@ -72,6 +76,15 @@ test('favorites use pinned thumbnails and track the selected page across a wide 
   expect(favorites.getByRole('button', { name: 'Show favorite 2' }).props.accessibilityState.selected).toBe(true);
   await fireEvent.press(favorites.getByRole('button', { name: 'Show favorite 1' }));
   expect(favorites.getByRole('button', { name: 'Show favorite 1' }).props.accessibilityState.selected).toBe(true);
+});
+
+test('PDF artwork stays upright and fits its preview slot', async () => {
+  mockCards = [makeCard({ id: 'pdf', pinned: true, vertical: true, pdf: { pageCount: 1, coverPage: 0 } })];
+  mockVisits = [{ id: 'pdf', visitedAt: Date.now() }];
+  await render(<Home />);
+  for (const picture of screen.getAllByTestId('card-picture')) {
+    expect(picture.props.contentFit).toBe('contain');
+  }
 });
 
 test('Home shows the three latest available visits and two latest notes with activity', async () => {
@@ -127,11 +140,8 @@ test('the empty dashboard offers real library, search, space and creation routes
   expect(mockReplace).toHaveBeenLastCalledWith('/documents?search=1');
 
   await fireEvent.press(screen.getByTestId('showcase-add-button'));
-  await fireEvent.press(screen.getByTestId('showcase-add-document'));
   expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
-  await fireEvent.press(screen.getByTestId('showcase-add-button'));
-  await fireEvent.press(screen.getByTestId('showcase-add-note'));
-  expect(mockPush).toHaveBeenLastCalledWith('/note/new');
+  expect(screen.queryByTestId('showcase-add')).toBeNull();
 });
 
 test('a pending backup recovery opens Import once Home is ready', async () => {

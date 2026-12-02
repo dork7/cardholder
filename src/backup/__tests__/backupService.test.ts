@@ -2,7 +2,8 @@ import { backupSnapshot, fields, image, images, makeStore } from '../../../test/
 import { base64, utf8 } from '../../crypto/bytes';
 import { blobName } from '../../cards/cardStore';
 import { decodeBackup, encodeBackup, parseSnapshot } from '../backupFile';
-import { applySnapshot, buildSnapshot, verifyBackup } from '../backupService';
+import { applySnapshot, buildSnapshot, findRestoreConflicts, verifyBackup } from '../backupService';
+import type { ProfileDetails } from '../../profiles/profile';
 
 const text = (b64: string | null) => (b64 === null ? null : utf8.decode(base64.decode(b64)));
 
@@ -25,9 +26,10 @@ test('export from one phone, replace-import on another', async () => {
 test('encrypted backup replace restores a profile, its details and drawn card', async () => {
   const source = await makeStore();
   const person = await source.store.createPerson('Sara');
-  const profile = { dateOfBirth: '1990-05-04', bloodGroup: 'AB-' as const, template: 'medical' as const,
+  const profile: ProfileDetails = { dateOfBirth: '1990-05-04', bloodGroup: 'AB-', template: 'contact',
     conditions: ['Asthma'], allergies: ['Pollen'], medications: ['Ventolin'], medicalNotes: 'Carry inhaler',
-    mobile: '+971500000000', email: 'sara@example.com', address: 'Dubai' };
+    mobile: '+971500000000', email: 'sara@example.com', address: 'Dubai',
+    emergencyContacts: [{ name: 'Omar', relationship: 'Father', phone: '+971500000001' }], visibleFields: ['bloodGroup', 'emergencyContacts'] };
   const made = await source.store.create(fields({ name: 'Sara', personId: person.id, profile }), images('drawn'));
   const bytes = await encodeBackup(await buildSnapshot(source.store, 42), 'travel pass', { iterations: 1_000 });
   const target = await makeStore();
@@ -105,6 +107,34 @@ test('merge keeps cards already on the phone and adds the rest', async () => {
   expect(result).toEqual({ added: 1, skipped: 1, notesAdded: 0, notesSkipped: 0 });
   expect((await store.get('card1'))!.name).toBe('Mine');
   expect((await store.get('card2'))!.name).toBe('Gym');
+});
+
+test.each(['one', 'all', 'none'] as const)('restores new items and replaces %s of the matching items', async (choice) => {
+  const phone = await makeStore();
+  const person = await phone.store.createPerson('Current name');
+  const local = await phone.store.create(fields({ name: 'Current document', personId: person.id }), images('original', true));
+  const unrelated = await phone.store.create(fields({ name: 'Unrelated document' }), images('unrelated'));
+  const note = await phone.notes.save('same-note', { title: 'Current note', body: 'Current text' });
+  await phone.notes.setDocument(note.id, local.id);
+
+  const backup = backupSnapshot();
+  backup.cards[0].card = { ...backup.cards[0].card, id: local.id, personId: person.id };
+  backup.cards[1].card.id = 'new-document';
+  backup.people = [{ ...person, name: 'Backup name' }];
+  backup.notes = [{ ...note, title: 'Backup note', body: 'Backup text', documentId: local.id }];
+  const conflicts = await findRestoreConflicts(phone.store, backup, phone.notes);
+  expect(conflicts.map(({ kind }) => kind)).toEqual(['document', 'note', 'person']);
+  expect((await phone.store.get(local.id))?.name).toBe('Current document');
+  expect(await phone.store.get('new-document')).toBeNull();
+
+  const selected = new Set((choice === 'all' ? conflicts : choice === 'one' ? conflicts.slice(0, 1) : []).map(({ key }) => key));
+  await applySnapshot(phone.store, backup, selected, phone.notes);
+  expect((await phone.store.get(local.id))?.name).toBe(choice === 'none' ? 'Current document' : 'Emirates ID');
+  expect(await phone.store.loadImage(local.id, 'front')).toBe(choice === 'none' ? images('original').front.jpegBase64 : backup.cards[0].images.front.jpegBase64);
+  expect(await phone.notes.get(note.id)).toMatchObject({ title: choice === 'all' ? 'Backup note' : 'Current note', documentId: local.id });
+  expect(await phone.store.listPeople()).toEqual([{ ...person, name: choice === 'all' ? 'Backup name' : 'Current name' }]);
+  expect(await phone.store.get(unrelated.id)).toEqual(unrelated);
+  expect(await phone.store.get('new-document')).not.toBeNull();
 });
 
 test('merge of a backup with nothing new is a no-op', async () => {

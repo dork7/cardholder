@@ -23,6 +23,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.hamza.cardholder",
       "allowBackup": false,
+      "permissions": ["POST_NOTIFICATIONS"],
       "blockedPermissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
@@ -55,6 +56,7 @@
         }
       ],
       "./plugins/withSmallerApk",
+      "./plugins/withAndroidDebugDiagnostics",
       "./plugins/withProcessText",
       "./plugins/withRecentsScreenshotDisabled",
       "react-native-quick-crypto",

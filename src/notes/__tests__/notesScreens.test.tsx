@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert, AppState, Share } from 'react-native';
-import { requestReminderPermissionOnce } from '../../reminders/scheduler';
-jest.mock('../../reminders/scheduler', () => ({ requestReminderPermissionOnce: jest.fn(async () => true) }));
+import { explainReminderPermission } from '../../reminders/scheduler';
+jest.mock('../../reminders/scheduler', () => ({ explainReminderPermission: jest.fn(async () => true) }));
 jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true, default: (props: unknown) => jest.requireActual('react').createElement(jest.requireActual('react-native').View, props),
   DateTimePickerAndroid: { open: jest.fn() },
@@ -9,15 +9,19 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 const mockRefresh = jest.fn(async () => {});
 import * as Clipboard from 'expo-clipboard';
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
-import { makeStore } from '../../../test/fixtures';
+import { fields, images, makeStore } from '../../../test/fixtures';
 import NotesScreen from '../../../app/notes';
 import NoteScreen from '../../../app/note/[id]';
 import { createNoteEditors } from '../noteEditors';
 import { NoteStore } from '../noteStore';
 import { strings } from '../../strings';
 
+// These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
+jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
+
 let mockId = 'new';
 let mockSpace: string | undefined;
+let mockDocumentId: string | undefined;
 let mockPrevented: ((options: { repeat: () => void }) => void) | undefined;
 const mockBack = jest.fn();
 const mockRepeat = jest.fn();
@@ -30,14 +34,15 @@ jest.mock('expo-router', () => {
   return {
     Stack: { Screen: () => null },
     useRouter: () => mockRouter,
-    useLocalSearchParams: () => ({ id: mockId, space: mockSpace }),
+    useLocalSearchParams: () => ({ id: mockId, space: mockSpace, documentId: mockDocumentId }),
     useFocusEffect: (effect: () => void | (() => void)) => React.useEffect(effect, [effect]),
     usePreventRemove: (prevent: boolean, callback: typeof mockPrevented) => { mockPrevented = prevent ? callback : undefined; },
   };
 });
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+let mockCards: { id: string; name: string; tags: string[] }[] = Array(10).fill({ id: 'c', name: 'Document', tags: [] });
 let mockServices: { notes: NoteStore; noteEditors: ReturnType<typeof createNoteEditors> };
-jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, refresh: mockRefresh, cards: Array(10).fill({ id: 'c', name: 'Document', tags: [] }), notes: [], unlocked: false }) }));
+jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, refresh: mockRefresh, cards: mockCards, notes: [], unlocked: false }) }));
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 const appState = jest.spyOn(AppState, 'addEventListener');
 
@@ -46,9 +51,28 @@ beforeEach(async () => {
   appState.mockImplementation(() => ({ remove: jest.fn() }));
   mockId = 'new';
   mockSpace = undefined;
+  mockDocumentId = undefined;
+  mockCards = Array(10).fill({ id: 'c', name: 'Document', tags: [] });
   mockPrevented = undefined;
-  const { notes } = await makeStore();
-  mockServices = { notes, noteEditors: createNoteEditors(notes) };
+  const made = await makeStore();
+  mockStore = made.store;
+  mockServices = { notes: made.notes, noteEditors: createNoteEditors(made.notes) };
+});
+
+let mockStore: Awaited<ReturnType<typeof makeStore>>['store'];
+
+test('a note added from a document starts linked to it and is saved linked (#90)', async () => {
+  const card = await mockStore.create(fields({ name: 'Passport' }), images('passport'));
+  mockCards = [card];
+  mockDocumentId = card.id;
+  await render(<NoteScreen />);
+  await screen.findByTestId('note-body');
+  expect(screen.getByRole('radio', { name: 'Passport', checked: true })).toBeTruthy();
+  await write('Renewal', 'Book an appointment');
+  await act(async () => mockRouter.back());
+  await waitFor(() => expect(mockRepeat).toHaveBeenCalled());
+  const [saved] = await mockServices.notes.list();
+  expect(saved.documentId).toBe(card.id);
 });
 
 const write = async (title: string, body: string) => {
@@ -62,8 +86,8 @@ test('empty Notes has an add action even at the free document limit', async () =
   expect(screen.queryByText(strings.notes.search)).toBeNull();
   expect(screen.getByTestId('notes-search').props.placeholder).toBe(strings.notes.search);
   await fireEvent.press(screen.getByTestId('add-note'));
-  await fireEvent.press(screen.getByTestId('showcase-add-note'));
   expect(mockRouter.push).toHaveBeenCalledWith('/note/new');
+  expect(screen.queryByTestId('showcase-add')).toBeNull();
 });
 
 test('list shows pinned first, searches bodies and titles, and distinguishes no results', async () => {
@@ -276,6 +300,7 @@ test('checklist boxes toggle from the list, preserving Markdown and ordinary tex
   await mockServices.notes.save('a', { title: 'Packing', body: 'Remember\n- [ ] Passport\n- [x] Keys\nLast line' });
   await render(<NotesScreen />);
   const passport = await screen.findByRole('checkbox', { name: 'Passport' });
+  expect(screen.getByText('1 of 2 checked')).toBeTruthy();
   expect(passport.props.accessibilityState.checked).toBe(false);
   expect(screen.getByRole('checkbox', { name: 'Keys' }).props.accessibilityState.checked).toBe(true);
   await act(async () => fireEvent.press(passport));
@@ -285,11 +310,34 @@ test('checklist boxes toggle from the list, preserving Markdown and ordinary tex
   expect((await mockServices.notes.get('a'))!.body).toBe('Remember\n- [x] Passport\n- [ ] Keys\nLast line');
 });
 
+test('the editor switches text to a checklist and keeps checked state across toggles', async () => {
+  await render(<NoteScreen />);
+  await write('Trip', 'Passport\nKeys');
+  const setChecklist = (enabled: boolean) => fireEvent(screen.getByTestId('note-checklist'), 'valueChange', enabled);
+  await setChecklist(true);
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Passport' }));
+  await setChecklist(false);
+  expect(screen.getByTestId('note-body').props.value).toBe('Passport\nKeys');
+  await fireEvent.changeText(screen.getByTestId('note-body'), 'Keys\nPassport');
+  await setChecklist(true);
+  expect(screen.getByRole('checkbox', { name: 'Passport' }).props.accessibilityState.checked).toBe(true);
+  await act(async () => mockServices.noteEditors.flushAll());
+  expect((await mockServices.notes.list())[0].body).toBe('- [ ] Keys\n- [x] Passport');
+});
+
 test('typed task markers can be toggled in the note and copied as readable Markdown', async () => {
   await render(<NoteScreen />);
   await write('', 'Before\r\n  - [ ] Passport\r\nAfter');
+  // Not typing: the checklist shows once, as rows, with no raw Markdown beside it (#45).
+  expect(screen.queryByTestId('note-body')).toBeNull();
+  expect(screen.getByTestId('note-checklist').props.value).toBe(true);
+  expect(screen.getAllByText('Passport')).toHaveLength(1);
   await fireEvent.press(screen.getByRole('checkbox', { name: 'Passport' }));
+  expect(screen.getByTestId('checklist-tick')).toBeTruthy();
+  // Tapping the text switches back to typing it.
+  await fireEvent.press(screen.getByTestId('note-body-preview'));
   expect(screen.getByTestId('note-body').props.value).toBe('Before\r\n  - [x] Passport\r\nAfter');
+  expect(screen.queryByRole('checkbox', { name: 'Passport' })).toBeNull();
   await act(async () => mockServices.noteEditors.flushAll());
   expect((await mockServices.notes.list())[0].body).toBe('Before\r\n  - [x] Passport\r\nAfter');
   await fireEvent.press(screen.getByTestId('note-copy'));
@@ -307,21 +355,21 @@ test('a chosen date and time schedules, updates and removes a note reminder', as
   await fireEvent(screen.getByLabelText(strings.notes.reminderDate), 'onChange', { type: 'set' }, tomorrow);
   await fireEvent(screen.getByLabelText(strings.notes.reminderTime), 'onChange', { type: 'set' }, tomorrow);
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderSave)));
-  expect(requestReminderPermissionOnce).toHaveBeenCalledTimes(1);
+  expect(explainReminderPermission).toHaveBeenCalledTimes(1);
   expect((await mockServices.notes.list())[0]).toMatchObject({ reminderAt: tomorrow.getTime() });
   expect(mockRefresh).toHaveBeenCalled();
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderRemove)));
   expect((await mockServices.notes.list())[0].reminderAt).toBeUndefined();
 });
 
-test('denied notifications show help without silently saving a reminder', async () => {
-  jest.mocked(requestReminderPermissionOnce).mockResolvedValueOnce(false);
+test('denied notifications keep the reminder and show inline help', async () => {
+  jest.mocked(explainReminderPermission).mockResolvedValueOnce(false);
   await render(<NoteScreen />);
   await write('', 'Secret');
   await fireEvent.press(screen.getByText(strings.notes.remind));
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderSave)));
-  expect(screen.getByText(strings.notes.reminderDenied)).toBeTruthy();
-  expect((await mockServices.notes.list())[0]?.reminderAt).toBeUndefined();
+  expect(screen.getByText(strings.reminders.noAlert)).toBeTruthy();
+  expect((await mockServices.notes.list())[0]?.reminderAt).toBeDefined();
 });
 
 test('past reminder dates are rejected before permission is requested', async () => {
@@ -331,7 +379,7 @@ test('past reminder dates are rejected before permission is requested', async ()
   await fireEvent(screen.getByLabelText(strings.notes.reminderDate), 'onChange', { type: 'set' }, new Date(2020, 0, 1));
   await act(async () => fireEvent.press(screen.getByText(strings.notes.reminderSave)));
   expect(screen.getByText(strings.notes.reminderInvalid)).toBeTruthy();
-  expect(requestReminderPermissionOnce).not.toHaveBeenCalled();
+  expect(explainReminderPermission).not.toHaveBeenCalled();
 });
 
 test('a new note starts in Personal and keeps the Space chosen in the editor', async () => {

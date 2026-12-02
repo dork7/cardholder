@@ -21,15 +21,15 @@ export function useShowcaseAdd(spaceId?: SpaceId) {
     sheet: <ActionSheet visible={visible} title="Add to your library" onClose={() => setVisible(false)} testID="showcase-add"
       actions={[
         { key: 'document', icon: 'pdf', label: strings.home.addCard, onPress: () => router.push(canAddCard(cards.length, unlocked) ? `/edit/new${suffix}` : '/paywall'), testID: 'showcase-add-document' },
+        { key: 'batch', icon: 'pdf', label: strings.batchAdd.title, onPress: () => router.push(`/batch-add${suffix}`), testID: 'showcase-add-batch' },
         { key: 'profile', icon: 'profile', label: strings.profiles.add, onPress: () => router.push(canAddCard(cards.length, unlocked) ? `/profile/new${suffix}` : '/paywall'), testID: 'showcase-add-profile' },
-        { key: 'note', icon: 'edit', label: strings.notes.add, onPress: () => router.push(`/note/new${suffix}`), testID: 'showcase-add-note' },
       ]} />,
   };
 }
 
 export function ShowcaseAdd({ spaceId }: { spaceId?: SpaceId }) {
   const add = useShowcaseAdd(spaceId);
-  return <><Fab label="Add document or note" onPress={add.open} testID="showcase-add-button" />{add.sheet}</>;
+  return <><Fab label={strings.home.addCard} onPress={add.open} testID="showcase-add-button" />{add.sheet}</>;
 }
 
 export function ShowcaseIcon({ icon, label, onPress, testID }: {

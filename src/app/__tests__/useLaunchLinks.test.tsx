@@ -5,6 +5,9 @@ import { Text } from 'react-native';
 import { AppLockGate } from '../../security/AppLockGate';
 import { useLaunchLinks } from '../useLaunchLinks';
 
+// These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
+jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
+
 jest.mock('expo-quick-actions', () => ({
   initial: undefined,
   addListener: jest.fn(() => ({ remove: jest.fn() })),

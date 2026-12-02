@@ -269,6 +269,20 @@ describe('insertMany', () => {
     expect([...blobs.raw.keys()].sort()).toEqual(keepBlobKeys);
   });
 
+  test('a failed selective restore retains the original files and rows', async () => {
+    const { store, blobs } = await makeStoreWithBlobPut((name) => name === 'new.thumb');
+    const original = await store.create(fields({ name: 'Keep me' }), images('keep', true));
+    const keys = [...blobs.raw.keys()].sort();
+    await expect(store.insertMany([importEntry(original.id), importEntry('new')], {
+      replace: false,
+      replaceCards: new Set([original.id]),
+    })).rejects.toThrow('put failed');
+    expect(await store.list()).toEqual([original]);
+    expect(text(await store.loadImage(original.id, 'front'))).toBe('JPEG:keep');
+    expect(text(await store.loadImage(original.id, 'back'))).toBe('JPEG:keep-back');
+    expect([...blobs.raw.keys()].sort()).toEqual(keys);
+  });
+
   test('does not delete committed new blobs when a post-commit existing-id write fails', async () => {
     const { store, blobs } = await makeStoreWithBlobPut(
       (name, prior) => name.endsWith('.front') && prior.some((p) => p.startsWith('imp1.')),
@@ -562,6 +576,20 @@ describe('Recently deleted', () => {
     expect(await store.get(card.id)).toEqual(before);
     expect(await store.listRecentlyDeleted()).toEqual([]);
     expect(text(await store.loadImage(card.id, 'back'))).toBe('JPEG:daman-back');
+  });
+
+  test('a tag can be taken off documents in Recently deleted, so restoring does not bring it back (#97)', async () => {
+    const { store } = await makeStore();
+    const card = await store.create(fields({ name: 'Daman', tags: ['Insurance', 'Health'] }), images('daman'));
+    const other = await store.create(fields({ name: 'Gym', tags: ['Sport'] }), images('gym'));
+    await store.moveToRecentlyDeleted(card.id);
+    await store.moveToRecentlyDeleted(other.id);
+    expect(await store.removeTagFromRecentlyDeleted('insurance')).toBe(1);
+    expect((await store.listRecentlyDeleted()).find((c) => c.id === card.id)?.tags).toEqual(['Health']);
+    await store.restore(card.id);
+    expect(await store.get(card.id)).toMatchObject({ name: 'Daman', tags: ['Health'] });
+    expect(text(await store.loadImage(card.id, 'front'))).toBe('JPEG:daman');
+    expect((await store.listRecentlyDeleted())[0].tags).toEqual(['Sport']);
   });
 
   test('the most recently deleted comes first', async () => {

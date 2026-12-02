@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import { MAX_SCHEDULED_REMINDERS } from '../config';
 import { Note } from '../notes/noteStore';
 import { Card, Person } from '../cards/types';
@@ -7,6 +7,7 @@ import { strings } from '../strings';
 import { planReminders } from './plan';
 
 const CHANNEL_ID = 'reminders';
+let declinedThisSession = false;
 
 export async function setupNotifications(): Promise<void> {
   Notifications.setNotificationHandler({
@@ -45,6 +46,26 @@ export async function requestReminderPermissionOnce(): Promise<boolean> {
   // Android 13+ reports a permission it has never asked for as denied, with canAskAgain still true.
   if (current.status === 'denied' && !current.canAskAgain) return false;
   return (await Notifications.requestPermissionsAsync()).status === 'granted';
+}
+
+// Shared explanation for every screen that creates a reminder. A saved reminder still exists
+// when the user declines; refresh on return from Settings schedules it if permission changed.
+export async function explainReminderPermission(): Promise<boolean> {
+  const permission = await Notifications.getPermissionsAsync();
+  if (permission.status === 'granted') return true;
+  if (declinedThisSession) return false;
+  const permanent = permission.status === 'denied' && !permission.canAskAgain;
+  return new Promise((resolve) => Alert.alert(strings.reminders.permissionTitle, strings.reminders.permissionBody, [
+    { text: strings.reminders.notNow, style: 'cancel', onPress: () => { declinedThisSession = true; resolve(false); } },
+    { text: permanent ? strings.reminders.openSettings : strings.reminders.allow, onPress: () => {
+      if (permanent) {
+        void Linking.openSettings().catch(() => {});
+        resolve(false);
+      } else {
+        void requestReminderPermissionOnce().then((allowed) => resolve(allowed)).catch(() => resolve(false));
+      }
+    } },
+  ]));
 }
 
 // Re-plans from scratch so edits, deletes, imports and the 60-reminder window are always right.

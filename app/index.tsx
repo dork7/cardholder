@@ -7,10 +7,12 @@ import { useApp } from '../src/app/AppProvider';
 import { displayName } from '../src/cards/display';
 import { splitPinned } from '../src/cards/listing';
 import { Card } from '../src/cards/types';
+import { canAddCard } from '../src/purchases/limits';
 import { listDocumentVisits, DocumentVisit } from '../src/showcase/documentVisits';
-import { ShowcaseIcon, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { ShowcaseIcon } from '../src/showcase/ShowcaseActions';
 import { DocumentArtwork, EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
 import { spaceFor } from '../src/spaces/spaces';
+import { NOTES_ENABLED } from '../src/config';
 import { strings } from '../src/strings';
 import { formatActivityAgo } from '../src/time/dates';
 import { Button } from '../src/ui/Button';
@@ -27,12 +29,11 @@ const HOME_MAX_WIDTH = 600;
 const FAVORITE_GAP = 12;
 
 export default function Home() {
-  const { cards, notes, services, undo, openImportOnReady, clearOpenImport, pdfBackfill, stopPdfBackfill } = useApp();
+  const { cards, unlocked, notes: allNotes, services, undo, openImportOnReady, clearOpenImport, pdfBackfill, stopPdfBackfill } = useApp();
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const add = useShowcaseAdd();
   const [visits, setVisits] = useState<DocumentVisit[]>([]);
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -51,6 +52,7 @@ export default function Home() {
     return card ? [{ card, visitedAt: visit.visitedAt }] : [];
   }).slice(0, 3);
   const now = Date.now();
+  const notes = NOTES_ENABLED ? allNotes : [];
   const recentNotes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 2);
   return <Screen style={{ paddingTop: insets.top }}>
     <View style={styles.header}>
@@ -64,10 +66,9 @@ export default function Home() {
         <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>Your private space</Text>
       </View>
       <ShowcaseIcon icon="search" label="Search documents" onPress={() => router.replace('/documents?search=1')} />
-      <ShowcaseIcon icon="plus" label="Add document or note" onPress={add.open} />
       <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </View>
-    <ScrollView contentContainerStyle={styles.content} testID="showcase-home">
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: clearance + 72 }]} testID="showcase-home">
       {pdfBackfill && <View style={styles.panel}>
         <Text style={{ color: theme.text }}>{strings.home.backfillProgress(pdfBackfill.done, pdfBackfill.total)}</Text>
         <Button variant="secondary" label={strings.common.cancel} onPress={stopPdfBackfill} testID="backfill-cancel" />
@@ -79,11 +80,11 @@ export default function Home() {
           <ShowcaseDocumentRow key={card.id} card={card} subtitle={strings.home.opened(formatActivityAgo(visitedAt, now))} />
         )) : <EmptySection>{strings.home.recentEmpty}</EmptySection>}
       </View>
-      <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
+      {NOTES_ENABLED && <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
         <ShowcaseSectionHeading title="Notes" onPress={() => router.replace('/notes')} />
         {recentNotes.length ? recentNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} subtitle={`Changed ${formatActivityAgo(note.updatedAt, now)}`} />)
           : <EmptySection>{strings.home.notesEmpty}</EmptySection>}
-      </View>
+      </View>}
       <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
         <ShowcaseSectionHeading title="Spaces" onPress={() => router.replace('/spaces')} />
         <SpaceCarousel cards={cards} notes={notes} onSelect={(id) => router.replace(`/spaces?space=${id}`)} />
@@ -91,9 +92,8 @@ export default function Home() {
       </View>
     </ScrollView>
     <View pointerEvents="box-none" style={[styles.undo, { bottom: clearance }]}><UndoBar undo={undo} /></View>
-    <Fab label="Add document or note" onPress={add.open} testID="showcase-add-button" />
+    <Fab label={strings.home.addCard} onPress={() => router.push(canAddCard(cards.length, unlocked) ? '/edit/new' : '/paywall')} testID="showcase-add-button" />
     <TabBar active="home" />
-    {add.sheet}
   </Screen>;
 }
 
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   brandDot: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
   brand: { flex: 1, minWidth: 0 },
   brandName: { fontWeight: '700', fontSize: TYPE.section, letterSpacing: -0.4 },
-  content: { padding: PAGE_INSET, paddingTop: 0, paddingBottom: 88, gap: 16, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
+  content: { padding: PAGE_INSET, paddingTop: 0, gap: 16, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
   panel: { borderRadius: RADIUS.lg, borderWidth: 1, padding: 16, gap: 4 },
   favorites: { borderRadius: RADIUS.lg, overflow: 'hidden', paddingTop: 16, paddingBottom: 5, gap: 12 },
   favoriteHeading: { paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
