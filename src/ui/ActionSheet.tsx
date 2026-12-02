@@ -2,13 +2,13 @@ import { Pressable, StyleSheet } from 'react-native';
 import { strings } from '../strings';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
-import { ActionIconName, RetroIcon } from './RetroIcon';
+import { ActionIconName, RetroIcon, RetroIconName } from './RetroIcon';
 import { Text } from './Text';
 import { RADIUS, TRACKING, TYPE, useTheme } from './theme';
 
 export interface SheetAction {
   key: string;
-  icon: ActionIconName;
+  icon: ActionIconName | RetroIconName;
   label: string; // shown and spoken
   hint?: string;
   variant?: 'danger';

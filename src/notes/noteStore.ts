@@ -76,15 +76,19 @@ async function changed(db: SqlDb, at: number) {
 // Called inside the document import's transaction so notes and document rows commit together.
 // When the notes left on the phone are exactly the backup's, they changed no later than the backup
 // (backedUpAt), so Settings doesn't report the notes just restored as changed since that backup.
-export async function importNotes(db: SqlDb, aead: Aead, notes: readonly Note[], replace: boolean, backedUpAt?: number, incomingCardIds: ReadonlySet<string> = new Set()) {
+export async function importNotes(db: SqlDb, aead: Aead, notes: readonly Note[], replace: boolean, backedUpAt?: number, incomingCardIds: ReadonlySet<string> = new Set(), replaceIds: ReadonlySet<string> = new Set()) {
   const matchesBackup = replace || !(await db.getFirstAsync('SELECT id FROM notes LIMIT 1', []));
   if (replace) await db.runAsync('DELETE FROM notes', []);
   let inserted = 0;
   for (const note of notes) {
-    if (await db.getFirstAsync('SELECT id FROM notes WHERE id = ?', [note.id])) continue;
+    const exists = await db.getFirstAsync('SELECT id FROM notes WHERE id = ?', [note.id]);
+    if (exists && !replaceIds.has(note.id)) continue;
     const linked = note.documentId && (incomingCardIds.has(note.documentId) || await db.getFirstAsync('SELECT id FROM cards WHERE id = ? AND deleted_at IS NULL', [note.documentId]));
     const safeNote = linked ? note : { ...note, documentId: null };
-    await db.runAsync(INSERT, [note.id, note.pinned ? 1 : 0, seal(aead, safeNote), note.createdAt, note.updatedAt]);
+    await db.runAsync(
+      exists ? `${INSERT} ON CONFLICT(id) DO UPDATE SET pinned = excluded.pinned, payload = excluded.payload, created_at = excluded.created_at, updated_at = excluded.updated_at` : INSERT,
+      [note.id, note.pinned ? 1 : 0, seal(aead, safeNote), note.createdAt, note.updatedAt],
+    );
     inserted++;
   }
   if (replace || inserted) await changed(db, matchesBackup && backedUpAt !== undefined ? backedUpAt : Date.now());

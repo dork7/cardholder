@@ -7,6 +7,7 @@ import { strings } from '../../strings';
 
 let mockNotes: Note[] = [];
 const mockPush = jest.fn();
+const mockSave = jest.fn(async (_id: string, fields: { body: string }) => { mockNotes = [note(fields)]; });
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
@@ -14,7 +15,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('../../app/AppProvider', () => ({
-  useApp: () => ({ cards: [], notes: mockNotes, services: { notes: {} }, refresh: jest.fn() }),
+  useApp: () => ({ cards: [], notes: mockNotes, services: { notes: { save: mockSave } }, refresh: jest.fn() }),
 }));
 
 const note = (overrides: Partial<Note> = {}): Note => ({
@@ -64,4 +65,16 @@ test('Delete is kept apart from Edit, which stays in the footer', async () => {
   expect(footer.getByRole('button', { name: strings.notes.editTitle })).toBeTruthy();
   expect(footer.queryByRole('button', { name: strings.notes.remove })).toBeNull();
   expect(screen.getByRole('button', { name: strings.notes.remove })).toBeTruthy();
+});
+
+test('the note view can convert all lines and restore existing checked items', async () => {
+  mockNotes = [note({ body: '- [x] Passport\nKeys' })];
+  const view = await render(<NoteDetail />);
+  const setChecklist = (enabled: boolean) => fireEvent(screen.getByTestId('note-checklist'), 'valueChange', enabled);
+  expect(screen.getByTestId('note-checklist').props.value).toBe(true);
+  await setChecklist(false);
+  expect(mockSave).toHaveBeenLastCalledWith('n', { title: 'Trip', body: 'Passport\nKeys' });
+  await view.rerender(<NoteDetail />);
+  await setChecklist(true);
+  expect(mockSave).toHaveBeenLastCalledWith('n', { title: 'Trip', body: '- [x] Passport\n- [ ] Keys' });
 });
