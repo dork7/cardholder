@@ -9,7 +9,7 @@ import { splitPinned } from '../src/cards/listing';
 import { Card } from '../src/cards/types';
 import { canAddCard } from '../src/purchases/limits';
 import { listDocumentVisits, DocumentVisit } from '../src/showcase/documentVisits';
-import { ShowcaseIcon } from '../src/showcase/ShowcaseActions';
+import { ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { DocumentArtwork, EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
 import { spaceFor } from '../src/spaces/spaces';
 import { NOTES_ENABLED } from '../src/config';
@@ -65,7 +65,7 @@ export default function Home() {
         <Text style={[styles.brandName, { color: theme.text }]}>doc keeper</Text>
         <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>Your private space</Text>
       </View>
-      <ShowcaseIcon icon="search" label="Search documents" onPress={() => router.replace('/documents?search=1')} />
+      <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </View>
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: clearance + 72 }]} testID="showcase-home">

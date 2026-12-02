@@ -76,6 +76,7 @@ function RootNavigator() {
          <Stack.Screen name="notes" options={{ title: strings.notes.title, headerShown: false }} />
          <Stack.Screen name="note/[id]" options={{ title: strings.notes.editTitle }} />
          <Stack.Screen name="auto-backup" options={{ title: strings.autoBackup.title }} />
+         <Stack.Screen name="search" options={{ title: strings.librarySearch.title }} />
          <Stack.Screen name="drive-backup" options={{ title: strings.driveBackup.title }} />
          <Stack.Screen name="settings" options={{ title: strings.settings.title }} />
          <Stack.Screen name="feedback" options={{ title: strings.feedback.title }} />

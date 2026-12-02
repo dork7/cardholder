@@ -9,7 +9,7 @@ import { allTags, isId } from '../src/cards/tags';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
 import { NOTES_ENABLED } from '../src/config';
 import { findNotes } from '../src/notes/noteStore';
-import { ShowcaseAdd, ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
+import { ShowcaseAdd, ShowcaseHeader, ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
 import { shareCards } from '../src/share/shareCard';
 import { useConfirmIdShare } from '../src/share/useConfirmIdShare';
@@ -83,6 +83,7 @@ export default function SpacesScreen() {
   };
   return <Screen style={{ paddingTop: insets.top }}>
     <ShowcaseHeader title="Your spaces">
+      <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label="Settings" onPress={() => router.push('/settings')} />
     </ShowcaseHeader>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>

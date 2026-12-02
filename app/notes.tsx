@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
+import { ShowcaseHeader, ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { spaceFor } from '../src/spaces/spaces';
 import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
@@ -96,6 +96,7 @@ export default function NotesScreen() {
   return (
     <Screen style={{ paddingTop: insets.top }}>
       <ShowcaseHeader title={strings.notes.title}>
+        <ShowcaseSearchButton />
         <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
       </ShowcaseHeader>
       <View style={styles.search}>
