@@ -7,5 +7,9 @@
   <string name="emergency_contact">Emergency contact</string>
   <string name="emergency_call">Call %1$s</string>
   <string name="emergency_no_dialler">No phone app is available.</string>
+  <string name="emergency_dob">Date of birth</string>
+  <string name="emergency_address">Address</string>
+  <string name="emergency_email">Email</string>
+  <string name="emergency_back">Back to profiles</string>
   <string name="emergency_close">Close</string>
 </resources>
