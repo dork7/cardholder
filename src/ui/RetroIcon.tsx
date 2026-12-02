@@ -7,7 +7,7 @@ export type RetroIconName =
   | 'backup' | 'documents' | 'lock' | 'appearance' | 'blur' | 'expiry' | 'import' | 'settings'
   | 'plus' | 'note' | 'gallery' | 'folder' | 'search' | 'home' | 'spaces' | 'arrow' | 'back';
 export type ActionIconName =
-  | 'trash' | 'share' | 'edit' | 'pin' | 'unpin' | 'present' | 'tag' | 'pdf' | 'refresh' | 'more' | 'profile';
+  | 'trash' | 'share' | 'edit' | 'pin' | 'unpin' | 'present' | 'tag' | 'pdf' | 'refresh' | 'more' | 'profile' | 'spaces';
 type IconName = RetroIconName | ActionIconName;
 
 export const ICON_PATHS: Record<Exclude<IconName, 'appearance' | 'documents' | 'gallery' | 'more'>, string> = {

@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The pinned cards widget (CardsWidgetProvider). Four fixed rows, shown as there are pinned cards:
-     home screen widgets can only use simple views. -->
+<!-- CardsWidgetProvider builds the grid using RemoteViews. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:id="@+id/doc_keeper_widget"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
   android:background="@drawable/doc_keeper_widget_bg"
   android:orientation="vertical"
-  android:padding="12dp">
+  android:padding="8dp">
 
   <LinearLayout
     android:layout_width="match_parent"
@@ -49,127 +48,8 @@
     android:textSize="13sp" />
 
   <LinearLayout
-    android:id="@+id/doc_keeper_row_0"
+    android:id="@+id/doc_keeper_grid"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:background="@drawable/doc_keeper_widget_row"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
-    android:visibility="gone">
-    <TextView
-      android:id="@+id/doc_keeper_name_0"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_text"
-      android:textSize="15sp"
-      android:textStyle="bold" />
-    <TextView
-      android:id="@+id/doc_keeper_note_0"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_muted"
-      android:textSize="12sp" />
-  </LinearLayout>
-
-  <LinearLayout
-    android:id="@+id/doc_keeper_row_1"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:background="@drawable/doc_keeper_widget_row"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
-    android:visibility="gone">
-    <TextView
-      android:id="@+id/doc_keeper_name_1"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_text"
-      android:textSize="15sp"
-      android:textStyle="bold" />
-    <TextView
-      android:id="@+id/doc_keeper_note_1"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_muted"
-      android:textSize="12sp" />
-  </LinearLayout>
-
-  <LinearLayout
-    android:id="@+id/doc_keeper_row_2"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:background="@drawable/doc_keeper_widget_row"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
-    android:visibility="gone">
-    <TextView
-      android:id="@+id/doc_keeper_name_2"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_text"
-      android:textSize="15sp"
-      android:textStyle="bold" />
-    <TextView
-      android:id="@+id/doc_keeper_note_2"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_muted"
-      android:textSize="12sp" />
-  </LinearLayout>
-
-  <LinearLayout
-    android:id="@+id/doc_keeper_row_3"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:background="@drawable/doc_keeper_widget_row"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
-    android:visibility="gone">
-    <TextView
-      android:id="@+id/doc_keeper_name_3"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_text"
-      android:textSize="15sp"
-      android:textStyle="bold" />
-    <TextView
-      android:id="@+id/doc_keeper_note_3"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="1"
-      android:textColor="@color/doc_keeper_widget_muted"
-      android:textSize="12sp" />
-  </LinearLayout>
-
+    android:orientation="vertical" />
 </LinearLayout>

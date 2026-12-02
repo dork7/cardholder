@@ -1,0 +1,7 @@
+# Automatic backup to the user's own Google Drive
+
+Doc Keeper may upload a backup in the background after the user turns on Google Drive backup on Android. The phone encrypts the existing `.cardholder` format with a user-chosen passphrase of at least 12 characters before upload. The backup and passphrase stay outside the developer's systems.
+
+Use Google Play services authorization with the `drive.file` scope. Backups live in a visible **Doc Keeper Backups** folder in the user's Drive. Uploads use Wi-Fi by default and retain this setup's latest three successful backups. Seven days without a successful upload triggers a warning. Users can turn the feature off and choose whether to keep or remove the backup files this setup created.
+
+Before shipping, configure the OAuth consent screen with the public privacy policy, enable the Drive API, and register Android OAuth clients for the debug and release signing certificates. Verify interactive authorization, scheduled backup and restore after reinstall on devices.

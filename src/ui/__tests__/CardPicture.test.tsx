@@ -1,12 +1,19 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { CardPicture, sidewaysBox } from '../CardPicture';
+
+let mockReducedMotion = false;
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
+  useReducedMotion: () => mockReducedMotion,
+}));
 
 test('a turned picture is the slot with width and height swapped, centred on it', () => {
   // A 300 × 189 landscape slot: the picture is 189 wide and 300 tall before its quarter turn.
   expect(sidewaysBox({ width: 300, height: 189 })).toEqual({ width: 189, height: 300, left: 55.5, top: -55.5 });
 });
 
-const sourceOf = (testID: string) => (screen.queryByTestId(testID)?.props.source as { uri: string } | undefined)?.uri;
+const sourceOf = (testID: string) => screen.queryByTestId(testID)?.props.source?.[0]?.uri;
 
 test('the sharp picture is laid over the thumbnail, and dropping it leaves the thumbnail in place', async () => {
   await render(<CardPicture uri="thumb" sharpUri="full" vertical={false} />);
@@ -18,11 +25,27 @@ test('the sharp picture is laid over the thumbnail, and dropping it leaves the t
   expect(sourceOf('card-picture-sharp')).toBeUndefined();
 });
 
-test('images are shown without a fade-in and with rounded corners', async () => {
-  await render(<CardPicture uri="thumb" vertical={false} radius={20} />);
-  const img = screen.getByTestId('card-picture');
-  expect(img.props.fadeDuration).toBe(0);
-  expect(img.props.style).toEqual(expect.arrayContaining([{ borderRadius: 20 }]));
+test('a loading slot has a blurred placeholder and keeps its geometry when the photo fades in', async () => {
+  await render(<CardPicture uri={null} vertical={false} radius={20} />);
+  const pending = screen.getByTestId('card-picture').props;
+  expect(pending.placeholder[0].uri).toMatch(/^blurhash:/);
+  expect(sourceOf('card-picture')).toBeUndefined();
+  await screen.rerender(<CardPicture uri="thumb" vertical={false} radius={20} />);
+  const loaded = screen.getByTestId('card-picture').props;
+  expect(sourceOf('card-picture')).toBe('thumb');
+  expect(loaded.transition).toMatchObject({ duration: 150, skipOnCacheHit: 'memory' });
+  expect(StyleSheet.flatten(loaded.style)).toEqual(StyleSheet.flatten(pending.style));
+  expect(StyleSheet.flatten(loaded.style)).toMatchObject({ borderRadius: 20 });
+});
+
+test('Reduce Motion swaps the photo instantly', async () => {
+  mockReducedMotion = true;
+  try {
+    await render(<CardPicture uri="thumb" vertical={false} />);
+    expect(screen.getByTestId('card-picture').props.transition).toMatchObject({ duration: 0 });
+  } finally {
+    mockReducedMotion = false;
+  }
 });
 
 

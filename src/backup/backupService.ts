@@ -2,9 +2,17 @@ import { NoteStore } from '../notes/noteStore';
 import { CardStore } from '../cards/cardStore';
 import { convertFolderToTag } from '../cards/folderMigration';
 import { samePersonName } from '../people/names';
+import { strings } from '../strings';
 import { BackupCard, BackupSnapshot, decodeBackup } from './backupFile';
 
-export type ImportMode = 'merge' | 'replace';
+export type ImportMode = 'merge' | 'replace' | ReadonlySet<string>;
+
+export interface RestoreConflict {
+  key: string;
+  kind: 'document' | 'note' | 'person';
+  currentName: string;
+  backupName: string;
+}
 
 export interface ImportResult {
   added: number;
@@ -55,34 +63,81 @@ export async function applySnapshot(store: CardStore, snapshot: BackupSnapshot, 
   const converted = snapshot.cards.map(({ card, images }) => ({ card: convertFolderToTag(card, snapshot.folders), images }));
   const incomingNotes = snapshot.notes ?? [];
   if (incomingNotes.length && !notes) throw new Error('Note store required to restore notes');
-  const existingNotes = new Set(notes ? (await notes.list()).map((note) => note.id) : []);
-  const notesAdded = mode === 'replace' ? incomingNotes.length : incomingNotes.filter((note) => !existingNotes.has(note.id)).length;
-  const notesSkipped = incomingNotes.length - notesAdded;
   if (mode === 'replace') {
     await store.insertMany(converted, { replace: true, people: snapshot.people, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
-    return { added: snapshot.cards.length, skipped: 0, notesAdded, notesSkipped };
+    return { added: snapshot.cards.length, skipped: 0, notesAdded: incomingNotes.length, notesSkipped: 0 };
   }
-  const existing = new Set(await store.ids());
-  const currentPeople = await store.listPeople();
-  const currentCards = await store.list();
-  const personMap = new Map((snapshot.people ?? []).map((person) => [person.id,
-    currentPeople.find((current) => current.id === person.id || samePersonName(current.name, person.name))?.id ?? person.id]));
-  const remapped = converted.map(({ card, images }) => ({
-    card: { ...card, personId: card.personId ? personMap.get(card.personId) ?? null : null }, images,
-  }));
-  const profiledPeople = new Set(currentCards.filter((card) => card.profile && card.personId).map((card) => card.personId));
-  const fresh = remapped.filter((entry) => {
-    if (existing.has(entry.card.id)) return false;
-    if (entry.card.profile && entry.card.personId) {
-      if (profiledPeople.has(entry.card.personId)) return false;
-      profiledPeople.add(entry.card.personId);
-    }
+  const plan = await planRestore(store, { ...snapshot, cards: converted }, notes);
+  const selected = mode === 'merge' ? new Set<string>() : mode;
+  const replaceCards = new Set<string>();
+  const replacePeople = new Set<string>();
+  const replaceNotes = new Set<string>();
+  const accepts = (id: string, conflict: RestoreConflict | undefined, replaceIds: Set<string>) => {
+    if (!conflict) return true;
+    if (!selected.has(conflict.key)) return false;
+    replaceIds.add(id);
     return true;
-  });
-  const newPeople = (snapshot.people ?? []).filter((person) =>
-    personMap.get(person.id) === person.id && !currentPeople.some((current) => current.id === person.id));
-  if (fresh.length > 0 || newPeople.length > 0 || notesAdded > 0) {
-    await store.insertMany(fresh, { replace: false, people: newPeople, notes: incomingNotes, notesBackedUpAt: snapshot.exportedAt });
+  };
+  const cards = plan.cards.filter(({ entry, conflict }) => accepts(entry.card.id, conflict, replaceCards)).map(({ entry }) => entry);
+  const people = plan.people.filter(({ entry, conflict }) => accepts(entry.id, conflict, replacePeople)).map(({ entry }) => entry);
+  const restoredNotes = plan.notes.filter(({ entry, conflict }) => accepts(entry.id, conflict, replaceNotes)).map(({ entry }) => entry);
+  if (cards.length || people.length || restoredNotes.length) {
+    await store.insertMany(cards, { replace: false, people, notes: restoredNotes, notesBackedUpAt: snapshot.exportedAt, replaceCards, replacePeople, replaceNotes });
   }
-  return { added: fresh.length, skipped: snapshot.cards.length - fresh.length, notesAdded, notesSkipped };
+  return {
+    added: cards.length,
+    skipped: snapshot.cards.length - cards.length,
+    notesAdded: restoredNotes.length,
+    notesSkipped: incomingNotes.length - restoredNotes.length,
+  };
+}
+
+function conflictFor(kind: RestoreConflict['kind'], id: string, backupName: string, currentName: string): RestoreConflict {
+  return { key: `${kind}:${id}`, kind, backupName, currentName };
+}
+
+async function planRestore(store: CardStore, snapshot: BackupSnapshot, notes?: NoteStore) {
+  const [ids, current, deleted, currentPeople, currentNotes] = await Promise.all([
+    store.ids(), store.list(), store.listRecentlyDeleted(), store.listPeople(), notes?.list() ?? [],
+  ]);
+  const usedIds = new Set(ids);
+  const cardsById = new Map([...current, ...deleted].map((card) => [card.id, card]));
+  const profiles = new Map(current.filter((card) => card.profile && card.personId).map((card) => [card.personId, card]));
+  const peopleById = new Map(currentPeople.map((person) => [person.id, person]));
+  const notesById = new Map(currentNotes.map((note) => [note.id, note]));
+
+  const personIds = new Map<string, string>();
+  const people = (snapshot.people ?? []).map((person) => {
+    const match = peopleById.get(person.id) ?? currentPeople.find((entry) => samePersonName(entry.name, person.name));
+    const id = match?.id ?? person.id;
+    personIds.set(person.id, id);
+    return { entry: { ...person, id }, conflict: match && conflictFor('person', id, person.name, match.name) };
+  });
+
+  const cardIds = new Map<string, string>();
+  const cards = snapshot.cards.map(({ card, images }) => {
+    const personId = card.personId ? personIds.get(card.personId) ?? null : null;
+    const profile = card.profile && personId ? profiles.get(personId) : undefined;
+    const id = profile?.id ?? card.id;
+    const match = cardsById.get(id);
+    cardIds.set(card.id, id);
+    return {
+      entry: { card: { ...card, id, personId }, images },
+      conflict: usedIds.has(id) ? conflictFor('document', id, card.name, match?.name ?? card.name) : undefined,
+    };
+  });
+
+  const incomingNotes = (snapshot.notes ?? []).map((note) => {
+    const match = notesById.get(note.id);
+    return {
+      entry: { ...note, documentId: note.documentId ? cardIds.get(note.documentId) ?? note.documentId : null },
+      conflict: match && conflictFor('note', note.id, note.title || strings.notes.untitled, match.title || strings.notes.untitled),
+    };
+  });
+  return { cards, people, notes: incomingNotes };
+}
+
+export async function findRestoreConflicts(store: CardStore, snapshot: BackupSnapshot, notes?: NoteStore): Promise<RestoreConflict[]> {
+  const plan = await planRestore(store, snapshot, notes);
+  return [...plan.cards, ...plan.notes, ...plan.people].flatMap(({ conflict }) => conflict ? [conflict] : []);
 }

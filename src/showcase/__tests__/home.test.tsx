@@ -57,7 +57,7 @@ test('favorites use pinned thumbnails and track the selected page across a wide 
     makeCard({ id: 'gym', name: 'Gym' }),
   ];
   await render(<Home />);
-  expect(screen.getAllByRole('button', { name: 'Add document or note' })).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: strings.home.addCard })).toHaveLength(1);
 
   const favorites = within(screen.getByTestId('showcase-favorites'));
   expect(favorites.queryByRole('button', { name: 'Gym' })).toBeNull();
@@ -83,7 +83,7 @@ test('PDF artwork stays upright and fits its preview slot', async () => {
   mockVisits = [{ id: 'pdf', visitedAt: Date.now() }];
   await render(<Home />);
   for (const picture of screen.getAllByTestId('card-picture')) {
-    expect(picture.props.resizeMode).toBe('contain');
+    expect(picture.props.contentFit).toBe('contain');
   }
 });
 
@@ -140,11 +140,8 @@ test('the empty dashboard offers real library, search, space and creation routes
   expect(mockPush).toHaveBeenLastCalledWith('/search');
 
   await fireEvent.press(screen.getByTestId('showcase-add-button'));
-  await fireEvent.press(screen.getByTestId('showcase-add-document'));
   expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
-  await fireEvent.press(screen.getByTestId('showcase-add-button'));
-  await fireEvent.press(screen.getByTestId('showcase-add-note'));
-  expect(mockPush).toHaveBeenLastCalledWith('/note/new');
+  expect(screen.queryByTestId('showcase-add')).toBeNull();
 });
 
 test('a pending backup recovery opens Import once Home is ready', async () => {
