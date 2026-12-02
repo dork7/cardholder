@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShowcaseHeader, ShowcaseIcon } from '../src/showcase/ShowcaseActions';
 import { spaceFor } from '../src/spaces/spaces';
 import { ShowcasePin } from '../src/showcase/ShowcaseLibrary';
 import { useApp } from '../src/app/AppProvider';
 import { checklistProgress, NoteBody } from '../src/notes/NoteBody';
+import { deleteNotesWithUndo } from '../src/notes/deleteNotesWithUndo';
 import { findNotes, Note } from '../src/notes/noteStore';
 import { allTags } from '../src/cards/tags';
 import { TagChips } from '../src/ui/TagChips';
@@ -15,18 +16,20 @@ import { Button } from '../src/ui/Button';
 import { useInputStyle } from '../src/ui/Field';
 import { Screen } from '../src/ui/Surface';
 import { Fab } from '../src/ui/Fab';
-import { TabBar } from '../src/ui/TabBar';
+import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
 import { LiveText } from '../src/ui/LiveText';
 import { TRACKING, TYPE, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
+import { UndoBar } from '../src/ui/UndoBar';
 
 export default function NotesScreen() {
-  const { services, refresh } = useApp();
+  const { services, refresh, undo } = useApp();
   const router = useRouter();
   const theme = useTheme();
   const inputStyle = useInputStyle();
   const insets = useSafeAreaInsets();
+  const clearance = useTabBarClearance();
   const [notes, setNotes] = useState<Note[]>([]);
   const [query, setQuery] = useState('');
   const settledQuery = useDebouncedQuery(query);
@@ -38,6 +41,23 @@ export default function NotesScreen() {
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const selecting = selected.size > 0;
+  const clearSelection = useCallback(() => setSelected(new Set()), []);
+  const toggleSelection = (id: string) => setSelected((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  useFocusEffect(useCallback(() => {
+    if (!selecting) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      clearSelection();
+      return true;
+    });
+    return () => listener.remove();
+  }, [clearSelection, selecting]));
   const load = useCallback(async () => {
     setFailed(false);
     try { setNotes(await services.notes.list()); }
@@ -55,6 +75,17 @@ export default function NotesScreen() {
     finally { setSaving(false); }
   };
   const filtered = findNotes(notes, settledQuery, activeTag);
+  const deleteSelected = async () => {
+    setSaving(true);
+    try {
+      const failures = await deleteNotesWithUndo(services.notes, undo, [...selected], async () => {
+        await load();
+        await refresh();
+      });
+      clearSelection();
+      if (failures) Alert.alert(strings.notes.deleteSelectionFailed(failures));
+    } finally { setSaving(false); }
+  };
   const pinnedCount = filtered.filter((note) => note.pinned).length;
   const pin = async (note: Note) => {
     setSaving(true);
@@ -104,33 +135,46 @@ export default function NotesScreen() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={item.title.trim() || strings.notes.untitled}
-                      onPress={() => router.push(`/note-view/${item.id}`)}
+                      accessibilityState={selecting ? { selected: selected.has(item.id) } : undefined}
+                      disabled={saving && selecting}
+                      onPress={() => selecting ? toggleSelection(item.id) : router.push(`/note-view/${item.id}`)}
+                      onLongPress={() => toggleSelection(item.id)}
                       testID={`note-${item.id}`}
-                      style={({ pressed }) => [styles.noteLink, { backgroundColor: pressed ? theme.glass : undefined }]}
+                      style={({ pressed }) => [styles.noteLink, { backgroundColor: selected.has(item.id) ? theme.bannerBg : pressed ? theme.glass : undefined }]}
                     >
                       <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{item.title.trim() || strings.notes.untitled}</Text>
                       <Text style={[styles.caption, { color: theme.muted }]}>{spaceFor(item.spaceId).name} space</Text>
                       {!!item.tags.length && <Text style={[styles.caption, { color: theme.muted }]}>{item.tags.join(' · ')}</Text>}
                     </Pressable>
-                    <ShowcasePin pinned={item.pinned} disabled={saving} onPress={() => void pin(item)} />
+                    {!selecting && <ShowcasePin pinned={item.pinned} disabled={saving} onPress={() => void pin(item)} />}
                   </View>
                   {progress.total > 0 && <Text style={[styles.caption, { color: theme.muted }]}
                     accessibilityLabel={strings.notes.checklistProgress(progress.checked, progress.total)}>
                     {strings.notes.checklistProgress(progress.checked, progress.total)}
                   </Text>}
-                  {!!item.body && <NoteBody body={item.body} disabled={saving} onChange={(body) => void toggleTask(item, body)} />}
+                  {!selecting && !!item.body && <NoteBody body={item.body} disabled={saving} onChange={(body) => void toggleTask(item, body)} />}
                 </View>
               </View>
             );
           }} />
       )}
-      <Fab label={strings.notes.add} onPress={() => router.push('/note/new')} testID="add-note" />
-      <TabBar active="notes" />
+      {selecting ? <View style={[styles.selection, { paddingBottom: insets.bottom + 8, backgroundColor: theme.surface }]}
+        testID="note-selection">
+        <LiveText style={{ flex: 1, color: theme.text }}>{strings.notes.selectedCount(selected.size)}</LiveText>
+        <Button label={strings.common.cancel} variant="secondary" onPress={clearSelection} disabled={saving} />
+        <Button label={strings.common.delete} variant="danger" onPress={() => void deleteSelected()} disabled={saving} testID="delete-selected-notes" />
+      </View> : <>
+        <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
+        <Fab label={strings.notes.add} onPress={() => router.push('/note/new')} testID="add-note" />
+        <TabBar active="notes" />
+      </>}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  selection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 16 },
+  undoDock: { position: 'absolute', start: 16, end: 72 },
   search: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
   heading: { fontSize: TYPE.section, fontWeight: '700', paddingTop: 12, paddingBottom: 6 },
   noteLink: { flex: 1, minHeight: 48, justifyContent: 'center' },

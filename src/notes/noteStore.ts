@@ -44,6 +44,8 @@ export interface NoteStore {
   get(id: string): Promise<Note | null>;
   save(id: string, fields: NoteFields): Promise<Note>;
   remove(id: string): Promise<void>;
+  removeForUndo(id: string): Promise<Note | null>;
+  restoreRemoved(note: Note): Promise<void>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   setReminder(id: string, at: number | null): Promise<void>;
   setTags(id: string, tags: string[]): Promise<void>;
@@ -120,6 +122,15 @@ export function createNoteStore({ db, aead, now = Date.now, newId = () => toHex(
   };
   // Editors, pin actions and deletes share one queue: no old write can resurrect a deleted note.
   const write = <T>(run: () => Promise<T>): Promise<T> => queueNoteWrite(db, run);
+  const removeForUndo = (id: string) => write(async () => {
+    const note = await get(id);
+    if (!note) return null;
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM notes WHERE id = ?', [id]);
+      await changed(db, now());
+    });
+    return note;
+  });
   return {
     newId,
     get,
@@ -145,13 +156,12 @@ export function createNoteStore({ db, aead, now = Date.now, newId = () => toHex(
       });
       return note;
     }),
-    remove: (id) => write(async () => {
-      if (!(await get(id))) return;
-      await db.withTransactionAsync(async () => {
-        await db.runAsync('DELETE FROM notes WHERE id = ?', [id]);
-        await changed(db, now());
-      });
-    }),
+    async remove(id) { await removeForUndo(id); },
+    removeForUndo,
+    restoreRemoved: (note) => write(() => db.withTransactionAsync(async () => {
+      if (await get(note.id)) throw new Error('A note already uses this ID');
+      await importNotes(db, aead, [note], false, now());
+    })),
     setPinned: (id, pinned) => write(async () => {
       const note = await get(id);
       if (!note) throw new Error('Note not found');
