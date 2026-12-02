@@ -7,7 +7,7 @@ Status: agreed 2026-10-19 (design grilling session). This is the source of truth
 A public iOS + Android app (Expo) that stores **image-based** cards — ID, insurance, membership, loyalty — and gets one on screen fast at a counter.
 
 - No barcodes. Cards are photos (front, optional back).
-- No accounts. **The app never touches the internet on its own**; the only network traffic is the app stores' own purchase flow and, on Android, an update check and download the user starts in Settings (see App updates below). A crash report is mail or a share the user sends from Settings (see Problems below).
+- No Doc Keeper accounts. Network traffic comes from the app stores' purchase flow, Android update checks and downloads the user starts in Settings, and Google Drive backup after the user enables it in a supported build ([ADR 0010](adr/0010-automatic-backup-to-the-users-own-google-drive.md)). A crash report is mail or a share the user sends from Settings (see Problems below).
 - Target gap: physical cards with no barcode (ID, insurance, membership) that Apple/Google Wallet don't cover.
 
 ## Cards
@@ -99,6 +99,7 @@ The **passphrase-encrypted export file** (`.cardholder`) is the **only** backup.
 - Android offers automatic backup: off (default), daily or weekly, to a SAF folder picked once with persistent permission. Setup saves the first backup before reporting success. It uses the same passphrase-encrypted format; the user may reuse their manual export passphrase or choose another, stored with device-only SecureStore protection until turned off. The latest seven automatic files in that setup's folder are kept, including across off/on; only recorded automatic files are pruned, after a successful new write. Changing folders leaves the old folder's files alone. Manual exports are never pruned.
 - Android's WorkManager schedule is best effort (Expo also requires network availability, though backup itself makes no network request). Launch and foreground return catch up due backups. Failed writes do not advance the saved-backup date; Settings reports the failure. A new native build is needed for the background-task packages.
 - iOS offers the reminder and manual export only: the OS chooses background runtime, so a daily/weekly backup cannot be promised. No iOS background processing capability is enabled.
+- On supported Android builds, Google Drive backup is off by default. When enabled, it uploads passphrase-encrypted files to the user's own Drive on Wi-Fi by default. The passphrase must be at least 12 characters. The app keeps the three latest backups from this setup and warns after seven days without a successful upload.
 
 ## Monetization
 

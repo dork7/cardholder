@@ -5,6 +5,8 @@ the user starts it: the store's purchase flow (Buy / Restore), and on Android th
 and APK download. This is what lets the store privacy labels say "No data collected". It also means
 the app works the same on a plane.
 
+[ADR 0010](0010-automatic-backup-to-the-users-own-google-drive.md) records the exception for background uploads to the user's own Drive after they enable backup.
+
 ## Consequences
 
 - Crashes and usage are invisible to us. Bugs come from user reports and real-device testing.
