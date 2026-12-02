@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,7 @@ import { ActionSheet } from '../../src/ui/ActionSheet';
 import { Sheet } from '../../src/ui/Sheet';
 import { Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { TRACKING, TYPE, useTheme } from '../../src/ui/theme';
+import { RADIUS, TRACKING, TYPE, useTheme } from '../../src/ui/theme';
 import { useCardImage } from '../../src/hooks/useCardImage';
 import { useCardPdf } from '../../src/hooks/usePdf';
 import { PdfPager } from '../../src/ui/PdfPager';
@@ -43,13 +43,10 @@ import { LiveText } from '../../src/ui/LiveText';
 import { useAppLocked } from '../../src/security/AppLockGate';
 import { ShowcaseIcon } from '../../src/showcase/ShowcaseActions';
 import { recordDocumentVisit } from '../../src/showcase/documentVisits';
-import { spaceFor } from '../../src/spaces/spaces';
+import { SpaceField } from '../../src/spaces/SpaceField';
+import { SpaceId, spaceFor } from '../../src/spaces/spaces';
 import { UndoBar } from '../../src/ui/UndoBar';
 import { profileSummary } from '../../src/profiles/ProfileCard';
-import { ProfileCard, ProfileCardView } from '../../src/profiles/ProfileCard';
-import { drawCard } from '../../src/profiles/drawCard';
-import { PROFILE_TEMPLATES, ProfileTemplate, defaultVisibleFields } from '../../src/profiles/profile';
-import { fieldsOf } from '../../src/cards/batch';
 
 export default function CardView() {
   const { id, show } = useLocalSearchParams<{ id: string; show?: string }>();
@@ -75,10 +72,8 @@ export default function CardView() {
   const [linkingNote, setLinkingNote] = useState(false);
   const [more, setMore] = useState(false);
   const [recreating, setRecreating] = useState(false);
-  const [changingTemplate, setChangingTemplate] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState<ProfileTemplate | null>(null);
-  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
-  const templateView = useRef<ProfileCardView>(null);
+  const [targetSpace, setTargetSpace] = useState<SpaceId>();
+  const [savingSpace, setSavingSpace] = useState(false);
 
   useMaxBrightness(staff ? fullBrightness : cardBrightness);
   useAllowLandscape();
@@ -103,19 +98,6 @@ export default function CardView() {
   }, [staff]);
 
   const card = cards.find((c) => c.id === id);
-  const changeTemplate = async (template: ProfileTemplate) => {
-    if (!card?.profile) return;
-    try {
-      const photo = await services.store.loadImage(card.id, 'profilePhoto');
-      setProfilePhoto(photo);
-      setSelectedTemplate(template);
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      const front = await drawCard(templateView);
-      await services.store.update(card.id, { ...fieldsOf(card), profile: { ...card.profile, template, visibleFields: card.profile.visibleFields ?? defaultVisibleFields(template) } }, { front });
-      await refresh();
-      setChangingTemplate(false);
-    } catch (e) { console.warn('Changing profile template failed', e); showError('save', e); }
-  };
   const cardId = card?.id;
   const locked = useAppLocked();
   useFocusEffect(useCallback(() => {
@@ -231,6 +213,20 @@ export default function CardView() {
   };
 
   const now = new Date();
+  const currentSpace = spaceFor(card.spaceId);
+  const saveSpace = async () => {
+    if (!targetSpace || targetSpace === currentSpace.id || savingSpace) return;
+    setSavingSpace(true);
+    try {
+      await services.store.setSpace(card.id, targetSpace);
+      setTargetSpace(undefined);
+      await refresh();
+    } catch (error) {
+      showError('save', error);
+    } finally {
+      setSavingSpace(false);
+    }
+  };
   const expiry = expiryStatus(card, now).kind;
   // Expired is the one state worth colour; soon is just brighter than an ordinary date.
   const expiryColor = expiry === 'expired' ? theme.danger : expiry === 'soon' || expiry === 'today' ? theme.text : theme.muted;
@@ -392,7 +388,9 @@ export default function CardView() {
                 {displayName(card)}
               </Text>
             </View>
-            <Text style={[styles.meta, { color: theme.muted }]}>{spaceFor(card.spaceId).name} space</Text>
+            <Text testID="card-space" style={[styles.meta, styles.spaceChip, { color: theme.bannerText, backgroundColor: theme.bannerBg }]}>
+              {strings.card.spaceName(currentSpace.name)}
+            </Text>
             {!card.profile && <View style={styles.expiryRow}>
               {needsExpiryAlert(card, now) && <ExpiryAlert size={18} pop testID="card-expiry-alert" />}
               <Text style={[styles.meta, { color: expiryColor }]} testID="card-expiry">
@@ -531,25 +529,21 @@ export default function CardView() {
         testID="card-more-sheet"
         actions={[
           { key: 'pdf', icon: 'pdf', label: strings.card.exportPdf, hint: strings.card.exportPdfHint, onPress: exportPdf, testID: 'export-pdf' },
+          { key: 'move-space', icon: 'spaces', label: strings.card.moveToSpace,
+            onPress: () => setTargetSpace(currentSpace.id), testID: 'move-to-space' },
           ...(card.profile ? [{ key: 'show-qr', icon: 'share' as const, label: strings.profiles.showQr,
             onPress: () => router.push(`/profile/qr?id=${encodeURIComponent(card.id)}`), testID: 'show-profile-qr' }] : []),
-          ...(card.profile ? [{ key: 'change-template', icon: 'edit' as const, label: strings.profiles.changeTemplate,
-            onPress: () => setChangingTemplate(true), testID: 'change-profile-template' }] : []),
           card.profile
             ? { key: 'edit', icon: 'edit', label: strings.profiles.edit, onPress: () => router.push(`/profile/${card.id}`), testID: 'edit-card' }
             : { key: 'edit', icon: 'edit', label: strings.card.edit, onPress: () => router.push(`/edit/${card.id}`), testID: 'edit-card' },
           { key: 'delete', icon: 'trash', variant: 'danger', separate: !!card.profile, label: strings.edit.deleteCard, onPress: () => void deleteCard(), testID: 'delete-card' },
         ]}
       />
-      {card.profile && selectedTemplate && <View style={styles.templateCapture} pointerEvents="none">
-        <ProfileCard ref={templateView} name={displayName(card)} profile={{ ...card.profile, template: selectedTemplate, visibleFields: card.profile.visibleFields ?? defaultVisibleFields(selectedTemplate) }} photo={profilePhoto} now={new Date()} />
-      </View>}
-      <Sheet visible={changingTemplate} onClose={() => setChangingTemplate(false)} testID="profile-template-sheet">
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.profiles.changeTemplate}</Text>
-        <ChipRow accessibilityLabel={strings.profiles.template} chips={PROFILE_TEMPLATES.map((template) => ({
-          key: template, label: strings.profiles[template], selected: card.profile?.template === template,
-          onPress: () => void changeTemplate(template), testID: `change-template-${template}`,
-        }))} />
+      <Sheet visible={targetSpace !== undefined} onClose={() => setTargetSpace(undefined)} testID="move-space-sheet">
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.card.moveToSpace}</Text>
+        <SpaceField value={targetSpace} onChange={setTargetSpace} />
+        <Button label={strings.card.moveToSpace} disabled={savingSpace || targetSpace === currentSpace.id}
+          onPress={() => void saveSpace()} testID="save-space" />
       </Sheet>
       <TagSheet
         visible={tagging}
@@ -592,7 +586,6 @@ function StaffWindow({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  templateCapture: { position: 'absolute', top: -10000 },
   staff: { flex: 1, padding: 0, overflow: 'hidden' },
   staffControls: { width: '100%', gap: 8 },
   staffOverlay: { position: 'absolute', alignItems: 'stretch', gap: 8 },
@@ -608,6 +601,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   meta: { fontSize: TYPE.secondary, fontWeight: '600' },
+  spaceChip: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm },
   expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The card's tags as small pills under its expiry, wrapping onto more lines when there are many.
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },

@@ -3,13 +3,21 @@ package expo.modules.homewidget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.SizeF
+import androidx.core.os.BundleCompat
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -19,13 +27,15 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-// The pinned cards widget. It shows only what the app last saved (HomeWidgetModule.update): names
-// and a short note, never a card's picture, and nothing but "Locked" while app lock is on. Each row
-// opens its card through the app's own link, so app lock still asks first. What it keeps is sealed
-// with a key in the Android Keystore, like everything else Doc Keeper keeps about a card.
+// The pinned document grid reads the snapshot sealed by HomeWidgetModule.update. Opening a document
+// uses the existing deep link, with the usual app-lock check on entry.
 class CardsWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
     for (id in widgetIds) manager.updateAppWidget(id, render(context, id))
+  }
+
+  override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, widgetId: Int, options: Bundle) {
+    manager.updateAppWidget(widgetId, render(context, widgetId))
   }
 
   companion object {
@@ -39,18 +49,12 @@ class CardsWidgetProvider : AppWidgetProvider() {
     private const val ADD_CARD_LINK = "${APP_LINK}edit/new"
     private const val CARD_LINK = "${APP_LINK}card/"
 
-    // Each tap target of a widget needs its own PendingIntent request code: the rows take 0..3, then these.
-    private const val TARGETS_PER_WIDGET = 10
-    private const val OPEN_APP_TARGET = 8
-    private const val ADD_CARD_TARGET = 9
+    private const val TARGETS_PER_WIDGET = 12
+    private const val OPEN_APP_TARGET = 10
+    private const val ADD_CARD_TARGET = 11
+    private const val DEFAULT_HEIGHT = 216
+    private const val MAX_THUMBNAIL_EDGE = 128
 
-    private data class Row(val row: Int, val name: Int, val note: Int)
-    private val ROWS = listOf(
-      Row(R.id.doc_keeper_row_0, R.id.doc_keeper_name_0, R.id.doc_keeper_note_0),
-      Row(R.id.doc_keeper_row_1, R.id.doc_keeper_name_1, R.id.doc_keeper_note_1),
-      Row(R.id.doc_keeper_row_2, R.id.doc_keeper_name_2, R.id.doc_keeper_note_2),
-      Row(R.id.doc_keeper_row_3, R.id.doc_keeper_name_3, R.id.doc_keeper_note_3),
-    )
     // Card ids are random hex from the app; anything else is never put in a link.
     private val CARD_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
 
@@ -98,35 +102,90 @@ class CardsWidgetProvider : AppWidgetProvider() {
     }
 
     private fun render(context: Context, widgetId: Int): RemoteViews {
-      val views = RemoteViews(context.packageName, R.layout.doc_keeper_cards_widget)
       val state = load(context)
-      val locked = state?.optBoolean("locked", false) ?: false
+      val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+      val keyguard = options.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY) == AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
+      val locked = keyguard && state?.optBoolean("locked") == true
       val cards = if (locked) null else state?.optJSONArray("cards")
+      val previews = (0 until minOf(cards?.length() ?: 0, 9)).mapNotNull { index ->
+        val card = cards?.optJSONObject(index) ?: return@mapNotNull null
+        val id = card.optString("id")
+        if (!CARD_ID.matches(id)) return@mapNotNull null
+        val edge = if (card.optBoolean("blur")) 4 else MAX_THUMBNAIL_EDGE
+        Cell(id, card.optString("name"), card.optString("note"), card.optBoolean("warn"), thumbnail(card.optString("thumbnail"), edge))
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val sizes = BundleCompat.getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+        if (!sizes.isNullOrEmpty()) {
+          return RemoteViews(sizes.associateWith { layout(context, widgetId, locked, previews, it) })
+        }
+      }
+      val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+      val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+      val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, DEFAULT_HEIGHT)
+        .takeIf { it > 0 } ?: DEFAULT_HEIGHT
+      return layout(context, widgetId, locked, previews, SizeF(width.toFloat(), height.toFloat()))
+    }
 
+    private data class Cell(val id: String, val name: String, val note: String, val warn: Boolean, val image: Bitmap?)
+
+    private fun layout(context: Context, widgetId: Int, locked: Boolean, cards: List<Cell>, size: SizeF): RemoteViews {
+      val views = RemoteViews(context.packageName, R.layout.doc_keeper_cards_widget)
+      val columns = if (size.width >= 420) 3 else 2
+      val rows = when {
+        size.height >= 340 -> 3
+        size.height >= 204 -> 2
+        else -> 1
+      }
+      val visible = cards.take(columns * rows)
       views.setOnClickPendingIntent(R.id.doc_keeper_widget, openApp(context, widgetId))
       views.setOnClickPendingIntent(R.id.doc_keeper_add, link(context, ADD_CARD_LINK, requestCode(widgetId, ADD_CARD_TARGET)))
-
-      val count = minOf(cards?.length() ?: 0, ROWS.size)
-      views.setViewVisibility(R.id.doc_keeper_message, if (count == 0) View.VISIBLE else View.GONE)
+      views.setViewVisibility(R.id.doc_keeper_message, if (visible.isEmpty()) View.VISIBLE else View.GONE)
       views.setTextViewText(
         R.id.doc_keeper_message,
         context.getString(if (locked) R.string.doc_keeper_widget_locked else R.string.doc_keeper_widget_empty),
       )
-      ROWS.forEachIndexed { i, (row, name, note) ->
-        val card = if (i < count) cards?.optJSONObject(i) else null
-        val id = card?.optString("id").orEmpty()
-        if (card == null || !CARD_ID.matches(id)) {
-          views.setViewVisibility(row, View.GONE)
-          return@forEachIndexed
+      views.removeAllViews(R.id.doc_keeper_grid)
+      visible.chunked(columns).forEachIndexed { rowIndex, cardsInRow ->
+        val row = RemoteViews(context.packageName, R.layout.doc_keeper_widget_grid_row)
+        for (col in 0 until columns) {
+          val cell = RemoteViews(context.packageName, R.layout.doc_keeper_widget_grid_cell)
+          val card = cardsInRow.getOrNull(col)
+          if (card == null) {
+            cell.setViewVisibility(R.id.doc_keeper_cell, View.INVISIBLE)
+          } else {
+            cell.setTextViewText(R.id.doc_keeper_name, card.name)
+            cell.setTextViewText(R.id.doc_keeper_note, card.note)
+            cell.setViewVisibility(R.id.doc_keeper_note, if (card.warn) View.VISIBLE else View.GONE)
+            card.image?.let { cell.setImageViewBitmap(R.id.doc_keeper_thumbnail, it) }
+            cell.setOnClickPendingIntent(R.id.doc_keeper_cell, link(context, CARD_LINK + card.id, requestCode(widgetId, rowIndex * columns + col)))
+          }
+          row.addView(R.id.doc_keeper_grid_row, cell)
         }
-        views.setViewVisibility(row, View.VISIBLE)
-        views.setTextViewText(name, card.optString("name"))
-        views.setTextViewText(note, card.optString("note"))
-        val color = if (card.optBoolean("warn")) R.color.doc_keeper_widget_danger else R.color.doc_keeper_widget_muted
-        views.setTextColor(note, context.getColor(color))
-        views.setOnClickPendingIntent(row, link(context, CARD_LINK + id, requestCode(widgetId, i)))
+        views.addView(R.id.doc_keeper_grid, row)
       }
       return views
+    }
+
+    private fun thumbnail(encoded: String, edge: Int): Bitmap? {
+      if (encoded.isEmpty()) return null
+      return runCatching {
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2 * edge) sample *= 2
+        val decode = BitmapFactory.Options().apply { inSampleSize = sample }
+        val preview = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decode) ?: return null
+        // Bound the total RemoteViews bitmap size, even when a large widget shows all nine items.
+        val scale = minOf(1f, edge.toFloat() / maxOf(preview.width, preview.height))
+        if (scale == 1f) preview else Bitmap.createScaledBitmap(
+          preview,
+          (preview.width * scale).toInt().coerceAtLeast(1),
+          (preview.height * scale).toInt().coerceAtLeast(1),
+          true,
+        )
+      }.getOrNull()
     }
 
     private fun requestCode(widgetId: Int, target: Int) = widgetId * TARGETS_PER_WIDGET + target

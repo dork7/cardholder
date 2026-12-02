@@ -51,9 +51,11 @@ jest.mock('../backupFile', () => ({
 }));
 const mockApply = jest.fn();
 const mockVerify = jest.fn();
+const mockConflicts = jest.fn();
 jest.mock('../backupService', () => ({
   buildSnapshot: async () => (mockSteps.push('snapshot'), {}),
   applySnapshot: (...args: unknown[]) => mockApply(...args),
+  findRestoreConflicts: (...args: unknown[]) => mockConflicts(...args),
   verifyBackup: (...args: unknown[]) => mockVerify(...args),
 }));
 const mockShare = jest.fn(async () => {});
@@ -86,6 +88,7 @@ const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 beforeEach(() => {
   jest.clearAllMocks();
   mockSettings.clear();
+  mockConflicts.mockResolvedValue([]);
   mockDocumentChangedAt = null;
   mockNoteCount = 0;
   mockNotesChangedAt = null;
@@ -206,60 +209,61 @@ describe('import', () => {
     expect(screen.getByTestId('import-passphrase')).toBeTruthy();
   });
 
-  test('merge applies the backup, counts it as a backup on a fresh phone, and returns home', async () => {
+  test('a conflict-free backup restores immediately and returns home', async () => {
     const snapshot = backupSnapshot();
     mockDecode.mockResolvedValue(snapshot);
-    mockApply.mockResolvedValue({ added: 1, skipped: 1 });
+    mockApply.mockResolvedValue({ added: 2, skipped: 0 });
     await pickAndUnlock('right one');
     expect(mockDecode).toHaveBeenCalledWith(new Uint8Array([9]), 'right one');
-    expect(screen.getByTestId('import-summary')).toBeTruthy();
-    await act(async () => fireEvent.press(screen.getByRole('button', { name: strings.import.merge })));
-    expect(mockApply).toHaveBeenCalledWith(mockServices.store, snapshot, 'merge', mockServices.notes);
+    expect(mockApply).toHaveBeenCalledWith(mockServices.store, snapshot, new Set(), mockServices.notes);
     expect(mockSettings.get('lastExportAt')).toBe(String(snapshot.exportedAt));
     expect(mockRefresh).toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith(strings.import.done(1, 1));
+    expect(alert).toHaveBeenCalledWith(strings.import.done(2, 0));
     expect(mockRouter.dismissAll).toHaveBeenCalled();
   });
 
   test('with nothing to go back to, a finished import goes home instead of popping (#98)', async () => {
     mockRouter.canDismiss.mockReturnValueOnce(false);
     mockDecode.mockResolvedValue(backupSnapshot());
-    mockApply.mockResolvedValue({ added: 1, skipped: 2, notesAdded: 0, notesSkipped: 1 });
+    mockApply.mockResolvedValue({ added: 2, skipped: 0 });
     await pickAndUnlock('right one');
-    await act(async () => fireEvent.press(screen.getByRole('button', { name: strings.import.merge })));
     expect(mockRouter.dismissAll).not.toHaveBeenCalled();
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
-    expect(alert).toHaveBeenCalledWith('Added 1 document and 0 notes. Skipped 2 documents and 1 note already on this phone.');
   });
 
-  test('summary includes notes, and merge reports added/skipped notes', async () => {
-    const snapshot = { ...backupSnapshot(), notes: [{ id: 'n', title: '', body: 'Mine', pinned: true, createdAt: 1, updatedAt: 2 }] };
-    mockDecode.mockResolvedValue(snapshot);
-    mockApply.mockResolvedValue({ added: 0, skipped: 2, notesAdded: 1, notesSkipped: 0 });
-    await pickAndUnlock('right one');
-    expect(screen.getByTestId('import-summary')).toHaveTextContent(/and 1 note/);
-    await act(async () => fireEvent.press(screen.getByRole('button', { name: strings.import.merge })));
-    expect(alert).toHaveBeenCalledWith(strings.import.done(0, 2, 1, 0));
-  });
+  const conflicts = [
+    { key: 'document:card1', kind: 'document', currentName: 'Passport', backupName: 'Old passport' },
+    { key: 'note:note1', kind: 'note', currentName: 'Travel plans', backupName: 'Old plans' },
+    { key: 'person:person1', kind: 'person', currentName: 'Jane', backupName: 'Jen' },
+  ];
 
-  test('replace asks first', async () => {
+  test.each([
+    ['individual replacement', 'Replace Passport', ['document:card1']],
+    ['all replacements', strings.import.replaceAll, conflicts.map(({ key }) => key)],
+    ['no replacements', null, []],
+  ] as const)('waits for confirmation with %s', async (_scenario, button, expected) => {
     mockDecode.mockResolvedValue(backupSnapshot());
+    mockConflicts.mockResolvedValue(conflicts);
+    mockApply.mockResolvedValue({ added: 1, skipped: 1 });
     await pickAndUnlock('right one');
-    await fireEvent.press(screen.getByRole('button', { name: strings.import.replace }));
-    expect(alert).toHaveBeenCalledWith(strings.import.replaceConfirmTitle, strings.import.replaceConfirmBody, expect.any(Array));
+    expect(screen.getByText(/Old passport/)).toBeTruthy();
+    expect(screen.getByText(/Old plans/)).toBeTruthy();
+    expect(screen.getByText(/In the backup: Jen/)).toBeTruthy();
+    if (button) await fireEvent.press(screen.getByRole('button', { name: button }));
+    if (button) expect(screen.getByText(/can’t be undone/)).toBeTruthy();
     expect(mockApply).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: strings.import.restore }));
+    expect(mockApply).toHaveBeenCalledWith(mockServices.store, expect.anything(), new Set(expected), mockServices.notes);
   });
 
-  test('the replace warning says current notes go too, even when the backup has none', async () => {
-    mockDecode.mockResolvedValue({ ...backupSnapshot(), notes: [] });
-    mockApply.mockResolvedValue({ added: 2, skipped: 0, notesAdded: 0, notesSkipped: 0 });
+  test('cancelling after selecting replacements leaves the library alone', async () => {
+    mockDecode.mockResolvedValue(backupSnapshot());
+    mockConflicts.mockResolvedValue(conflicts);
     await pickAndUnlock('right one');
-    await fireEvent.press(screen.getByRole('button', { name: strings.import.replace }));
-    const [title, body, buttons] = alert.mock.calls[0] as [string, string, { text: string; onPress?: () => void }[]];
-    expect(title).toMatch(/notes/);
-    expect(body).toMatch(/without notes will remove all current notes/);
-    await act(async () => buttons.find((b) => b.text === strings.import.replace)!.onPress!());
-    expect(mockApply).toHaveBeenCalledWith(mockServices.store, expect.anything(), 'replace', mockServices.notes);
+    await fireEvent.press(screen.getByRole('button', { name: strings.import.replaceAll }));
+    await fireEvent.press(screen.getByRole('button', { name: strings.common.cancel }));
+    expect(mockApply).not.toHaveBeenCalled();
+    expect(screen.getByTestId('import-pick')).toBeTruthy();
   });
 });
 

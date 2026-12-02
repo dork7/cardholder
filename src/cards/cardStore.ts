@@ -8,7 +8,7 @@ import { sortCards } from './listing';
 import { DAY_MS, DEFAULT_REMIND_DAYS, RECENTLY_DELETED_DAYS } from '../config';
 import { parseRemindDays, toCardText } from './validate';
 import { normalizeTags, sameTag, withLegacyCategory } from './tags';
-import { spaceFor } from '../spaces/spaces';
+import { SpaceId, spaceFor } from '../spaces/spaces';
 import { personName, samePersonName } from '../people/names';
 import { toProfile } from '../profiles/profile';
 import { Card, CardFields, CardPdf, DeletedCard, Folder, ImageChanges, ImageSide, looksVertical, NewCardImages, PdfDocument, Person } from './types';
@@ -40,6 +40,17 @@ export interface ImportEntry {
   images: NewCardImages;
 }
 
+interface ImportOptions {
+  replace: boolean;
+  folders?: Folder[];
+  people?: Person[];
+  notes?: Note[];
+  notesBackedUpAt?: number;
+  replaceCards?: ReadonlySet<string>;
+  replacePeople?: ReadonlySet<string>;
+  replaceNotes?: ReadonlySet<string>;
+}
+
 export interface CardStore {
   list(): Promise<Card[]>;
   // Every id in use, Recently deleted included, so an import never reuses one.
@@ -51,6 +62,7 @@ export interface CardStore {
   loadPdf(id: string): Promise<string | null>; // base64
   create(fields: CardFields, images: NewCardImages): Promise<Card>;
   update(id: string, fields: CardFields, changes?: ImageChanges): Promise<Card>;
+  setSpace(id: string, spaceId: SpaceId): Promise<void>;
   // Every delete moves the document to Recently deleted; it stays sealed, photos and all, until it is
   // restored or erased. Only current documents are listed, counted or fetched by `get`.
   moveToRecentlyDeleted(id: string): Promise<void>;
@@ -70,8 +82,7 @@ export interface CardStore {
   setPinned(id: string, pinned: boolean): Promise<void>;
   reorderPinned(orderedIds: string[]): Promise<void>;
   migrateFoldersToTags(): Promise<void>;
-  // Folders given here are written with the cards; ones already on the phone keep their name.
-  insertMany(entries: ImportEntry[], options: { replace: boolean; folders?: Folder[]; people?: Person[]; notes?: Note[]; notesBackedUpAt?: number }): Promise<void>;
+  insertMany(entries: ImportEntry[], options: ImportOptions): Promise<void>;
   listFolders(): Promise<Folder[]>;
   createFolder(name: string): Promise<Folder>;
   renameFolder(id: string, name: string): Promise<Folder>;
@@ -355,6 +366,16 @@ export function createCardStore({
       return next;
     }),
 
+    setSpace: (id, spaceId) => queueNoteWrite(db, async () => {
+      const row = await getRow(id);
+      if (!row) throw new CardNotFoundError(id);
+      const card = toCard(row);
+      if (spaceFor(card.spaceId).id === spaceId) return;
+      await db.runAsync('UPDATE cards SET payload = ?, updated_at = ? WHERE id = ?', [
+        seal({ ...card, spaceId }), Math.max(now(), card.updatedAt + 1), id,
+      ]);
+    }),
+
     moveToRecentlyDeleted(id) {
       return queueNoteWrite(db, () => db.withTransactionAsync(async () => {
         const row = await getRow(id);
@@ -447,24 +468,28 @@ export function createCardStore({
       });
     },
 
-    async insertMany(entries, { replace, folders = [], people = [], notes, notesBackedUpAt }) {
+    insertMany: (entries, { replace, folders = [], people = [], notes, notesBackedUpAt, replaceCards, replacePeople, replaceNotes }) => queueNoteWrite(db, async () => {
       const existingBefore = new Set(await ids());
       const previousIds = replace ? [...existingBefore] : [];
-      const newBlobIds: string[] = [];
+      const previousBlobs = new Map<string, Uint8Array | null>();
 
       try {
         for (const { card, images } of entries) {
-          if (!existingBefore.has(card.id)) {
-            newBlobIds.push(card.id);
-            await writeImages(card.id, images);
+          const exists = existingBefore.has(card.id);
+          if (exists && replace) continue;
+          if (exists && !replace && !replaceCards?.has(card.id)) throw new Error('Document changed before restore');
+          for (const kind of KINDS) {
+            const name = blobName(card.id, kind);
+            previousBlobs.set(name, exists ? await blobs.get(name) : null);
           }
+          await writeImages(card.id, images);
         }
 
         let position = replace ? 0 : await nextPinnedPosition();
         const pinnedInOrder = entries.filter((e) => e.card.pinned).sort((a, b) => a.card.position - b.card.position);
         const positions = new Map(pinnedInOrder.map((e) => [e.card.id, position++] as const));
 
-        await queueNoteWrite(db, () => db.withTransactionAsync(async () => {
+        await db.withTransactionAsync(async () => {
           if (replace) {
             await db.runAsync('DELETE FROM document_visits', []);
             await db.runAsync('DELETE FROM cards', []);
@@ -478,11 +503,19 @@ export function createCardStore({
           for (const person of people) {
             const exists = await db.getFirstAsync('SELECT id FROM people WHERE id = ?', [person.id]);
             if (!exists) await db.runAsync(INSERT_PERSON_SQL, [person.id, sealPerson(person), person.createdAt]);
+            else if (replacePeople?.has(person.id)) {
+              await db.runAsync('UPDATE people SET payload = ?, created_at = ? WHERE id = ?', [sealPerson(person), person.createdAt, person.id]);
+            }
           }
-          if (notes !== undefined) await importNotes(db, aead, notes, replace, notesBackedUpAt, new Set(entries.map((entry) => entry.card.id)));
+          if (notes !== undefined) await importNotes(db, aead, notes, replace, notesBackedUpAt, new Set(entries.map((entry) => entry.card.id)), replaceNotes);
           for (const { card } of entries) {
             const stored: Card = { ...card, position: positions.get(card.id) ?? 0 };
-            await db.runAsync(INSERT_SQL, [
+            await checkProfileOwner(stored, stored.id);
+            const upsert = !replace && replaceCards?.has(stored.id);
+            await db.runAsync(upsert ? `${INSERT_SQL} ON CONFLICT(id) DO UPDATE SET
+              pinned = excluded.pinned, position = excluded.position, folder_id = excluded.folder_id,
+              person_id = excluded.person_id, payload = excluded.payload, created_at = excluded.created_at,
+              updated_at = excluded.updated_at, deleted_at = NULL` : INSERT_SQL, [
               stored.id,
               stored.pinned ? 1 : 0,
               stored.position,
@@ -493,21 +526,23 @@ export function createCardStore({
               stored.updatedAt,
             ]);
           }
-        }));
+          if (replaceCards?.size || replacePeople?.size) await markDocumentsChanged();
+        });
       } catch (e) {
-        for (const id of newBlobIds) await removeImages(id);
+        await Promise.allSettled([...previousBlobs].map(([name, bytes]) =>
+          bytes ? blobs.put(name, bytes) : blobs.remove(name),
+        ));
         throw e;
       }
 
-      for (const { card, images } of entries) {
-        if (existingBefore.has(card.id)) await writeImages(card.id, images);
-      }
-
       if (replace) {
+        for (const { card, images } of entries) {
+          if (existingBefore.has(card.id)) await writeImages(card.id, images);
+        }
         const kept = new Set(entries.map((e) => e.card.id));
         for (const id of previousIds) if (!kept.has(id)) await removeImages(id);
       }
-    },
+    }),
 
     async listFolders() {
       const rows = await db.getAllAsync<FolderRow>('SELECT * FROM folders', []);

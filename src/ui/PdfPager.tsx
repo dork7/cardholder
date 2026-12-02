@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, StyleSheet, View } from 'react-native';
+import { FlatList, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, StyleSheet, View } from 'react-native';
 import { IMAGE_MAX_EDGE } from '../config';
 import { usePdfPages } from '../hooks/usePdf';
 import { strings } from '../strings';
@@ -54,16 +54,10 @@ export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageCh
             getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
             renderItem={({ item }) => (
               <View style={{ width, height: '100%' }}>
-                {pages[item] ? (
-                  <ZoomableImage
-                    uri={pages[item].uri}
-                    accessibilityLabel={strings.card.imageLabel(name, strings.card.page(item + 1, pageCount))}
-                  />
-                ) : (
-                  <View style={styles.loading}>
-                    <ActivityIndicator color={theme.muted} />
-                  </View>
-                )}
+                <ZoomableImage
+                  uri={pages[item]?.uri ?? null}
+                  accessibilityLabel={strings.card.imageLabel(name, strings.card.page(item + 1, pageCount))}
+                />
               </View>
             )}
           />
@@ -75,5 +69,4 @@ export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageCh
 
 const styles = StyleSheet.create({
   fill: { flex: 1, gap: 4 },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

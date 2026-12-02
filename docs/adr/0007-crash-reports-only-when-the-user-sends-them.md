@@ -12,12 +12,16 @@ cover native crashes and "not responding"), and on iOS a marker that says the ap
 never went to the background before the next launch. A render error is caught by a boundary at the
 root, which shows a screen instead of a blank crash.
 
-On the next launch, once the app is open and unlocked, one prompt asks whether to send a report.
+On the next launch, once the app is open and unlocked, one prompt offers to add details.
 **Not now** leaves it in **Settings → Problems**, where the user can read what would be sent, email
 it to the developer (`CRASH_REPORT_EMAIL` in `src/config.ts`; the button is hidden while that is
 empty), share the report file through the share sheet, or dismiss it. Nothing is sent, and nothing
 goes online, without one of those taps. The report carries the error, the phone model and OS, the
 app version and the recent log lines.
+
+**Report a problem or send feedback** opens the same form from Settings. The user selects a type,
+writes a message, and can include the app version, device, operating system, and a summary of the
+last unexpected close. The preview shows the exact text passed to the system share sheet.
 
 ## Consequences
 
