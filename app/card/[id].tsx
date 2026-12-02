@@ -16,7 +16,7 @@ import { ActionSheet } from '../../src/ui/ActionSheet';
 import { Sheet } from '../../src/ui/Sheet';
 import { Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { TRACKING, TYPE, useTheme } from '../../src/ui/theme';
+import { RADIUS, TRACKING, TYPE, useTheme } from '../../src/ui/theme';
 import { useCardImage } from '../../src/hooks/useCardImage';
 import { useCardPdf } from '../../src/hooks/usePdf';
 import { PdfPager } from '../../src/ui/PdfPager';
@@ -43,7 +43,8 @@ import { LiveText } from '../../src/ui/LiveText';
 import { useAppLocked } from '../../src/security/AppLockGate';
 import { ShowcaseIcon } from '../../src/showcase/ShowcaseActions';
 import { recordDocumentVisit } from '../../src/showcase/documentVisits';
-import { spaceFor } from '../../src/spaces/spaces';
+import { SpaceField } from '../../src/spaces/SpaceField';
+import { SpaceId, spaceFor } from '../../src/spaces/spaces';
 import { UndoBar } from '../../src/ui/UndoBar';
 import { profileSummary } from '../../src/profiles/ProfileCard';
 
@@ -71,6 +72,8 @@ export default function CardView() {
   const [linkingNote, setLinkingNote] = useState(false);
   const [more, setMore] = useState(false);
   const [recreating, setRecreating] = useState(false);
+  const [targetSpace, setTargetSpace] = useState<SpaceId>();
+  const [savingSpace, setSavingSpace] = useState(false);
 
   useMaxBrightness(staff ? fullBrightness : cardBrightness);
   useAllowLandscape();
@@ -210,6 +213,20 @@ export default function CardView() {
   };
 
   const now = new Date();
+  const currentSpace = spaceFor(card.spaceId);
+  const saveSpace = async () => {
+    if (!targetSpace || targetSpace === currentSpace.id || savingSpace) return;
+    setSavingSpace(true);
+    try {
+      await services.store.setSpace(card.id, targetSpace);
+      setTargetSpace(undefined);
+      await refresh();
+    } catch (error) {
+      showError('save', error);
+    } finally {
+      setSavingSpace(false);
+    }
+  };
   const expiry = expiryStatus(card, now).kind;
   // Expired is the one state worth colour; soon is just brighter than an ordinary date.
   const expiryColor = expiry === 'expired' ? theme.danger : expiry === 'soon' || expiry === 'today' ? theme.text : theme.muted;
@@ -371,7 +388,9 @@ export default function CardView() {
                 {displayName(card)}
               </Text>
             </View>
-            <Text style={[styles.meta, { color: theme.muted }]}>{spaceFor(card.spaceId).name} space</Text>
+            <Text testID="card-space" style={[styles.meta, styles.spaceChip, { color: theme.bannerText, backgroundColor: theme.bannerBg }]}>
+              {strings.card.spaceName(currentSpace.name)}
+            </Text>
             {!card.profile && <View style={styles.expiryRow}>
               {needsExpiryAlert(card, now) && <ExpiryAlert size={18} pop testID="card-expiry-alert" />}
               <Text style={[styles.meta, { color: expiryColor }]} testID="card-expiry">
@@ -510,6 +529,8 @@ export default function CardView() {
         testID="card-more-sheet"
         actions={[
           { key: 'pdf', icon: 'pdf', label: strings.card.exportPdf, hint: strings.card.exportPdfHint, onPress: exportPdf, testID: 'export-pdf' },
+          { key: 'move-space', icon: 'spaces', label: strings.card.moveToSpace,
+            onPress: () => setTargetSpace(currentSpace.id), testID: 'move-to-space' },
           ...(card.profile ? [{ key: 'show-qr', icon: 'share' as const, label: strings.profiles.showQr,
             onPress: () => router.push(`/profile/qr?id=${encodeURIComponent(card.id)}`), testID: 'show-profile-qr' }] : []),
           card.profile
@@ -518,6 +539,12 @@ export default function CardView() {
           { key: 'delete', icon: 'trash', variant: 'danger', separate: !!card.profile, label: strings.edit.deleteCard, onPress: () => void deleteCard(), testID: 'delete-card' },
         ]}
       />
+      <Sheet visible={targetSpace !== undefined} onClose={() => setTargetSpace(undefined)} testID="move-space-sheet">
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.card.moveToSpace}</Text>
+        <SpaceField value={targetSpace} onChange={setTargetSpace} />
+        <Button label={strings.card.moveToSpace} disabled={savingSpace || targetSpace === currentSpace.id}
+          onPress={() => void saveSpace()} testID="save-space" />
+      </Sheet>
       <TagSheet
         visible={tagging}
         title={strings.tags.titleOne}
@@ -574,6 +601,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   meta: { fontSize: TYPE.secondary, fontWeight: '600' },
+  spaceChip: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm },
   expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The card's tags as small pills under its expiry, wrapping onto more lines when there are many.
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },

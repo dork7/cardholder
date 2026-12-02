@@ -42,6 +42,17 @@ const text = (b64: string | null) => (b64 === null ? null : utf8.decode(base64.d
 const INSERT =
   'INSERT INTO cards (id, pinned, position, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)';
 
+test('moving a document changes its Space and preserves any preceding edit', async () => {
+  const { store } = await makeStore();
+  const card = await store.create(fields({ name: 'Passport', spaceId: 'family' }), images('passport'));
+  await Promise.all([
+    store.update(card.id, { ...fieldsOf(card), tags: ['ID'] }),
+    store.setSpace(card.id, 'travel'),
+  ]);
+  expect(await store.get(card.id)).toMatchObject({ name: 'Passport', tags: ['ID'], spaceId: 'travel' });
+  expect(text(await store.loadImage(card.id, 'front'))).toBe('JPEG:passport');
+});
+
 test('create stores fields and tags without pinning new documents', async () => {
   const { store } = await makeStore();
   const a = await store.create(fields({ name: 'Emirates ID', tags: ['ID', 'Government'] }), images('a'));
