@@ -2,6 +2,8 @@ import { fields, images, makeStore } from '../../../test/fixtures';
 import { utf8 } from '../../crypto/bytes';
 import { migrate } from '../../storage/sqlDb';
 import { createNoteStore, findNotes } from '../noteStore';
+import { createUndo } from '../../app/undo';
+import { deleteNotesWithUndo } from '../deleteNotesWithUndo';
 
 test('notes keep exact text encrypted across reopening, independently of documents', async () => {
   const { db, aead, notes, store, blobs } = await makeStore();
@@ -54,6 +56,19 @@ test('deletion removes content and records a backup change even after the last n
   expect(await notes.get('a')).toBeNull();
   expect(await notes.list()).toEqual([]);
   expect(await notes.lastChangeAt()).toBeGreaterThan(before!);
+});
+
+test('a failed deletion leaves that note intact and one Undo restores the others', async () => {
+  const { notes } = await makeStore();
+  const first = await notes.save('a', { title: 'First', body: '' });
+  const second = await notes.save('b', { title: '', body: 'Second', spaceId: 'family' });
+  const undo = createUndo();
+  const removeForUndo = jest.spyOn(notes, 'removeForUndo').mockRejectedValueOnce(new Error('database failure'));
+  expect(await deleteNotesWithUndo(notes, undo, [first.id, second.id], async () => {})).toBe(1);
+  expect(removeForUndo).toHaveBeenCalledTimes(2);
+  expect(await notes.list()).toEqual([first]);
+  await undo.undo();
+  expect(await notes.list()).toEqual([second, first]);
 });
 
 test('blank notes cannot be persisted, and concurrent edits preserve the final text', async () => {

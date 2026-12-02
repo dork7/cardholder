@@ -217,11 +217,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // that the list is empty, and the widget would lose its cards on every launch.
   useEffect(() => {
     if (!services) return;
-    try {
-      syncWidget(cards, appLock);
-    } catch (e) {
-      console.warn('Widget sync failed', e);
-    }
+    const controller = new AbortController();
+    void syncWidget(cards, appLock, services.store, controller.signal).catch(() => console.warn('Widget sync failed'));
+    return () => controller.abort();
   }, [services, cards, appLock]);
 
   // Once per launch, after the cards are open: read the cards saved before their text was kept, so

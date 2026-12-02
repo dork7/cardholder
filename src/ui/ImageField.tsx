@@ -1,10 +1,11 @@
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './Text';
 import { strings } from '../strings';
 import { Button } from './Button';
 import { Field } from './Field';
+import { LoadingPhoto } from './LoadingPhoto';
 import { RADIUS, useTheme } from './theme';
 
 interface Props {
@@ -44,7 +45,7 @@ export function ImageField({ label, hint, uri, onLibrary, onCamera, onPdf, pdfLa
         >
           {uri ? (
             <>
-              <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+              <LoadingPhoto uri={uri} style={StyleSheet.absoluteFill} contentFit="contain" />
               <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
             </>
           ) : (

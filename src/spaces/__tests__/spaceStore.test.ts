@@ -51,3 +51,20 @@ test.each(['merge', 'replace'] as const)('a backup %s retains custom Spaces and 
   expect(await destination.store.get(card.id)).toMatchObject({ spaceId: expected.id });
   expect(await destination.notes.get('note')).toMatchObject({ spaceId: expected.id });
 });
+
+test('moving documents and notes into a custom Space keeps them there; a deleted Space falls back to Personal', async () => {
+  const phone = await makeStore();
+  const space = await phone.store.spaces.save(null, 'Trips', 'blue');
+  const card = await phone.store.create(fields({ name: 'Passport' }), images('passport'));
+  await phone.notes.save('note', { title: 'Packing', body: 'Socks' });
+  await phone.store.setSpace(card.id, space.id);
+  await phone.notes.setSpace('note', space.id);
+  expect((await phone.store.get(card.id))?.spaceId).toBe(space.id);
+  expect((await phone.notes.get('note'))?.spaceId).toBe(space.id);
+
+  await phone.store.spaces.remove(space.id);
+  await phone.store.setSpace(card.id, space.id);
+  await phone.notes.setSpace('note', space.id);
+  expect((await phone.store.get(card.id))?.spaceId).toBe('personal');
+  expect((await phone.notes.get('note'))?.spaceId).toBe('personal');
+});

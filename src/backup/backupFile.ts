@@ -198,6 +198,7 @@ function parseNote(value: unknown, seen: Set<string>): Note {
   if (tags.length > MAX_TAGS || tags.some((tag) => [...tag].length > TAG_MAX_LENGTH)) invalid();
   if (value.documentId !== undefined && value.documentId !== null && (typeof value.documentId !== 'string' || !ID_PATTERN.test(value.documentId))) invalid();
   const note: Note = { ...(value.reminderAt !== undefined && { reminderAt: value.reminderAt as number }), id: value.id, title: value.title, body: value.body, pinned: value.pinned,
+    ...(value.draft === true && { draft: true }),
     ...(value.spaceId !== undefined && { spaceId: storedSpaceId(value.spaceId) }),
     tags, documentId: typeof value.documentId === 'string' ? value.documentId : null,
     createdAt: value.createdAt, updatedAt: value.updatedAt };

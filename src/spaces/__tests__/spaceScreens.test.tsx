@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import SpacesScreen from '../../../app/spaces';
 import { makeStore } from '../../../test/fixtures';
+import { createUndo } from '../../app/undo';
 import { strings } from '../../strings';
 import { SpaceField } from '../SpaceField';
 import { CustomSpace, SpaceId } from '../spaces';
@@ -12,16 +13,19 @@ const mockCards: [] = [];
 const mockNotes: [] = [];
 const mockFolders: [] = [];
 const mockSetParams = jest.fn(({ space }: { space: SpaceId }) => { mockRoute = space; });
+const mockUndo = createUndo();
 const mockRefresh = async () => { mockSpaces = await mockPhone.store.spaces.list(); };
 
+jest.mock('../../share/shareCard', () => ({ shareCards: jest.fn() }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ setParams: mockSetParams, push: jest.fn(), replace: jest.fn() }),
   useLocalSearchParams: () => ({ space: mockRoute }),
+  useFocusEffect: jest.fn(),
 }));
 jest.mock('../../app/AppProvider', () => ({
   useApp: () => ({
     services: mockPhone, spaces: mockSpaces, cards: mockCards, notes: mockNotes, folders: mockFolders,
-    refresh: mockRefresh,
+    refresh: mockRefresh, undo: mockUndo,
   }),
 }));
 

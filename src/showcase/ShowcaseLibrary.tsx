@@ -20,26 +20,33 @@ export function DocumentArtwork({ card }: { card: Card }) {
   const theme = useTheme();
   const { find } = useSpaces();
   return <View style={[styles.artwork, { backgroundColor: spaceTint(find(card.spaceId), theme) }]}>
-    {uri ? <CardPicture uri={uri} vertical={card.pdf ? false : card.vertical} resizeMode={card.pdf ? 'contain' : 'cover'} blurPreview={card.blurPreview} /> : <RetroIcon name="documents" color={theme.accent} />}
+    <CardPicture uri={uri} vertical={card.pdf ? false : card.vertical} resizeMode={card.pdf ? 'contain' : 'cover'} blurPreview={card.blurPreview} />
+    {!uri && <RetroIcon name="documents" color={theme.accent} />}
   </View>;
 }
 
-export function ShowcaseDocumentRow({ card, subtitle }: { card: Card; subtitle?: string }) {
+type RowSelection = { active: boolean; selected: boolean; disabled?: boolean; toggle(): void };
+
+export function ShowcaseDocumentRow({ card, subtitle, selection }: { card: Card; subtitle?: string; selection?: RowSelection }) {
   const { services, refresh } = useApp();
   const theme = useTheme();
   const router = useRouter();
   const name = displayName(card);
   const pin = () => void services.store.setPinned(card.id, !card.pinned).then(refresh).catch(() => showError(card.pinned ? 'unpin' : 'pin', null));
   return <View style={[styles.row, { borderColor: theme.border }]}>
-    <Pressable style={styles.rowLink} accessibilityRole="button" accessibilityLabel={name} accessibilityHint={subtitle} onPress={() => router.push(`/card/${card.id}`)}>
+    <Pressable style={[styles.rowLink, selection?.selected && { backgroundColor: theme.bannerBg }]} accessibilityRole="button"
+      accessibilityLabel={name} accessibilityHint={subtitle}
+      accessibilityState={selection?.active ? { selected: selection.selected } : undefined} disabled={selection?.disabled}
+      onLongPress={selection?.toggle} onPress={() => selection?.active ? selection.toggle() : router.push(`/card/${card.id}`)}
+      testID={selection && `space-document-${card.id}`}>
       <View style={styles.thumb}><DocumentArtwork card={card} /></View>
       <RowText name={name} spaceId={card.spaceId} subtitle={subtitle} />
     </Pressable>
-    <ShowcasePin pinned={card.pinned} onPress={pin} />
+    {!selection?.active && <ShowcasePin pinned={card.pinned} onPress={pin} />}
   </View>;
 }
 
-export function ShowcaseNoteRow({ note, subtitle }: { note: Note; subtitle?: string }) {
+export function ShowcaseNoteRow({ note, subtitle, selection }: { note: Note; subtitle?: string; selection?: RowSelection }) {
   const { services, refresh } = useApp();
   const theme = useTheme();
   const router = useRouter();
@@ -47,13 +54,17 @@ export function ShowcaseNoteRow({ note, subtitle }: { note: Note; subtitle?: str
   const name = note.title.trim() || strings.notes.untitled;
   const pin = () => void services.notes.setPinned(note.id, !note.pinned).then(refresh).catch(() => showError(note.pinned ? 'unpin' : 'pin', null));
   return <View style={[styles.row, { borderColor: theme.border }]}>
-    <Pressable style={styles.rowLink} accessibilityRole="button" accessibilityLabel={name} accessibilityHint={subtitle} onPress={() => router.push(`/note-view/${note.id}`)}>
+    <Pressable style={[styles.rowLink, selection?.selected && { backgroundColor: theme.bannerBg }]} accessibilityRole="button"
+      accessibilityLabel={name} accessibilityHint={subtitle}
+      accessibilityState={selection?.active ? { selected: selection.selected } : undefined} disabled={selection?.disabled}
+      onLongPress={selection?.toggle} onPress={() => selection?.active ? selection.toggle() : router.push(`/note-view/${note.id}`)}
+      testID={selection && `space-note-${note.id}`}>
       <View style={[styles.thumb, styles.noteIcon, { backgroundColor: spaceTint(find(note.spaceId), theme) }]}>
         <RetroIcon name="note" color={theme.accent} />
       </View>
       <RowText name={name} spaceId={note.spaceId} subtitle={subtitle} />
     </Pressable>
-    <ShowcasePin pinned={note.pinned} onPress={pin} />
+    {!selection?.active && <ShowcasePin pinned={note.pinned} onPress={pin} />}
   </View>;
 }
 
