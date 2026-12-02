@@ -156,7 +156,7 @@ export default function EditCard() {
   if (!isNew && !existing) {
     return (
       <Screen style={styles.content}>
-        <Panel style={styles.group}>
+          <Panel style={styles.group}>
           <Text style={{ color: theme.text, fontSize: 18 }}>{strings.edit.notFound}</Text>
         </Panel>
       </Screen>
@@ -493,6 +493,8 @@ export default function EditCard() {
         <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* Three panels, not one per field: photos, details, expiry. */}
           <Panel style={styles.group} onLayout={onPanelLayout('photos')}>
+            {isNew && !draft.front && <Button label={strings.batchAdd.title} variant="secondary"
+              onPress={() => router.push(draft.spaceId ? `/batch-add?space=${draft.spaceId}` : '/batch-add')} />}
             <ImageField
               label={pdfInfo ? strings.edit.pdfFront : strings.edit.front}
               hint={!frontUri && !pdfInfo ? strings.edit.libraryHint(canTakePhoto) : undefined}
