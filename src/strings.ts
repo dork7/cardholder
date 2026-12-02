@@ -361,7 +361,7 @@ export const strings = {
     title: 'Settings',
     security: 'Security',
     appLock: 'App lock',
-    appLockHint: "Ask for Face ID, fingerprint or your phone's passcode when Doc Keeper opens.",
+    appLockHint: "Ask for Face ID, fingerprint or your phone's passcode when Doc Keeper opens. On Android, the home screen widget still shows pinned document names and previews.",
     noDeviceLock: 'Set a passcode, Face ID or fingerprint on this phone first, then turn this on.',
     warnIdShare: 'Warn before sharing an ID',
     warnIdShareHint: 'Ask first when an ID is about to leave the app as an unencrypted copy.',

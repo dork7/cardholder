@@ -16,7 +16,7 @@ class HomeWidgetModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("HomeWidget")
 
-    // `json` is {"locked": boolean, "cards": [{"id", "name", "note", "warn"}]}.
+    // The snapshot contains lock state, pinned document labels and JPEG thumbnails.
     Function("update") { json: String ->
       CardsWidgetProvider.save(context, json)
       CardsWidgetProvider.redrawAll(context)
