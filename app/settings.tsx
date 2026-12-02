@@ -6,6 +6,7 @@ import { backupIsStale } from '../src/backup/autoBackup';
 import { DriveProblem, loadDriveBackup } from '../src/backup/drive/driveBackup';
 import { googleAuth } from '../src/backup/drive/googleAuth';
 import { useApp } from '../src/app/AppProvider';
+import { emergencyInfoAvailable } from '../src/profiles/emergencyInfo';
 import { FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
 import { ProblemsSettings } from '../src/diagnostics/ProblemsSettings';
 import { WidgetSettings } from '../src/widget/WidgetSettings';
@@ -171,6 +172,9 @@ export default function SettingsScreen() {
           {Platform.OS === 'android' && googleAuth.isAvailable() && <Button variant="secondary" label={strings.driveBackup.title} onPress={() => router.push('/drive-backup')} testID="drive-backup" />}
           {Platform.OS === 'android' && <Button variant="secondary" label={strings.autoBackup.title} onPress={() => router.push('/auto-backup')} />}
         </Section>
+        {emergencyInfoAvailable && <Section title={strings.emergency.title}>
+          <Button variant="secondary" label={strings.emergency.settings} onPress={() => router.push('/emergency-info')} />
+        </Section>}
         {canSelfUpdate && <UpdateSection />}
         {Platform.OS === 'android' && <Section title={strings.widget.title}><WidgetSettings /></Section>}
         <Section title={strings.report.title}>

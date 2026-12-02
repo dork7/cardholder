@@ -11,6 +11,7 @@ export type SettingKey =
   | 'gallerySort'
   | 'galleryExpiring'
   | 'appLock'
+  | 'emergencyProfile'
   | 'homeFolderFilter'
   | 'homeManageFolders'
   | 'cardBrightness'

@@ -1,0 +1,11 @@
+<resources>
+  <string name="emergency_title">Emergency info</string>
+  <string name="emergency_open">Tap to open emergency information</string>
+  <string name="emergency_blood">Blood group</string>
+  <string name="emergency_allergies">Allergies</string>
+  <string name="emergency_conditions">Conditions</string>
+  <string name="emergency_contact">Emergency contact</string>
+  <string name="emergency_call">Call %1$s</string>
+  <string name="emergency_no_dialler">No phone app is available.</string>
+  <string name="emergency_close">Close</string>
+</resources>
