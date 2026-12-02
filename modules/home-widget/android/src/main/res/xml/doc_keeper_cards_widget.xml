@@ -11,4 +11,4 @@
   android:initialLayout="@layout/doc_keeper_cards_widget"
   android:previewLayout="@layout/doc_keeper_cards_widget"
   android:description="@string/doc_keeper_widget_description"
-  android:widgetCategory="home_screen" />
+  android:widgetCategory="home_screen|keyguard" />
