@@ -149,7 +149,7 @@ describe('profile form', () => {
     await render(<ProfileForm />);
     await fireEvent.press(screen.getByTestId('profile-photo-library'));
     await waitFor(() => expect(mockPickImage).toHaveBeenCalledWith('square'));
-    expect(screen.getByTestId('profile-photo-preview').props.source.uri).toContain(frontImage('picked', 1).jpegBase64);
+    expect(screen.getByTestId('profile-photo-preview').props.source[0].uri).toContain(frontImage('picked', 1).jpegBase64);
     expect(screen.getByTestId('profile-card-photo').props.source.uri).toContain(frontImage('picked', 1).jpegBase64);
     expect(StyleSheet.flatten(screen.getByTestId('profile-card-photo').props.style)).toMatchObject({ width: 56, height: 56, borderRadius: 28 });
     await save();

@@ -1,8 +1,9 @@
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PDF_PICKER_EDGE } from '../config';
 import { usePdfPages } from '../hooks/usePdf';
 import { strings } from '../strings';
 import { Field } from './Field';
+import { LoadingPhoto } from './LoadingPhoto';
 import { Text } from './Text';
 import { TYPE, useTheme } from './theme';
 
@@ -55,11 +56,8 @@ export function PdfPagePicker({ pdfBase64, pageCount, coverPage, onChange }: Pro
                   },
                 ]}
               >
-                {page ? (
-                  <Image source={{ uri: page.uri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
-                ) : (
-                  <ActivityIndicator color={theme.muted} />
-                )}
+                <LoadingPhoto uri={page?.uri ?? null} style={StyleSheet.absoluteFill} contentFit="contain" />
+                {!page && <ActivityIndicator color={theme.muted} />}
               </View>
               <Text
                 style={{
