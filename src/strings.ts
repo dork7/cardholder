@@ -602,14 +602,18 @@ export const strings = {
     passphrase: 'Passphrase',
     unlock: 'Open backup',
     working: 'Working…',
-    summary: (count: number, date: string, notes = 0) =>
-      `${count} ${plural(count, 'document', 'documents')} and ${notes} ${plural(notes, 'note', 'notes')} in this backup, exported ${date}.`,
-    merge: 'Merge with my data',
-    mergeHint: 'Documents and notes already on this phone are kept; the rest are added.',
-    replace: 'Replace my data',
-    replaceHint: 'Removes every document and note on this phone, then restores the backup.',
-    replaceConfirmTitle: 'Replace all documents and notes?',
-    replaceConfirmBody: "Every document and note on this phone is removed and replaced by the backup. An older backup without notes will remove all current notes too. This can't be undone.",
+    conflictHint: 'This backup contains items already on this phone. Choose any you want to replace. The other copies on this phone will be kept and new items will be added.',
+    conflictKind: { document: 'Document', note: 'Note', person: 'Person' },
+    conflictNames: (kind: string, currentName: string, backupName: string) =>
+      `${kind}\nOn this phone: ${currentName}\nIn the backup: ${backupName}`,
+    replaceOne: 'Replace',
+    replaceNamed: (name: string) => `Replace ${name}`,
+    keepCurrent: 'Keep current copy',
+    keepNamed: (name: string) => `Keep current copy of ${name}`,
+    replaceAll: 'Replace all',
+    replacementWarning: (count: number) =>
+      `${count} ${plural(count, 'copy on this phone will', 'copies on this phone will')} be lost. This can’t be undone.`,
+    restore: 'Confirm restore',
     done: (added: number, skipped: number, notesAdded = 0, notesSkipped = 0) =>
       `Added ${added} ${plural(added, 'document', 'documents')} and ${notesAdded} ${plural(notesAdded, 'note', 'notes')}.` +
       (skipped + notesSkipped > 0 ? ` Skipped ${skipped} ${plural(skipped, 'document', 'documents')} and ${notesSkipped} ${plural(notesSkipped, 'note', 'notes')} already on this phone.` : ''),
