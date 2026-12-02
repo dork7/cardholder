@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/doc_keeper_cell"
+  android:layout_width="0dp"
+  android:layout_height="72dp"
+  android:layout_weight="1"
+  android:layout_margin="2dp"
+  android:background="@drawable/doc_keeper_widget_row"
+  android:orientation="vertical"
+  android:gravity="center"
+  android:padding="4dp">
+  <ImageView
+    android:id="@+id/doc_keeper_thumbnail"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter"
+    android:src="@android:drawable/ic_menu_agenda" />
+  <TextView
+    android:id="@+id/doc_keeper_name"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="@color/doc_keeper_widget_text"
+    android:textSize="12sp"
+    android:textStyle="bold" />
+  <TextView
+    android:id="@+id/doc_keeper_note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:visibility="gone"
+    android:textColor="@color/doc_keeper_widget_danger"
+    android:textSize="10sp" />
+</LinearLayout>

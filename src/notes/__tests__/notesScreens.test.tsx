@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, AppState, Share } from 'react-native';
+import { Alert, AppState, BackHandler, Share } from 'react-native';
+import { createUndo } from '../../app/undo';
 import { explainReminderPermission } from '../../reminders/scheduler';
 jest.mock('../../reminders/scheduler', () => ({ explainReminderPermission: jest.fn(async () => true) }));
 jest.mock('@react-native-community/datetimepicker', () => ({
@@ -42,12 +43,14 @@ jest.mock('expo-router', () => {
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 let mockCards: { id: string; name: string; tags: string[] }[] = Array(10).fill({ id: 'c', name: 'Document', tags: [] });
 let mockServices: { notes: NoteStore; noteEditors: ReturnType<typeof createNoteEditors> };
-jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, refresh: mockRefresh, cards: mockCards, notes: [], unlocked: false }) }));
+const mockUndo = createUndo();
+jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, refresh: mockRefresh, cards: mockCards, notes: [], unlocked: false, undo: mockUndo }) }));
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 const appState = jest.spyOn(AppState, 'addEventListener');
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockUndo.end();
   appState.mockImplementation(() => ({ remove: jest.fn() }));
   mockId = 'new';
   mockSpace = undefined;
@@ -86,8 +89,35 @@ test('empty Notes has an add action even at the free document limit', async () =
   expect(screen.queryByText(strings.notes.search)).toBeNull();
   expect(screen.getByTestId('notes-search').props.placeholder).toBe(strings.notes.search);
   await fireEvent.press(screen.getByTestId('add-note'));
-  await fireEvent.press(screen.getByTestId('showcase-add-note'));
   expect(mockRouter.push).toHaveBeenCalledWith('/note/new');
+  expect(screen.queryByTestId('showcase-add')).toBeNull();
+});
+
+test('Back exits selection and one Undo puts back all selected notes, including pinned notes', async () => {
+  const back = jest.spyOn(BackHandler, 'addEventListener');
+  try {
+    const { notes } = mockServices;
+    await notes.save('a', { title: 'Trip', body: 'Passport', spaceId: 'travel' });
+    await notes.setTags('a', ['Packing']);
+    await notes.setPinned('a', true);
+    await notes.save('b', { title: 'Home', body: 'Keys', spaceId: 'home' });
+    const before = await notes.list();
+    await render(<NotesScreen />);
+    const trip = await screen.findByTestId('note-a');
+    await fireEvent(trip, 'longPress');
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    await act(async () => expect(back.mock.lastCall?.[1]({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true));
+    expect(screen.queryByTestId('note-selection')).toBeNull();
+    await fireEvent(trip, 'longPress');
+    await fireEvent.press(screen.getByTestId('note-b'));
+    expect(screen.getByText('2 selected')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('delete-selected-notes'));
+    await screen.findByText('Deleted 2 notes');
+    expect(await notes.list()).toEqual([]);
+    await fireEvent.press(screen.getByTestId('undo-button'));
+    await screen.findByTestId('note-a');
+    expect(await notes.list()).toEqual(before);
+  } finally { back.mockRestore(); }
 });
 
 test('a saved draft is marked in Notes and opens directly in the editor', async () => {
@@ -314,6 +344,7 @@ test('checklist boxes toggle from the list, preserving Markdown and ordinary tex
   await mockServices.notes.save('a', { title: 'Packing', body: 'Remember\n- [ ] Passport\n- [x] Keys\nLast line' });
   await render(<NotesScreen />);
   const passport = await screen.findByRole('checkbox', { name: 'Passport' });
+  expect(screen.getByText('1 of 2 checked')).toBeTruthy();
   expect(passport.props.accessibilityState.checked).toBe(false);
   expect(screen.getByRole('checkbox', { name: 'Keys' }).props.accessibilityState.checked).toBe(true);
   await act(async () => fireEvent.press(passport));
@@ -323,11 +354,27 @@ test('checklist boxes toggle from the list, preserving Markdown and ordinary tex
   expect((await mockServices.notes.get('a'))!.body).toBe('Remember\n- [x] Passport\n- [ ] Keys\nLast line');
 });
 
+test('the editor switches text to a checklist and keeps checked state across toggles', async () => {
+  await render(<NoteScreen />);
+  await write('Trip', 'Passport\nKeys');
+  const setChecklist = (enabled: boolean) => fireEvent(screen.getByTestId('note-checklist'), 'valueChange', enabled);
+  await setChecklist(true);
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Passport' }));
+  await setChecklist(false);
+  expect(screen.getByTestId('note-body').props.value).toBe('Passport\nKeys');
+  await fireEvent.changeText(screen.getByTestId('note-body'), 'Keys\nPassport');
+  await setChecklist(true);
+  expect(screen.getByRole('checkbox', { name: 'Passport' }).props.accessibilityState.checked).toBe(true);
+  await act(async () => mockServices.noteEditors.flushAll());
+  expect((await mockServices.notes.list())[0].body).toBe('- [ ] Keys\n- [x] Passport');
+});
+
 test('typed task markers can be toggled in the note and copied as readable Markdown', async () => {
   await render(<NoteScreen />);
   await write('', 'Before\r\n  - [ ] Passport\r\nAfter');
   // Not typing: the checklist shows once, as rows, with no raw Markdown beside it (#45).
   expect(screen.queryByTestId('note-body')).toBeNull();
+  expect(screen.getByTestId('note-checklist').props.value).toBe(true);
   expect(screen.getAllByText('Passport')).toHaveLength(1);
   await fireEvent.press(screen.getByRole('checkbox', { name: 'Passport' }));
   expect(screen.getByTestId('checklist-tick')).toBeTruthy();

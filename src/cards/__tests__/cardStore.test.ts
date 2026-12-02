@@ -42,6 +42,17 @@ const text = (b64: string | null) => (b64 === null ? null : utf8.decode(base64.d
 const INSERT =
   'INSERT INTO cards (id, pinned, position, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)';
 
+test('moving a document changes its Space and preserves any preceding edit', async () => {
+  const { store } = await makeStore();
+  const card = await store.create(fields({ name: 'Passport', spaceId: 'family' }), images('passport'));
+  await Promise.all([
+    store.update(card.id, { ...fieldsOf(card), tags: ['ID'] }),
+    store.setSpace(card.id, 'travel'),
+  ]);
+  expect(await store.get(card.id)).toMatchObject({ name: 'Passport', tags: ['ID'], spaceId: 'travel' });
+  expect(text(await store.loadImage(card.id, 'front'))).toBe('JPEG:passport');
+});
+
 test('create stores fields and tags without pinning new documents', async () => {
   const { store } = await makeStore();
   const a = await store.create(fields({ name: 'Emirates ID', tags: ['ID', 'Government'] }), images('a'));
@@ -267,6 +278,20 @@ describe('insertMany', () => {
     await expect(store.insertMany([importEntry('dup')], { replace: false })).rejects.toThrow('put failed');
     expect((await store.list()).map((c) => c.name)).toEqual(['Keep me']);
     expect([...blobs.raw.keys()].sort()).toEqual(keepBlobKeys);
+  });
+
+  test('a failed selective restore retains the original files and rows', async () => {
+    const { store, blobs } = await makeStoreWithBlobPut((name) => name === 'new.thumb');
+    const original = await store.create(fields({ name: 'Keep me' }), images('keep', true));
+    const keys = [...blobs.raw.keys()].sort();
+    await expect(store.insertMany([importEntry(original.id), importEntry('new')], {
+      replace: false,
+      replaceCards: new Set([original.id]),
+    })).rejects.toThrow('put failed');
+    expect(await store.list()).toEqual([original]);
+    expect(text(await store.loadImage(original.id, 'front'))).toBe('JPEG:keep');
+    expect(text(await store.loadImage(original.id, 'back'))).toBe('JPEG:keep-back');
+    expect([...blobs.raw.keys()].sort()).toEqual(keys);
   });
 
   test('does not delete committed new blobs when a post-commit existing-id write fails', async () => {

@@ -1,4 +1,5 @@
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { useRef } from 'react';
 import { strings } from '../strings';
 import { Text } from '../ui/Text';
 import { RADIUS, TYPE, useTheme } from '../ui/theme';
@@ -22,6 +23,64 @@ export function linkParts(line: string): { text: string; url?: string }[] {
 
 const TASK = /^([ \t]*- \[)([ xX])(\][ \t]*)(.*?)(\r?)$/;
 export const hasChecklist = (body: string) => body.split('\n').some((line) => TASK.test(line));
+
+export function checklistProgress(body: string) {
+  let total = 0;
+  let checked = 0;
+  for (const line of body.split('\n')) {
+    const task = TASK.exec(line);
+    if (!task) continue;
+    total++;
+    if (task[2].toLowerCase() === 'x') checked++;
+  }
+  return { checked, total };
+}
+
+function plainLine(line: string): string {
+  const task = TASK.exec(line);
+  return task ? task[1].slice(0, -3) + task[3].slice(1).replace(/^[ \t]/, '') + task[4] + task[5] : line;
+}
+
+export function toChecklist(body: string, previous = ''): string {
+  const previousTasks = new Map<string, string[]>();
+  for (const line of previous.split('\n')) {
+    if (!TASK.test(line)) continue;
+    const text = plainLine(line);
+    const matches = previousTasks.get(text) ?? [];
+    matches.push(line);
+    previousTasks.set(text, matches);
+  }
+  return body.split('\n').map((line) => {
+    if (TASK.test(line) || !line.trim()) return line;
+    return previousTasks.get(line)?.shift() ?? `- [ ] ${line}`;
+  }).join('\n');
+}
+
+export function ChecklistToggle({ body, onChange, disabled, empty = false, onEmptyChange }: {
+  body: string;
+  onChange(body: string): void;
+  disabled?: boolean;
+  empty?: boolean;
+  onEmptyChange?(value: boolean): void;
+}) {
+  const previous = useRef('');
+  const theme = useTheme();
+  const enabled = hasChecklist(body) || (!body.trim() && empty);
+  return <View style={styles.checklistToggle}>
+    <Text style={{ color: theme.text, fontSize: TYPE.body }}>{strings.notes.checklist}</Text>
+    <Switch accessibilityLabel={strings.notes.checklist} testID="note-checklist" value={enabled}
+      disabled={disabled || (!body.trim() && !onEmptyChange)}
+      trackColor={{ true: theme.accent, false: theme.rosette }} thumbColor={enabled ? theme.onAccent : theme.bg}
+      onValueChange={(next) => {
+        if (!body.trim()) { onEmptyChange?.(next); return; }
+        if (next) onChange(toChecklist(body, previous.current));
+        else {
+          previous.current = body;
+          onChange(body.split('\n').map(plainLine).join('\n'));
+        }
+      }} />
+  </View>;
+}
 
 // Only the marker changes; whitespace, line endings and surrounding text stay intact for export.
 export function NoteBody({ body, onChange, disabled = false, tasksOnly = false }: {
@@ -55,6 +114,7 @@ export function NoteBody({ body, onChange, disabled = false, tasksOnly = false }
 }
 
 const styles = StyleSheet.create({
+  checklistToggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   lines: { gap: 8 },
   task: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
   box: { width: 24, height: 24, borderWidth: 1, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },

@@ -16,7 +16,7 @@ import { buildReport, emailUrl, ReportContext, reportSubject } from './report';
 
 export const canEmail = CRASH_REPORT_EMAIL !== '';
 
-function context(): ReportContext {
+export function reportContext(): ReportContext {
   return {
     appVersion: Constants.expoConfig?.version ?? '',
     // The installed build's own number (versionCode / CFBundleVersion), not what app.json says.
@@ -36,25 +36,33 @@ export function reportText(crash: CrashRecord | null): string {
     .map(formatLine)
     .filter((line) => !onDisk.includes(line))
     .join('\n');
-  return buildReport(crash, context(), [onDisk, thisRun].filter(Boolean).join('\n'));
+  return buildReport(crash, reportContext(), [onDisk, thisRun].filter(Boolean).join('\n'));
 }
 
 // Opens the user's mail app with the report filled in. False when no app takes mailto: links.
 export async function emailReport(crash: CrashRecord | null): Promise<boolean> {
-  const url = emailUrl(CRASH_REPORT_EMAIL, reportSubject(crash, context()), reportText(crash));
+  const url = emailUrl(CRASH_REPORT_EMAIL, reportSubject(crash, reportContext()), reportText(crash));
   if (!(await Linking.canOpenURL(url))) return false;
   await Linking.openURL(url);
   return true;
 }
 
 // Hands the report to the share sheet as a text file, for mail, messages or saving.
-export async function shareReport(crash: CrashRecord | null): Promise<void> {
-  const file = new File(Paths.cache, 'Doc Keeper report.txt');
+async function shareTextFile(fileName: string, text: string, dialogTitle: string) {
+  const file = new File(Paths.cache, fileName);
   file.create({ overwrite: true, intermediates: true });
-  await file.write(reportText(crash));
   try {
-    await Sharing.shareAsync(file.uri, { mimeType: 'text/plain', UTI: 'public.plain-text', dialogTitle: strings.report.share });
+    await file.write(text);
+    await Sharing.shareAsync(file.uri, { mimeType: 'text/plain', UTI: 'public.plain-text', dialogTitle });
   } finally {
     if (file.exists) file.delete();
   }
+}
+
+export async function shareReport(crash: CrashRecord | null): Promise<void> {
+  await shareTextFile('Doc Keeper report.txt', reportText(crash), strings.report.share);
+}
+
+export async function shareFeedback(text: string): Promise<void> {
+  await shareTextFile('Doc Keeper feedback.txt', text, strings.feedback.share);
 }
