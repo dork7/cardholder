@@ -28,6 +28,6 @@ beforeEach(() => {
 test('copies a content URI directly into app cache without deleting the provider file', async () => {
   const copies = await copyShared([{ path: 'content://media/images/38', mimeType: 'image/jpeg', fileName: 'front.jpg' }]);
   expect(mockCopies).toEqual([['content://media/images/38', copies[0].path]]);
-  expect(copies[0].path).toMatch(/^file:\/\/\/cache\/shared\/\d+-0\.jpg$/);
+  expect(copies[0].path).toMatch(/^file:\/\/\/cache\/shared\/\d+-[a-z0-9]+-0\.jpg$/);
   expect(mockDeleted).toEqual([]);
 });

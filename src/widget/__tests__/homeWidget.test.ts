@@ -14,14 +14,14 @@ test('shows the pinned cards in their pinned order, never the others', () => {
   expect(planWidget(cards, false, now)).toEqual({
     locked: false,
     cards: [
-      { id: 'a', name: 'Emirates ID', note: 'ID', warn: false },
-      { id: 'b', name: 'Bank', note: '', warn: false },
+      { id: 'a', name: 'Emirates ID', note: 'ID', warn: false, blur: false },
+      { id: 'b', name: 'Bank', note: '', warn: false, blur: false },
     ],
   });
 });
 
-test('as many cards as the widget has rows', () => {
-  const cards = Array.from({ length: 6 }, (_, i) => makeCard({ id: `c${i}`, name: `Card ${i}`, pinned: true, position: i }));
+test('limits the snapshot to the largest grid', () => {
+  const cards = Array.from({ length: MAX_WIDGET_CARDS + 2 }, (_, i) => makeCard({ id: `c${i}`, name: `Card ${i}`, pinned: true, position: i }));
   expect(planWidget(cards, false, now).cards).toHaveLength(MAX_WIDGET_CARDS);
 });
 
@@ -40,7 +40,10 @@ test('an unnamed card goes by its first tag, as everywhere else', () => {
   expect(planWidget([makeCard({ id: 'u', name: '', tags: [], pinned: true })], false, now).cards[0].name).toBe(strings.card.unnamed);
 });
 
-test('with app lock on, nothing about any card leaves the app', () => {
-  const cards = [makeCard({ id: 'a', name: 'Emirates ID', pinned: true })];
-  expect(planWidget(cards, true, now)).toEqual({ locked: true, cards: [] });
+test('the home grid retains its document with app lock and respects preview blur', () => {
+  const cards = [makeCard({ id: 'a', name: 'Emirates ID', pinned: true, blurPreview: true })];
+  expect(planWidget(cards, true, now)).toEqual({
+    locked: true,
+    cards: [{ id: 'a', name: 'Emirates ID', note: '', warn: false, blur: true }],
+  });
 });

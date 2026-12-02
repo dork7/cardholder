@@ -56,6 +56,7 @@
         }
       ],
       "./plugins/withSmallerApk",
+      "./plugins/withAndroidDebugDiagnostics",
       "./plugins/withProcessText",
       "./plugins/withRecentsScreenshotDisabled",
       "react-native-quick-crypto",
