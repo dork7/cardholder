@@ -285,6 +285,18 @@ describe('profile form', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
+  test('changing a saved profile template preserves its explicit field choices and redraws the card', async () => {
+    const saved = profile({ mobile: '123', visibleFields: ['bloodGroup', 'mobile'] });
+    mockCards = [makeCard({ ...sarasProfile(), profile: saved })];
+    mockParams = { id: 'p1' };
+    await render(<ProfileForm />);
+    await fireEvent.press(screen.getByTestId('profile-template-contact'));
+    await save();
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('p1', expect.objectContaining({
+      profile: expect.objectContaining({ ...saved, template: 'contact' }),
+    }), { front: frontImage('drawn') }));
+  });
+
   test('medical lists can be added, edited and removed; contact fields reopen and appear on the card', async () => {
     mockCards = [makeCard({ ...sarasProfile(), profile: profile({ conditions: ['Old'], mobile: '123' }) })];
     mockParams = { id: 'p1' };

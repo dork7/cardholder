@@ -264,7 +264,7 @@ export default function ProfileForm() {
   const templateChips: Chip[] = PROFILE_TEMPLATES.map((template) => ({
     key: template, label: strings.profiles[template], selected: draft.template === template,
     onPress: () => update({ template, visibleFields: !draft.visibleFields ||
-      JSON.stringify(draft.visibleFields) === JSON.stringify(defaultVisibleFields(draft.template))
+      (isNew && JSON.stringify(draft.visibleFields) === JSON.stringify(defaultVisibleFields(draft.template)))
       ? defaultVisibleFields(template) : draft.visibleFields }), testID: `profile-template-${template}`,
   }));
   const visibleFields = draft.visibleFields ?? defaultVisibleFields(draft.template);

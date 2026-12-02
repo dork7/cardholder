@@ -746,7 +746,6 @@ export const strings = {
     addContact: 'Add contact by hand',
     moveUp: 'Move up',
     moveDown: 'Move down',
-    changeTemplate: 'Change template',
     pickContact: 'Choose contact',
     removeContact: 'Remove contact',
     contactPickerFailed: 'Could not open contacts.',
