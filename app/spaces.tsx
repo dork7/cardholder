@@ -19,6 +19,7 @@ import { TagSheet } from '../src/ui/TagSheet';
 import { UndoBar } from '../src/ui/UndoBar';
 import { showError } from '../src/ui/errorAlert';
 import { spaceFor } from '../src/spaces/spaces';
+import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
 import { useInputStyle } from '../src/ui/Field';
 import { Screen } from '../src/ui/Surface';
 import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
@@ -43,6 +44,7 @@ export default function SpacesScreen() {
   const selection = useLibrarySelection(selected.id);
   const [busy, setBusy] = useState(false);
   const [tagging, setTagging] = useState(false);
+  const [moving, setMoving] = useState(false);
   const writing = useRef(false);
   const picked = {
     cards: documents.filter(({ id }) => selection.keys.has(`document:${id}`)),
@@ -102,6 +104,7 @@ export default function SpacesScreen() {
     </ScrollView>
     {selection.active ? <LibrarySelectionBar count={count} allPinned={allPinned} busy={busy} clear={selection.clear}
       pin={() => void run(() => setSelectionPinned(services, picked, !allPinned))} tag={() => setTagging(true)}
+      move={() => setMoving(true)}
       share={picked.cards.length && !picked.notes.length ? share : undefined}
       remove={() => void run(() => deleteLibrarySelection(services, undo, picked, refresh))}
       testID="space-selection" deleteID="delete-space-selection" /> : <>
@@ -114,6 +117,8 @@ export default function SpacesScreen() {
         setTagging(false);
         void run(() => addSelectionTags(services, picked, tags));
       }} />}
+    {moving && <MoveSelectionSheet items={picked} services={services} undo={undo} refresh={refresh}
+      clear={selection.clear} close={() => setMoving(false)} initialSpace={selected.id} />}
   </Screen>;
 }
 

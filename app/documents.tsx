@@ -38,6 +38,7 @@ import { GestureTip, useGestureTips } from '../src/ui/GestureTip';
 import { SortSheet } from '../src/ui/SortSheet';
 import { DocumentVisit, listDocumentVisits } from '../src/showcase/documentVisits';
 import { useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
 import { formatActivityAgo } from '../src/time/dates';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
@@ -104,6 +105,7 @@ export default function Documents() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const selected = listed.filter((card) => selectedIds.has(card.id));
   const [choosingTags, setChoosingTags] = useState(false);
+  const [choosingSpace, setChoosingSpace] = useState(false);
   const [rereading, setRereading] = useState<{ done: number; of: number } | null>(null);
   const selecting = selected.length > 0;
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
@@ -370,6 +372,15 @@ export default function Documents() {
             </View>
             <View style={styles.selectionButton}>
               <IconButton
+                icon="spaces"
+                label={strings.selection.moveToSpace}
+                caption={strings.selection.moveCaption}
+                onPress={() => setChoosingSpace(true)}
+                testID="selection-move"
+              />
+            </View>
+            <View style={styles.selectionButton}>
+              <IconButton
                 icon="refresh"
                 label={strings.recreate.button}
                 caption={strings.home.readAgainCaption}
@@ -407,6 +418,8 @@ export default function Documents() {
             onApply={tagSelected}
             onClose={() => setChoosingTags(false)}
           />
+          {choosingSpace && <MoveSelectionSheet items={{ cards: selected, notes: [] }} services={services}
+            undo={undo} refresh={refresh} clear={clearSelection} close={() => setChoosingSpace(false)} />}
         </View>
       ) : (
         <>
