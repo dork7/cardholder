@@ -2,6 +2,8 @@
 # Build a signed Android APK on this machine and publish it to GitHub Releases.
 # Users get the same update as a CI release: DocKeeper-<version>.apk and version.json.
 # Afterwards only the newest three releases are kept on GitHub (scripts/prune-releases.sh).
+# Once the app is distributed through Google Play, check Android vitals for the new version after
+# rollout (docs/android-vitals.md).
 #
 # Usage:
 #   scripts/release-android.sh v1.2.3
