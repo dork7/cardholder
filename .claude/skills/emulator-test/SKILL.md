@@ -14,7 +14,7 @@ Scripts sit beside this file. `SKILL` below means this folder (`.claude/skills/e
 
 ## 1. Scope
 
-The arguments are area letters (`E A H D N F R S B X L P C`) or case ids. With no arguments, run every case. Write the scope into the run folder:
+The arguments are area letters (`E A H D N F R S B G X L P C`) or case ids. With no arguments, run every case. Write the scope into the run folder:
 
 ```bash
 run=.e2e-runs/$(date +%Y%m%d-%H%M); mkdir -p "$run/shots"
