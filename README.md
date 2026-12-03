@@ -103,4 +103,4 @@ npx expo run:android
 - [`docs/architecture.md`](docs/architecture.md): how the code is organised
 - [`docs/adr/`](docs/adr): decisions and their reasons
 - [`GLOSSARY.md`](GLOSSARY.md): the words the project uses
-- `scripts/release-android.sh v1.2.3`: build a signed APK and publish it as a GitHub release
+- `scripts/release-android.sh v1.2.3`: build a signed APK and publish it as a GitHub release. Once the app is on Google Play, check Android vitals after each rollout ([`docs/android-vitals.md`](docs/android-vitals.md))
