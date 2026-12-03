@@ -122,6 +122,19 @@ Needs 3+ documents with tags, a folder, a person, one expiring within 30 days an
 - B-08 — import replace — delete a document first, then "Replace my data" → "Replace all documents and notes?" → Replace — the deleted document is back
 - B-09 — automatic backup — "Automatic backup" → `id:auto-weekly` → passphrases → `id:auto-enable` → pick a folder — "Automatic backup is on…"; `id:auto-disable` turns it off
 
+## G — Google Drive backup [manual]
+Needs an emulator with a **Google Play** system image signed in to a test account, a build whose signing SHA-1 has an Android OAuth client (#126), and the consent screen in production. Use a **release** build for the pre-release pass (#134), and repeat on one real phone. Without the OAuth setup, record each case as `blocked`. Check Drive at drive.google.com as the same account.
+- G-01 — switch on — Settings `id:drive-backup` → `id:drive-passphrase` / `id:drive-confirm` (12+ characters; shorter → "For Google Drive, use at least 12 characters.") → `id:drive-enable` → account chooser → Allow — "Google Drive backup is on. Your first backup is in Drive."; a "Doc Keeper Backups" folder holds one `.cardholder` file; `id:drive-status` names the account
+- G-02 — background on Wi-Fi — force the job (`adb shell cmd jobscheduler run -f com.hamza.cardholder <job id>`, ids from `adb shell dumpsys jobscheduler | grep cardholder`) on Wi-Fi — a new backup appears in Drive; "Last backup to Drive" updates
+- G-03 — mobile data off — `id:drive-mobile-data` off, `adb shell svc wifi disable`, force the job — no upload; `id:drive-now` shows "Waiting for Wi-Fi. Allow mobile data to back up now."; re-enable Wi-Fi after
+- G-04 — keep three — run `id:drive-now` until there are 4+ runs; upload any other file into the folder by hand first — only the newest 3 Doc Keeper backups remain; the hand-added file is untouched
+- G-05 — access removed — myaccount.google.com → Security → Third-party connections → Doc Keeper → remove access, then `id:drive-now` — "Doc Keeper no longer has access to your Google Drive. Reconnect to keep backing up." with `id:drive-reconnect`; Reconnect → consent → next backup succeeds
+- G-06 — folder deleted — delete "Doc Keeper Backups" in Drive (and empty Drive's bin), then `id:drive-now` — folder recreated with the new backup
+- G-07 — restore after reinstall — `adb uninstall com.hamza.cardholder`, reinstall, Import `id:import-drive` → account → pick a backup (`id:import-drive-<file id>`) → passphrase — documents restored
+- G-08 — turn off, keep — `id:drive-disable` → "Keep backups in Drive" — status "Google Drive backup is off."; files still in Drive
+- G-09 — turn off, delete — switch on again, then `id:drive-disable` → "Delete them from Drive" — Doc Keeper's backups gone from the folder
+- G-10 — no Play services — emulator with a non-Play (AOSP) image — Settings has no "Google Drive backup" button; B-09 folder backup still works
+
 ## X — Ways in from outside the app
 - X-01 — quick actions — `adb shell cmd shortcut get-shortcuts --user 0 com.hamza.cardholder` lists "New note", "Add document", "Show <pinned name>"; launch one by long-pressing the launcher icon — target screen opens
 - X-02 — share in one image — `adb shell am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM content://media/external/images/media/<id> com.hamza.cardholder` (find ids with `adb shell content query --uri content://media/external/images/media --projection _id:_display_name`) — crop UI, then New document with that front
