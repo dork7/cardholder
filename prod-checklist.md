@@ -57,7 +57,7 @@ Items marked **(you)** need a human in a dashboard; the rest can be done in the 
 ## 6. Post-launch
 
 - [ ] Monitor Play Console: crashes and ANRs (Android vitals), reviews, install funnel. Turn on vitals alerts, record the baseline, and check vitals after each release (`docs/android-vitals.md`, #116)
-- [ ] Crash reporting hooked up (Sentry or Firebase Crashlytics) if not already
+- [ ] Firebase Crashlytics hooked up (#120): off until the user opts in (first launch and Settings), no document content or personal data in reports, store privacy declarations updated to match
 - [ ] Support email and an issue template (GitHub Issues, `docs/agents/issue-tracker.md`)
 - [ ] Reply to reviews in the first week; hotfix path rehearsed (bump versionCode, upload, 100% rollout)
 - [ ] Write the launch worklog in `docs/worklog/` (`YYYY-MM-DD-android-launch.md`)

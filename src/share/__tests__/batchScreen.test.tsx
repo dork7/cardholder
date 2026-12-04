@@ -16,7 +16,6 @@ jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ space: 'travel' }),
   useRouter: () => ({ back: mockBack, replace: mockReplace }),
-  useNavigation: () => ({ dispatch: jest.fn() }),
   usePreventRemove: (prevent: boolean) => mockPreventRemove(prevent),
 }));
 jest.mock('../../app/AppProvider', () => ({
