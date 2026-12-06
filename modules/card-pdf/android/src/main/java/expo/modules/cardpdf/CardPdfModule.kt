@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import expo.modules.crashlog.NativeLog
+import expo.modules.crashlog.NativeLogEvent
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -38,6 +40,7 @@ class CardPdfModule : Module() {
         throw PdfLockedException(e)
       } catch (e: Exception) {
         descriptor.close()
+        NativeLog.record(NativeLogEvent.PDF_RENDERER_OPEN_FAILED)
         throw PdfException("Could not open the PDF", e)
       }
       renderer.use {

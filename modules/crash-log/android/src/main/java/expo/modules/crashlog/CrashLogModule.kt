@@ -76,9 +76,15 @@ class CrashLogModule : Module() {
         try {
           dir.mkdirs()
           val stack = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
-          File(dir, "native-crash.txt").writeText(
-            "${System.currentTimeMillis()}\n${throwable.javaClass.name}: ${throwable.message ?: ""} (thread ${thread.name})\n$stack",
-          )
+          val breadcrumbs = NativeLog.recentBreadcrumbs()
+          File(dir, "native-crash.txt").writeText(buildString {
+            append("${System.currentTimeMillis()}\n${throwable.javaClass.name}: ${throwable.message ?: ""} (thread ${thread.name})\n")
+            append(stack)
+            if (breadcrumbs.isNotEmpty()) {
+              append("\n--- Android breadcrumbs (oldest first) ---\n")
+              append(breadcrumbs)
+            }
+          })
         } catch (_: Throwable) {
           // The crash itself matters more than the note about it.
         }
