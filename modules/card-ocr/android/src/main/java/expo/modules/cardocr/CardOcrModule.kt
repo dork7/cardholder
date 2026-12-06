@@ -10,6 +10,8 @@ import android.util.Base64
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import expo.modules.crashlog.NativeLog
+import expo.modules.crashlog.NativeLogEvent
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
@@ -44,11 +46,13 @@ class CardOcrModule : Module() {
       val bytes = try {
         Base64.decode(jpegBase64, Base64.DEFAULT)
       } catch (e: IllegalArgumentException) {
+        NativeLog.record(NativeLogEvent.DOCUMENT_IMAGE_DECODE_FAILED)
         promise.reject("E_IMAGE", "Could not decode the image", e)
         return@AsyncFunction
       }
       val bitmap = decodeUpright(bytes)
       if (bitmap == null) {
+        NativeLog.record(NativeLogEvent.DOCUMENT_IMAGE_DECODE_FAILED)
         promise.reject("E_IMAGE", "Could not decode the image", null)
         return@AsyncFunction
       }
@@ -72,7 +76,10 @@ class CardOcrModule : Module() {
           }
           promise.resolve(mapOf("lines" to lines))
         }
-        .addOnFailureListener { e -> promise.reject("E_OCR", e.message ?: "Text recognition failed", e) }
+        .addOnFailureListener { e ->
+          NativeLog.record(NativeLogEvent.DOCUMENT_TEXT_RECOGNITION_FAILED)
+          promise.reject("E_OCR", e.message ?: "Text recognition failed", e)
+        }
         .addOnCompleteListener { bitmap.recycle() }
     }
 
@@ -81,11 +88,13 @@ class CardOcrModule : Module() {
     AsyncFunction("measureQuality") { jpegBase64: String, promise: Promise ->
       val bytes = try { Base64.decode(jpegBase64, Base64.DEFAULT) }
       catch (e: IllegalArgumentException) {
+        NativeLog.record(NativeLogEvent.DOCUMENT_IMAGE_DECODE_FAILED)
         promise.reject("E_IMAGE", "Could not decode the image", e)
         return@AsyncFunction
       }
       val bitmap = decodeUpright(bytes)
       if (bitmap == null) {
+        NativeLog.record(NativeLogEvent.DOCUMENT_IMAGE_DECODE_FAILED)
         promise.reject("E_IMAGE", "Could not decode the image", null)
         return@AsyncFunction
       }
@@ -103,7 +112,10 @@ class CardOcrModule : Module() {
           promise.resolve(mapOf("sharpness" to metrics.sharpness, "contrast" to metrics.contrast,
             "whiteRatio" to metrics.whiteRatio, "clippedLines" to clipped))
         }
-        .addOnFailureListener { e -> promise.reject("E_OCR", e.message ?: "Quality check failed", e) }
+        .addOnFailureListener { e ->
+          NativeLog.record(NativeLogEvent.DOCUMENT_PHOTO_QUALITY_CHECK_FAILED)
+          promise.reject("E_OCR", e.message ?: "Quality check failed", e)
+        }
         .addOnCompleteListener { bitmap.recycle() }
     }
 

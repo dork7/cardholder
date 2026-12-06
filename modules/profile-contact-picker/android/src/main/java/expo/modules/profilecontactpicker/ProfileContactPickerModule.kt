@@ -3,6 +3,8 @@ package expo.modules.profilecontactpicker
 import android.app.Activity
 import android.content.Intent
 import android.provider.ContactsContract
+import expo.modules.crashlog.NativeLog
+import expo.modules.crashlog.NativeLogEvent
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -24,6 +26,7 @@ class ProfileContactPickerModule : Module() {
         activity.startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQUEST_CODE)
       } catch (e: Exception) {
         pending = null
+        NativeLog.record(NativeLogEvent.CONTACT_PICKER_LAUNCH_FAILED)
         promise.reject("E_CONTACT_PICKER", "Could not open contacts", e)
       }
     }
@@ -49,6 +52,7 @@ class ProfileContactPickerModule : Module() {
           } else promise.resolve(null)
         } ?: promise.resolve(null)
       } catch (e: Exception) {
+        NativeLog.record(NativeLogEvent.CONTACT_PICKER_READ_FAILED)
         promise.reject("E_CONTACT_PICKER", "Could not read selected contact", e)
       }
     }

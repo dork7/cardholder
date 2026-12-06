@@ -9,3 +9,7 @@ version = '0.1.0'
 android {
   namespace "expo.modules.cardpdf"
 }
+
+dependencies {
+  implementation project(':crash-log')
+}

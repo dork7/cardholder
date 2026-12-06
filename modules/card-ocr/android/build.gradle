@@ -11,6 +11,7 @@ android {
 }
 
 dependencies {
+  implementation project(':crash-log')
   // Google's on-device text reader through Google Play services, which downloads its Latin model once
   // (requested at install, see AndroidManifest.xml). About 5.5 MB smaller than bundling the model.
   // Reading still happens on the phone: no card leaves it.
