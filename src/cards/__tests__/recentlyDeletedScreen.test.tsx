@@ -3,7 +3,6 @@ import { Alert } from 'react-native';
 import { makeCard } from '../../../test/fixtures';
 import RecentlyDeletedScreen from '../../../app/recently-deleted';
 import SettingsScreen from '../../../app/settings';
-import { FREE_CARD_LIMIT } from '../../config';
 import { strings } from '../../strings';
 import { Card, DeletedCard } from '../types';
 
@@ -95,18 +94,8 @@ test('Restore brings the document back to home and takes it off the list', async
   expect(screen.getByText('Gym')).toBeTruthy();
 });
 
-test('Restore at the free limit opens the upgrade screen and keeps the document here', async () => {
-  mockCards = Array.from({ length: FREE_CARD_LIMIT }, (_, i) => makeCard({ id: `c${i}` }));
-  await render(<RecentlyDeletedScreen />);
-  await fireEvent.press(await screen.findByTestId('restore-a'));
-  expect(mockRouter.push).toHaveBeenCalledWith('/paywall');
-  expect(mockRestore).not.toHaveBeenCalled();
-  expect(screen.getByText('Passport')).toBeTruthy();
-});
-
-test('an unlocked user restores past the free limit', async () => {
-  mockCards = Array.from({ length: FREE_CARD_LIMIT }, (_, i) => makeCard({ id: `c${i}` }));
-  mockUnlocked = true;
+test('Restore works after ten documents without a purchase', async () => {
+  mockCards = Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}` }));
   await render(<RecentlyDeletedScreen />);
   await fireEvent.press(await screen.findByTestId('restore-a'));
   expect(mockRestore).toHaveBeenCalledWith('a');

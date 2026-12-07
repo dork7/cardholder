@@ -4,7 +4,7 @@ import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, u
 import { readPhotoText } from '../src/analysis/readPhoto';
 import { useApp } from '../src/app/AppProvider';
 import { indexPdfAfterSave } from '../src/cards/readBackfill';
-import { CARD_LIMIT_ENABLED, FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
+import { PEOPLE_ENABLED } from '../src/config';
 import { dataUri } from '../src/hooks/useCardImage';
 import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
 import { readPdf, renderCover } from '../src/images/pdf';
@@ -32,7 +32,7 @@ const s = strings.batchAdd;
 export default function BatchAddScreen() {
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
-  const { cards, services, unlocked, people = [], refresh } = useApp();
+  const { services, people = [], refresh } = useApp();
   const theme = useTheme();
   const inputStyle = useInputStyle();
   const width = Math.max(1, useWindowDimensions().width - 32);
@@ -50,7 +50,6 @@ export default function BatchAddScreen() {
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState<string>();
   const current = items[selected];
-  const allowed = !CARD_LIMIT_ENABLED || unlocked ? items.length : Math.min(items.length, Math.max(0, FREE_CARD_LIMIT - cards.length));
 
   useEffect(() => {
     mounted.current = true;
@@ -145,7 +144,7 @@ export default function BatchAddScreen() {
   };
   const save = () => run(async () => {
     setMessage(s.progress(0, items.length));
-    const result = await saveBatch(services.store, items, unlocked, (done) => setMessage(s.progress(done, items.length)), batchImages,
+    const result = await saveBatch(services.store, items, (done) => setMessage(s.progress(done, items.length)), batchImages,
       async (image) => {
         const problem = await checkPhotoQuality(image.jpegBase64).catch(() => null);
         return !problem || await askPhotoQuality(problem, 'front', false) === 'keep';
@@ -222,11 +221,8 @@ export default function BatchAddScreen() {
         {!!items.length && <Button variant="secondary" label={s.defaults} disabled={busy} onPress={() => setEditingDefaults(true)} />}
         {items.length === 2 && items.every((item) => fileKind(item.file) === 'photo' && !item.cropped && !item.rotation)
           && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
-        {allowed < items.length && <LiveText style={{ color: theme.muted }}>{s.limit(allowed, items.length)}</LiveText>}
         {!!message && <LiveText style={{ color: theme.text }} testID="batch-status">{message}</LiveText>}
-        {items.length > 0 && (allowed === 0
-          ? <Button label={s.unlock} disabled={busy} onPress={() => router.push('/paywall')} />
-          : <Button label={s.save} disabled={busy} onPress={save} testID="batch-save" />)}
+        {items.length > 0 && <Button label={s.save} disabled={busy} onPress={save} testID="batch-save" />}
       </ScrollView>
     </KeyboardAvoid>
     {editingDefaults && <DefaultsSheet defaults={defaults} people={people} close={() => setEditingDefaults(false)} apply={(values) => {

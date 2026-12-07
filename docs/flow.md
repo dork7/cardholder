@@ -22,9 +22,7 @@ flowchart TD
     Home --> Filter[search / tag / folder filter]
     Home --> Pinned[PinnedStrip]
 
-    Home -- FAB / add --> Price{canAddCard?}
-    Price -->|no| Paywall[/paywall/]
-    Price -->|yes| Edit[/edit/new/]
+    Home -- FAB / add --> Edit[/edit/new/]
 
     Home card tap --> CardDetail[/card/[id]/ detail/]
     Home batch sel -->|pin,tag,recreate,share,delete| Store
@@ -42,7 +40,7 @@ flowchart TD
     Analyze --> DocType[detectDocumentType + suggestedTag]
     Analyze -- suggestions --> Edit[pre-fill name/tags/expiry/folder]
 
-    Edit -- Save --> Plan[planSave: valid / invalid / limit]
+    Edit -- Save --> Plan[planSave: valid / invalid]
     Plan --> Dup{findDuplicate?}
     Dup -->|yes| AskReplace[askReplace: keep or replace?]
     AskReplace -->|replace| Update[store.update on existing id]

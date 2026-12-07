@@ -59,12 +59,11 @@ import { SpaceField } from '../../src/spaces/SpaceField';
 import { useSpaces } from '../../src/spaces/useSpaces';
 import { LiveText } from '../../src/ui/LiveText';
 import { KeyboardAvoid } from '../../src/ui/KeyboardAvoid';
-import { canAddCard } from '../../src/purchases/limits';
 
 export default function EditCard() {
   const { id, space } = useLocalSearchParams<{ id: string; space?: string }>();
   const isNew = id === 'new';
-  const { services, cards, notes = [], people = [], unlocked, refresh, undo } = useApp();
+  const { services, cards, notes = [], people = [], refresh, undo } = useApp();
   const existing = isNew ? null : (cards.find((c) => c.id === id) ?? null);
   const router = useRouter();
   const theme = useTheme();
@@ -104,12 +103,6 @@ export default function EditCard() {
     keptOriginals.current = { ...keptOriginals.current, [side]: path };
     setOriginals(keptOriginals.current);
   };
-  // At the free limit a new document goes to the paywall before any photo is picked, like the + button
-  // does; the Add document quick action opens this screen directly (#98). Checked once, on opening.
-  useEffect(() => {
-    if (isNew && !canAddCard(cards.length, unlocked)) router.replace('/paywall');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   useEffect(() => {
     clearOriginals();
     return clearOriginals;
@@ -343,14 +336,10 @@ export default function EditCard() {
 
   const save = async () => {
     if (writing.current) return;
-    const plan = planSave(draft, { existing, cardCount: cards.length, unlocked });
+    const plan = planSave(draft, { existing });
     if (plan.kind === 'invalid') {
       setErrors(plan.errors);
       showFirstError(plan.errors);
-      return;
-    }
-    if (plan.kind === 'limit-reached') {
-      router.push('/paywall');
       return;
     }
     writing.current = true;

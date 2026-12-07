@@ -7,7 +7,7 @@ import { DriveProblem, loadDriveBackup } from '../src/backup/drive/driveBackup';
 import { googleAuth } from '../src/backup/drive/googleAuth';
 import { useApp } from '../src/app/AppProvider';
 import { emergencyInfoAvailable } from '../src/profiles/emergencyInfo';
-import { FREE_CARD_LIMIT, PEOPLE_ENABLED } from '../src/config';
+import { PEOPLE_ENABLED } from '../src/config';
 import { ProblemsSettings } from '../src/diagnostics/ProblemsSettings';
 import { WidgetSettings } from '../src/widget/WidgetSettings';
 import { authenticate, deviceLockAvailable } from '../src/security/deviceAuth';
@@ -35,7 +35,6 @@ export default function SettingsScreen() {
   const {
     services,
     cards,
-    unlocked,
     appLock,
     setAppLock,
     cardBrightness,
@@ -93,16 +92,10 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
-        <Section title={strings.settings.purchases}>
-          <Text style={[styles.body, { color: theme.text }]}>
-            {unlocked ? strings.settings.unlocked : strings.settings.freeUsage(cards.length, FREE_CARD_LIMIT)}
-          </Text>
-          <Button
-            variant="secondary"
-            label={unlocked ? strings.settings.restore : strings.settings.unlock}
-            onPress={() => router.push('/paywall')}
-            testID="manage-purchases"
-          />
+        <Section title={strings.tip.title}>
+          <Text style={[styles.body, { color: theme.text }]}>{strings.tip.body}</Text>
+          <Button variant="secondary" label={strings.tip.title}
+            onPress={() => router.push('/tip')} testID="open-tip" />
         </Section>
         <Section icon="lock" title={strings.settings.security}>
           <SwitchRow

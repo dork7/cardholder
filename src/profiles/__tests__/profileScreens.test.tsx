@@ -6,7 +6,6 @@ import ProfileQr from '../../../app/profile/qr';
 import PeopleScreen from '../../../app/people';
 import { useShowcaseAdd } from '../../showcase/ShowcaseActions';
 import { Card, Person } from '../../cards/types';
-import { FREE_CARD_LIMIT } from '../../config';
 import { strings } from '../../strings';
 import { ProfileDetails } from '../profile';
 
@@ -259,13 +258,12 @@ describe('profile form', () => {
     await waitFor(() => expect(mockCreate.mock.calls[0][0]).toMatchObject({ spaceId: 'family', personId: 'sara' }));
   });
 
-  test('at the free limit, saving a new profile opens the paywall', async () => {
-    mockCards = Array.from({ length: FREE_CARD_LIMIT }, (_, i) => makeCard({ id: `c${i}` }));
+  test('saving a new profile works after ten documents', async () => {
+    mockCards = Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}` }));
     mockParams = { id: 'new', person: 'sara' };
     await render(<ProfileForm />);
     await save();
-    expect(mockPush).toHaveBeenCalledWith('/paywall');
-    expect(mockCreate).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
   });
 
   test('editing reopens the saved details unchanged and redraws the picture on save', async () => {
@@ -405,12 +403,12 @@ describe('entry points', () => {
     expect(mockPush).toHaveBeenCalledWith('/profile/new?space=family');
   });
 
-  test('Add profile at the free limit opens the paywall', async () => {
-    mockCards = Array.from({ length: FREE_CARD_LIMIT }, (_, i) => makeCard({ id: `c${i}` }));
+  test('Add profile after ten documents opens the profile form', async () => {
+    mockCards = Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}` }));
     await render(<AddSheet />);
     await act(async () => {});
     await fireEvent.press(screen.getByTestId('showcase-add-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/paywall');
+    expect(mockPush).toHaveBeenCalledWith('/profile/new');
   });
 
   test('People offers Create profile, or Open profile for a Person who has one', async () => {

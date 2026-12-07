@@ -8,7 +8,6 @@ import { canReadText, readPhotoText } from '../analysis/readPhoto';
 import { readUnreadCards } from '../cards/readBackfill';
 import { Card, Folder, Person } from '../cards/types';
 import { secureVault } from '../crypto/secureVault';
-import { isUnlocked } from '../purchases/entitlement';
 import { syncReminders } from '../reminders/scheduler';
 import { loadAppLock, saveAppLock } from '../security/appLock';
 import { syncShortcuts } from '../shortcuts/quickActions';
@@ -42,7 +41,6 @@ export interface AppContextValue {
   folders: Folder[];
   people: Person[];
   spaces: CustomSpace[];
-  unlocked: boolean;
   refresh(): Promise<void>;
   pdfBackfill: { done: number; total: number } | null;
   stopPdfBackfill(): void;
@@ -75,15 +73,14 @@ const purgeRecentlyDeleted = (services: Services): Promise<number> =>
   });
 
 async function readSnapshot(services: Services): Promise<AppSnapshot> {
-  const [cards, folders, people, unlocked, notes, spaces] = await Promise.all([
+  const [cards, folders, people, notes, spaces] = await Promise.all([
     services.store.list(),
     services.store.listFolders(),
     services.store.listPeople(),
-    isUnlocked(services.settings),
     services.notes.list(),
     services.store.spaces.list(),
   ]);
-  return { cards, folders, people, unlocked, notes, spaces };
+  return { cards, folders, people, notes, spaces };
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -93,7 +90,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [spaces, setSpaces] = useState<CustomSpace[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
-  const [unlocked, setUnlocked] = useState(false);
   const [openImportOnReady, setOpenImportOnReady] = useState(false);
   const [appearance, setAppearanceState] = useState<AppearancePref>('system');
   const [appLock, setAppLockState] = useState(false);
@@ -120,7 +116,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setFolders(snapshot.folders);
         setPeople(snapshot.people);
         setSpaces(snapshot.spaces);
-        setUnlocked(snapshot.unlocked);
       },
       // Shortcuts follow the cards too; a failure there must not stop reminders being scheduled.
       syncReminders: async (cards, notes, people) => {
@@ -286,7 +281,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
             folders,
             people,
             spaces,
-            unlocked,
             refresh,
             pdfBackfill,
             stopPdfBackfill,
@@ -310,7 +304,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       folders,
       people,
       spaces,
-      unlocked,
       refresh,
       pdfBackfill,
       stopPdfBackfill,

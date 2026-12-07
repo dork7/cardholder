@@ -2,7 +2,7 @@ import { SqlDb } from './sqlDb';
 
 export type SettingKey =
   | 'keyCheck'
-  | 'unlocked'
+  | 'unlocked' // Legacy purchase setting, ignored by current app.
   | 'lastExportAt'
   | 'autoBackup'
   | 'autoBackupError'

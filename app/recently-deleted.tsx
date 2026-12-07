@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
@@ -6,7 +6,6 @@ import { displayName } from '../src/cards/display';
 import { daysLeft } from '../src/cards/recentlyDeleted';
 import { DeletedCard } from '../src/cards/types';
 import { useCardImage } from '../src/hooks/useCardImage';
-import { canAddCard } from '../src/purchases/limits';
 import { strings } from '../src/strings';
 import { Button } from '../src/ui/Button';
 import { showError } from '../src/ui/errorAlert';
@@ -20,10 +19,9 @@ import { TYPE, useTheme } from '../src/ui/theme';
 const THUMB_W = 64;
 
 // Deleted documents waiting to be erased, most recently deleted first. Restore puts one back exactly as
-// it was; it counts toward the free limit again, so at the limit it leads to the upgrade screen instead.
+// it was.
 export default function RecentlyDeletedScreen() {
-  const { services, cards, unlocked, refresh } = useApp();
-  const router = useRouter();
+  const { services, refresh } = useApp();
   const theme = useTheme();
   const [deleted, setDeleted] = useState<DeletedCard[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,10 +43,6 @@ export default function RecentlyDeletedScreen() {
 
   const restore = async (card: DeletedCard) => {
     if (busy) return;
-    if (!canAddCard(cards.length, unlocked)) {
-      router.push('/paywall');
-      return;
-    }
     setBusy(true);
     try {
       await services.store.restore(card.id);

@@ -11,7 +11,7 @@ import {
   removeReadSide,
 } from '../editForm';
 
-const free = { existing: null, cardCount: 0, unlocked: false };
+const free = { existing: null };
 
 test('a new card needs a front photo but no name', () => {
   expect(planSave(draftFor(null), free)).toEqual({ kind: 'invalid', errors: ['front-required'] });
@@ -30,15 +30,14 @@ test('a valid new card within the free limit is created', () => {
   });
 });
 
-test('a new card at the free limit goes to the paywall', () => {
+test('new documents can be created after ten', () => {
   const draft = { ...draftFor(null), name: 'Eleventh', front: frontImage('f') };
-  expect(planSave(draft, { existing: null, cardCount: 10, unlocked: false })).toEqual({ kind: 'limit-reached' });
-  expect(planSave(draft, { existing: null, cardCount: 10, unlocked: true }).kind).toBe('create');
+  expect(planSave(draft, { existing: null }).kind).toBe('create');
 });
 
 test('editing is never limited and sends no image changes when none were made', () => {
   const card = makeCard({ id: 'c9', name: 'Old', tags: ['Membership'], hasBack: true, backAspect: 1.5 });
-  const plan = planSave({ ...draftFor(card), name: 'New' }, { existing: card, cardCount: 12, unlocked: false });
+  const plan = planSave({ ...draftFor(card), name: 'New' }, { existing: card });
   expect(plan).toEqual({
     kind: 'update',
     id: 'c9',
@@ -50,7 +49,7 @@ test('editing is never limited and sends no image changes when none were made', 
 
 test('removing the back, and replacing it', () => {
   const card = makeCard({ hasBack: true, backAspect: 1.5 });
-  const ctx = { existing: card, cardCount: 1, unlocked: false };
+  const ctx = { existing: card };
   expect(planSave({ ...draftFor(card), removeBack: true }, ctx)).toMatchObject({ changes: { back: null } });
   const back = image('new-back');
   expect(planSave({ ...draftFor(card), removeBack: true, back }, ctx)).toMatchObject({ changes: { back } });
@@ -59,7 +58,7 @@ test('removing the back, and replacing it', () => {
 test('a new front photo is sent on edit', () => {
   const card = makeCard();
   const front = frontImage('new');
-  expect(planSave({ ...draftFor(card), front }, { existing: card, cardCount: 1, unlocked: false })).toMatchObject({
+  expect(planSave({ ...draftFor(card), front }, { existing: card })).toMatchObject({
     changes: { front },
   });
 });
@@ -170,7 +169,7 @@ describe('text read off the card, for search', () => {
     const card = makeCard({ hasBack: true, readText: { front: 'F', back: 'OLD' } });
     const replaced = editField(formFor(card), { back: image('new-back') });
     const removed = removeReadSide(replaced, 'back');
-    const ctx = { existing: card, cardCount: 1, unlocked: false };
+    const ctx = { existing: card };
     expect(planSave({ ...removed.draft, back: null, removeBack: true }, ctx)).toMatchObject({
       fields: { readText: { front: 'F', back: '' } },
       changes: { back: null },
@@ -179,7 +178,7 @@ describe('text read off the card, for search', () => {
 
   test('a front-only card never read is saved once its photo is read', () => {
     const card = makeCard({ hasBack: false, readText: null });
-    const ctx = { existing: card, cardCount: 1, unlocked: false };
+    const ctx = { existing: card };
     expect(planSave(formFor(card).draft, ctx)).toMatchObject({ fields: { readText: null } });
     expect(planSave(applyReadText(formFor(card), 'front', 'FRONT').draft, ctx)).toMatchObject({
       fields: { readText: { front: 'FRONT', back: '' } },
@@ -190,7 +189,7 @@ describe('text read off the card, for search', () => {
     const card = makeCard({ hasBack: true, readText: null });
     let form = editField(formFor(card), { back: image('new-back') });
     form = applyReadText(form, 'back', 'BACK');
-    const ctx = { existing: card, cardCount: 1, unlocked: false };
+    const ctx = { existing: card };
     expect(planSave(form.draft, ctx)).toMatchObject({ fields: { readText: null } });
     form = applyReadText(editField(form, { front: frontImage('new-front') }), 'front', 'FRONT');
     expect(planSave(form.draft, ctx)).toMatchObject({ fields: { readText: { front: 'FRONT', back: 'BACK' } } });
@@ -198,7 +197,7 @@ describe('text read off the card, for search', () => {
 
   test("a new photo's text replaces the old one only once it's read; saved before that, the card is unread", () => {
     const card = makeCard({ readText: { front: 'OLD', back: '' } });
-    const ctx = { existing: card, cardCount: 1, unlocked: false };
+    const ctx = { existing: card };
     const form = editField(formFor(card), { front: frontImage('new') });
     expect(form.draft.readText).toEqual({ front: '', back: '' });
     expect(planSave(form.draft, ctx)).toMatchObject({ fields: { readText: null } });
@@ -223,7 +222,7 @@ describe('text read off the card, for search', () => {
 
 test('reminder days are saved as a number; a cleared field means the default; a bad value blocks the save only while there is an expiry date', () => {
   const existing = makeCard({ id: 'c1', expiresOn: '2027-01-01' });
-  const ctx = { existing, cardCount: 1, unlocked: false };
+  const ctx = { existing };
   const ok = planSave({ ...draftFor(existing), remindDaysBefore: '30' }, ctx);
   expect(ok).toMatchObject({ kind: 'update', fields: { remindDaysBefore: 30 } });
   expect(planSave({ ...draftFor(existing), remindDaysBefore: '' }, ctx)).toMatchObject({ kind: 'update', fields: { remindDaysBefore: 14 } });

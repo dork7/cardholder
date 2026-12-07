@@ -12,7 +12,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const snapshot = (cards: Card[], unlocked = false): AppSnapshot => ({ cards, notes: [], folders: [], people: [], spaces: [], unlocked });
+const snapshot = (cards: Card[]): AppSnapshot => ({ cards, notes: [], folders: [], people: [], spaces: [] });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setup() {
@@ -47,14 +47,13 @@ test('an older, slower refresh never overwrites a newer one', async () => {
   const first = coordinator.load(() => older.promise);
   const second = coordinator.load(() => newer.promise);
 
-  newer.resolve(snapshot([makeCard({ id: 'new' })], true));
+  newer.resolve(snapshot([makeCard({ id: 'new' })]));
   expect(await second).toBe(true);
-  older.resolve(snapshot([makeCard({ id: 'old' })], false));
+  older.resolve(snapshot([makeCard({ id: 'old' })]));
   expect(await first).toBe(false);
 
   expect(applied).toHaveLength(1);
   expect(applied[0].cards.map((c) => c.id)).toEqual(['new']);
-  expect(applied[0].unlocked).toBe(true);
 });
 
 test('reminder syncs never overlap and the last one uses the newest cards', async () => {
