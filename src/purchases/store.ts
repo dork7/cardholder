@@ -28,6 +28,7 @@ export function createTips(loadStore: () => Promise<PurchaseStore>) {
   let connection: Promise<PurchaseStore> | null = null;
   let subscriptions: { remove(): void }[] = [];
   let closed = false;
+  let requested: TipProductId | null = null;
   const handling = new Map<string, Promise<void>>();
   const finished = new Set<string>();
 
@@ -38,11 +39,16 @@ export function createTips(loadStore: () => Promise<PurchaseStore>) {
   };
   const errorCode = (error: unknown) =>
     typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
+  const reportPurchase = (productId: string, message: TipMessage) => {
+    if (requested && requested !== productId) return;
+    requested = null;
+    update({ busy: false, message });
+  };
 
   const complete = async (purchase: Purchase, api: PurchaseStore) => {
     if (!tipIds.has(purchase.productId)) return;
     if (purchase.purchaseState === 'pending') {
-      update({ busy: false, message: 'pending' });
+      reportPurchase(purchase.productId, 'pending');
       return;
     }
     if (purchase.purchaseState !== 'purchased' || (purchase.storeId === 'play' && !purchase.purchaseToken)) return;
@@ -54,7 +60,7 @@ export function createTips(loadStore: () => Promise<PurchaseStore>) {
     // Finishing consumes the one-time product. No local entitlement or receipt is stored.
     await api.finishTransaction({ purchase, isConsumable: true });
     finished.add(purchase.purchaseToken ?? purchase.id);
-    update({ busy: false, message: 'thank-you' });
+    reportPurchase(purchase.productId, 'thank-you');
   };
 
   const handle = (purchase: Purchase, api: PurchaseStore): Promise<void> => {
@@ -76,9 +82,10 @@ export function createTips(loadStore: () => Promise<PurchaseStore>) {
       store = api;
       subscriptions = [
         api.purchaseUpdatedListener((purchase) => {
-          void handle(purchase, api).catch(() => update({ busy: false, message: 'finishing-failed' }));
+          void handle(purchase, api).catch(() => reportPurchase(purchase.productId, 'finishing-failed'));
         }),
         api.purchaseErrorListener((error) => {
+          requested = null;
           update({ busy: false, message: errorCode(error) === 'user-cancelled' ? null
             : errorCode(error) === 'pending' || errorCode(error) === 'deferred-payment' ? 'pending' : 'failed' });
         }),
@@ -129,6 +136,7 @@ export function createTips(loadStore: () => Promise<PurchaseStore>) {
     },
     async buy(id: TipProductId) {
       if (closed || state.busy || !state.prices[id]) return;
+      requested = id;
       update({ busy: true, message: null });
       try {
         const api = await connect();
@@ -142,9 +150,12 @@ export function createTips(loadStore: () => Promise<PurchaseStore>) {
           },
         });
       } catch (error) {
-        update({ message: errorCode(error) === 'user-cancelled' ? null : 'failed' });
-      } finally {
-        update({ busy: false });
+        // A listener may have completed the purchase before the request promise rejects.
+        if (requested === id) {
+          requested = null;
+          update({ busy: false, message: errorCode(error) === 'user-cancelled' ? null
+            : errorCode(error) === 'pending' || errorCode(error) === 'deferred-payment' ? 'pending' : 'failed' });
+        }
       }
     },
     async dispose() {

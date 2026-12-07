@@ -64,6 +64,32 @@ test('a completed tip is consumed and can be purchased again', async () => {
   await s.tips.dispose();
 });
 
+test('a resolved purchase request keeps the buttons busy until the store reports completion', async () => {
+  const s = setup();
+  await s.tips.open();
+  await s.tips.buy('tip_small'); // requestPurchase resolves before the purchase event.
+  expect(s.tips.getSnapshot().busy).toBe(true);
+  await s.tips.buy('tip_medium');
+  expect(s.api.requestPurchase).toHaveBeenCalledTimes(1);
+  s.emit(purchase());
+  await flush();
+  expect(s.tips.getSnapshot()).toMatchObject({ busy: false, message: 'thank-you' });
+  await s.tips.buy('tip_medium');
+  expect(s.api.requestPurchase).toHaveBeenCalledTimes(2);
+  await s.tips.dispose();
+});
+
+test('a request that rejects as cancelled clears busy without a message', async () => {
+  const s = setup();
+  await s.tips.open();
+  s.api.requestPurchase.mockRejectedValueOnce({ code: 'user-cancelled' });
+  await s.tips.buy('tip_small');
+  expect(s.tips.getSnapshot()).toMatchObject({ busy: false, message: null });
+  await s.tips.buy('tip_small');
+  expect(s.api.requestPurchase).toHaveBeenCalledTimes(2);
+  await s.tips.dispose();
+});
+
 test('cancellation is silent and a later tip still works', async () => {
   const s = setup();
   await s.tips.open();
