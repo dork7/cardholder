@@ -1,0 +1,24 @@
+# Google Drive backup device test (#165, #134)
+
+Tested commit `28312ed` on `Pixel_9_Pro` (`emulator-5554`, Google Play image) in branch `dork7/drive-device-test`. Used the emulator’s signed-in Google account and a synthetic three-page contract PDF. Used Doc Keeper’s **Restore from Google Drive** list to verify which backups were visible in Drive.
+
+`npm ci` completed and `patch-package` applied `expo-share-intent@9.0.0`. `apksigner` verified the debug APK with the registered debug certificate (`5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`). Metro stayed up through the debug cases. A debug launch during setup displayed “Unable to load script” after clearing app data. Relaunching with Expo’s bundle URL recovered. The setup capture and log are `shots/debug-app-start.png` and `crash-debug-metro-bootstrap.txt`.
+
+The local release build used Expo prebuild, `configure-android-release-signing.js`, and `assembleRelease -PreactNativeArchitectures=arm64-v8a`. `apksigner` verified the release certificate (`86:69:14:7E:C1:77:12:C3:6B:64:2A:F3:EA:99:09:84:90:98:CF:3D`), and the signed APK was installed after uninstalling debug. Removed the temporary `android/app/release.jks` copy. The APK was built locally for this test.
+
+The local evidence root is `.e2e-runs/20261207-2149-drive/`. Screenshot paths below are relative to that root.
+
+| Build | Case | Result | Evidence | Screenshots |
+| --- | --- | --- | --- | --- |
+| Debug | G-01 | Pass | A six-character passphrase was refused with “For Google Drive, use at least 12 characters.” Google showed the account chooser and the `drive.file` consent screen. **Continue** led to the first-upload confirmation and `drive-status` named the selected account. | `shots/G-01-before.png`, `shots/G-01-short-refused.png`, `shots/G-01-account.png`, `shots/G-01-google-screen.png`, `shots/G-01-uploaded.png`, `shots/G-01-status.png` |
+| Debug | G-07 | Pass | Uninstalled and reinstalled the same APK. Import listed the backup, accepted the passphrase, and reported “Added 1 document and 0 notes.” The test contract appeared in Personal. | `shots/G-07-fresh.png`, `shots/G-07-list.png`, `shots/G-07-added.png`, `shots/G-07-restored.png` |
+| Debug | G-08 | Pass after retry | **Keep backups in Drive** switched backup off. Restore first showed a connection error. A retry presented renewed Google consent and then listed two backups. | `shots/G-08-choice.png`, `shots/G-08-off.png`, `shots/G-08-restore-error.png`, `shots/G-08-restore-consent.png`, `shots/G-08-retained.png` |
+| Debug | G-09 | Fail | **Delete them from Drive** switched backup off. After retry and renewed consent, the same two file IDs from G-08 were still listed. The newest setup’s backup was absent. | `shots/G-09-choice.png`, `shots/G-09-off.png`, `shots/G-09-restore-first.png`, `shots/G-09-restore-consent.png`, `shots/G-09-final-list.png` |
+| Signed release | G-01 | Pass | The six-character passphrase was refused. Google showed the account chooser and reused existing consent. The app confirmed its first upload and named the account. Restore listed a third file alongside the two debug backups. | `release/shots/G-01-before.png`, `release/shots/G-01-short-refused.png`, `release/shots/G-01-account.png`, `release/shots/G-01-uploaded.png`, `release/shots/G-01-status.png`, `release/shots/G-01-drive-list.png` |
+| Signed release | G-09 | Fail | Delete switched backup off. Restore reported the same initial connection error, then showed fresh consent on retry. The list went from three files to the same two debug file IDs, confirming removal of the release backup. | `release/shots/G-09-choice.png`, `release/shots/G-09-off.png`, `release/shots/G-09-restore-first.png`, `release/shots/G-09-restore-consent.png`, `release/shots/G-09-final-list.png` |
+
+## Findings
+
+- G-09 expected an empty list. [ADR-0010](../adr/0010-automatic-backup-to-the-users-own-google-drive.md) scopes deletion to the current setup. Each enable starts with an empty local file list in `src/backup/drive/driveBackup.ts:159` and Delete removes only the IDs in that list at `src/backup/drive/driveBackup.ts:188`. Restore lists all `.cardholder` files in the folder at `src/backup/drive/driveBackup.ts:220`.
+- Immediately after Keep and Delete, Restore showed “Couldn't reach your Google Drive. Check your connection and try again.” Renewed consent worked on retry. The behavior is consistent with revocation at `src/backup/drive/driveBackup.ts:197` and the restore token retry at `src/backup/drive/driveBackup.ts:210`, where only the first authorization attempt can show consent. The generic UI error comes from `app/import.tsx:114`.
+- Two test backups created during the debug run remain visible in the account’s Drive restore list. The owner can remove those two test files from **Doc Keeper Backups** in Drive. The remaining real-phone and other device cases in #134 are outside this emulator run.
