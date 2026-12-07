@@ -1,0 +1,6 @@
+# Issue #135 payment card implementation
+
+Branch: codex/issue-135-payment-cards. Worktree: payment-cards-135-impl. Brief: implement rule-based payment card OCR suggestions, encrypted card fields, masked display and deliberate reveal, expiry, safe last-four-only search, full-PAN hash duplicate detection, and no CVV capture or storage. Bank and currency remain editable with suggestions. Run unit tests and typecheck; no E2E. Push and open PR, do not merge.
+
+codex: Created isolated worktree from fetched origin/main and read issue #135, design, and current card analysis and storage paths.
+codex: Implemented payment card OCR, sealed fields, masked reveal, safe search and Markdown, duplicate hash, and focused tests. Running full project verification and preparing the PR; no emulator run.

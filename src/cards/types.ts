@@ -1,7 +1,9 @@
 import type { ProfileDetails } from '../profiles/profile';
 import { SpaceId } from '../spaces/spaces';
+import type { PaymentCardDetails } from '../analysis/paymentCard';
 
 export interface CardFields {
+  paymentCard?: PaymentCardDetails; // sealed with the payload; absent for other documents
   spaceId?: SpaceId; // absent in older records, which belong to Personal
   name: string; // '' when the card has no name
   expiresOn: string | null; // YYYY-MM-DD, local calendar day

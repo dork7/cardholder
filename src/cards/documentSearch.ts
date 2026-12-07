@@ -16,7 +16,8 @@ function matches(text: string, query: string): boolean {
 
 // The title phase is immediate, so the list responds as the person types.
 export function searchDocumentTitles(cards: readonly Card[], query: string): Card[] {
-  return cards.filter((card) => matches(displayName(card), query));
+  return cards.filter((card) => matches(displayName(card), query) ||
+    (card.paymentCard !== undefined && card.paymentCard.number.slice(-4).includes(query.trim())));
 }
 
 // Details (.md) are generated from encrypted records, not persisted as readable files. Search the

@@ -157,6 +157,7 @@ export function createCardStore({
   const seal = (card: Card): Uint8Array => {
     const payload: Payload = {
       name: card.name,
+      ...(card.paymentCard && { paymentCard: card.paymentCard }),
       ...(card.spaceId !== undefined && { spaceId: storedSpaceId(card.spaceId) }),
       expiresOn: card.expiresOn,
       remindDaysBefore: card.remindDaysBefore,
@@ -166,7 +167,7 @@ export function createCardStore({
       frontAspect: card.frontAspect,
       backAspect: card.backAspect,
       pdf: card.pdf,
-      readText: card.readText,
+      readText: card.paymentCard ? null : card.readText,
       vertical: card.vertical,
       blurPreview: card.blurPreview,
       ...(card.profile && { profile: card.profile }),
@@ -181,6 +182,7 @@ export function createCardStore({
     // from before categories became tags, which is read as the card's first tag.
     return {
       name: payload.name,
+      ...(payload.paymentCard && { paymentCard: payload.paymentCard }),
       ...(payload.spaceId !== undefined && { spaceId: storedSpaceId(payload.spaceId) }),
       expiresOn: profile ? null : payload.expiresOn,
       remindDaysBefore: parseRemindDays(payload.remindDaysBefore) ?? DEFAULT_REMIND_DAYS, // cards saved before the setting
@@ -190,7 +192,7 @@ export function createCardStore({
       frontAspect: payload.frontAspect,
       backAspect: payload.backAspect,
       pdf: isCardPdf(payload.pdf) ? payload.pdf : null,
-      readText: toCardText(payload.readText), // null for cards saved before text was kept
+      readText: payload.paymentCard ? null : toCardText(payload.readText), // payment OCR may contain CVV or PAN
       blurPreview: payload.blurPreview === true,
       vertical: typeof payload.vertical === 'boolean' ? payload.vertical : looksVertical(payload.frontAspect),
       ...(profile && { profile }),
@@ -316,6 +318,7 @@ export function createCardStore({
       await writeImages(id, images);
       const card: Card = {
         ...fields,
+        readText: fields.paymentCard ? null : fields.readText,
         ...(fields.spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, fields.spaceId) }),
         expiresOn: fields.profile ? null : fields.expiresOn,
         id,
@@ -353,6 +356,8 @@ export function createCardStore({
       const next: Card = {
         ...current,
         ...updates,
+        paymentCard: fields.paymentCard,
+        readText: fields.paymentCard ? null : fields.readText,
         expiresOn: (updates.profile ?? current.profile) ? null : updates.expiresOn,
         ...(spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, spaceId) }),
         frontAspect: changes.front?.aspect ?? current.frontAspect,

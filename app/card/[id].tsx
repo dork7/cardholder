@@ -21,6 +21,7 @@ import { useCardImage } from '../../src/hooks/useCardImage';
 import { useCardPdf } from '../../src/hooks/usePdf';
 import { PdfPager } from '../../src/ui/PdfPager';
 import { displayName } from '../../src/cards/display';
+import { maskedNumber } from '../../src/analysis/paymentCard';
 import { deleteWithUndo } from '../../src/cards/deleteWithUndo';
 import { expiryLabel, expiryStatus, needsExpiryAlert } from '../../src/cards/expiry';
 import { ExpiryAlert } from '../../src/ui/ExpiryAlert';
@@ -70,6 +71,11 @@ export default function CardView() {
   const [holdHint, setHoldHint] = useState(false);
   // The photos, or the card's details and scanned text as the Markdown file it can be saved as.
   const [view, setView] = useState<'card' | 'details'>('card');
+  const [numberRevealed, setNumberRevealed] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') setNumberRevealed(false); });
+    return () => sub.remove();
+  }, []);
   const [tagging, setTagging] = useState(false);
   const [linkingNote, setLinkingNote] = useState(false);
   const [more, setMore] = useState(false);
@@ -399,6 +405,14 @@ export default function CardView() {
                 {expiryLabel(card, now)}
               </Text>
             </View>}
+            {card.paymentCard && !staff && <View style={{ gap: 8 }} testID="payment-card-fields">
+              {!!card.paymentCard.cardholder && <Text style={[styles.meta, { color: theme.text }]}>{card.paymentCard.cardholder}</Text>}
+              <Text style={[styles.meta, { color: theme.text, fontVariant: ['tabular-nums'] }]} testID="payment-card-number">
+                {numberRevealed ? card.paymentCard.number : maskedNumber(card.paymentCard.number)}
+              </Text>
+              <Button variant="secondary" label={numberRevealed ? 'Hide card number' : 'Reveal card number'}
+                onPress={() => setNumberRevealed((shown) => !shown)} testID="payment-card-reveal" />
+            </View>}
             {!!card.expiresOn && reminderPermissionDenied && <LiveText style={{ color: theme.muted }}>{strings.reminders.noAlert}</LiveText>}
             {owner && <Text style={[styles.meta, { color: theme.muted }]}>{strings.people.belongsTo(owner.name)}</Text>}
             {!staff && (
@@ -489,14 +503,14 @@ export default function CardView() {
           </Panel>
           <View style={styles.detailsActions}>
             <View style={styles.flex}>
-              <Button
+              {!card.paymentCard && <Button
                 variant="secondary"
                 label={recreating ? strings.recreate.working : strings.recreate.button}
                 accessibilityHint={strings.recreate.hint}
                 onPress={() => void recreateMarkdown()}
                 disabled={recreating}
                 testID="recreate-markdown"
-              />
+              />}
             </View>
             <View style={styles.flex}>
               <Button

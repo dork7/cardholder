@@ -1,9 +1,11 @@
+import { cardNetwork, paymentTitle, PaymentCardDetails } from '../analysis/paymentCard';
 import { DEFAULT_REMIND_DAYS, MAX_TAGS, READ_TEXT_MAX_LENGTH, TAG_MAX_LENGTH } from '../config';
 import { storedSpaceId } from '../spaces/spaces';
 import { Card, CardFields, CardImage, CardText, FrontImage, ImageChanges, NewCardImages, PdfDocument } from './types';
 import { FieldError, parseRemindDays, validateCardFields } from './validate';
 
 export interface EditDraft {
+  paymentCard?: PaymentCardDetails;
   spaceId?: CardFields['spaceId'];
   name: string;
   expiresOn: string | null;
@@ -44,6 +46,7 @@ export function hasChanges(initial: EditDraft, draft: EditDraft): boolean {
 export type FormPanel = 'photos' | 'details' | 'expiry';
 const PANEL_ORDER: FormPanel[] = ['photos', 'details', 'expiry'];
 const ERROR_PANEL: Record<SaveError, FormPanel> = {
+  'bad-card-number': 'details',
   'front-required': 'photos',
   'name-too-long': 'details',
   'bad-tags': 'details',
@@ -56,6 +59,7 @@ export function firstErrorPanel(errors: readonly SaveError[]): FormPanel | undef
 
 export function draftFor(card: Card | null): EditDraft {
   return {
+    ...(card?.paymentCard && { paymentCard: card.paymentCard }),
     ...(card?.spaceId !== undefined && { spaceId: card.spaceId }),
     name: card?.name ?? '',
     expiresOn: card?.expiresOn ?? null,
@@ -124,6 +128,7 @@ type Touchable = Suggestable;
 
 export interface FormState {
   draft: EditDraft;
+  paymentSuggested?: boolean;
   suggested: Partial<Record<Suggestable, number>>; // field → confidence of the suggestion it holds
   touched: Touchable[]; // fields the user set; suggestions leave them alone
   suggestedFrom?: Partial<Record<Suggestable, keyof CardText>>; // the picture each suggestion was read from
@@ -165,6 +170,7 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
   return {
     ...state,
     draft,
+    ...('paymentCard' in patch && { paymentSuggested: false }),
     suggested,
     touched,
     suggestedFrom,
@@ -173,13 +179,20 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
 
 export function applyAnalysis(
   state: FormState,
-  analysis: { [F in Suggestable]?: { value: EditDraft[F]; confidence: number } } & { documentKey?: string },
+  analysis: { [F in Suggestable]?: { value: EditDraft[F]; confidence: number } } & { documentKey?: string; paymentCard?: { number: { value: string }; network?: { value: string }; cardholder?: { value: string }; bank?: { value: string }; expiresOn?: { value: string } } },
   side?: keyof CardText,
 ): FormState {
   let { draft, suggested } = state;
   let suggestedFrom = state.suggestedFrom ?? {};
   // Not a field anyone sees or edits: the newest photo that names its document wins.
-  if (analysis.documentKey) draft = { ...draft, documentKey: analysis.documentKey };
+  if (analysis.documentKey && !draft.paymentCard?.number) draft = { ...draft, documentKey: analysis.documentKey };
+  if (analysis.paymentCard) {
+    const p = analysis.paymentCard;
+    const old = draft.paymentCard;
+    const paymentCard = { number: old?.number || p.number.value, network: old?.network || p.network?.value || cardNetwork(p.number.value) || '',
+      cardholder: old?.cardholder || p.cardholder?.value || '', bank: old?.bank || p.bank?.value || '', currency: old?.currency || '' };
+    draft = { ...draft, paymentCard, name: state.touched.includes('name') ? draft.name : paymentTitle(paymentCard), readText: null };
+  }
   for (const field of SUGGESTABLE) {
     const guess = analysis[field];
     if (!guess || state.touched.includes(field)) continue;
@@ -194,12 +207,13 @@ export function applyAnalysis(
     suggested = { ...suggested, [field]: guess.confidence };
     if (side) suggestedFrom = { ...suggestedFrom, [field]: side };
   }
-  return { ...state, draft, suggested, suggestedFrom };
+  return { ...state, draft, suggested, suggestedFrom, ...(analysis.paymentCard && { paymentSuggested: true }) };
 }
 
 // Keeps what was read off one side, for search. A card that was never read starts with both sides blank;
 // a side whose photo is removed is blanked (removeReadSide).
 export function applyReadText(state: FormState, side: keyof CardText, text: string): FormState {
+  if (state.draft.paymentCard) return { ...state, draft: dropUnread({ ...state.draft, readText: null }, side) };
   const draft = withSideText(state.draft, side, text.slice(0, READ_TEXT_MAX_LENGTH), { create: true });
   return { ...state, draft: dropUnread(draft, side) };
 }

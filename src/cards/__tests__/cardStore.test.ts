@@ -507,6 +507,18 @@ test('the text read off a card is sealed with it and comes back', async () => {
   expect((await store.get(card.id))?.readText).toEqual({ front: 'NEW', back: '' });
 });
 
+test('payment fields are sealed, and a payment OCR transcript is not persisted', async () => {
+  const { store, db } = await makeStore();
+  const paymentCard = { number: '4111111111111111', network: 'Visa', bank: 'HSBC', currency: 'EUR', cardholder: 'JANE SMITH' };
+  const card = await store.create(fields({ name: 'HSBC · Visa · EUR · 1111', paymentCard,
+    readText: { front: '4111111111111111 CVV 123', back: '' } }), images('payment'));
+  expect((await store.get(card.id)?.then((value) => value?.paymentCard))).toEqual(paymentCard);
+  expect((await store.get(card.id))?.readText).toBeNull();
+  const row = await db.getFirstAsync<{ payload: Uint8Array }>('SELECT payload FROM cards WHERE id = ?', [card.id]);
+  expect(Buffer.from(row!.payload).toString('latin1')).not.toContain(paymentCard.number);
+  expect(Buffer.from(row!.payload).toString('latin1')).not.toContain('CVV 123');
+});
+
 test('all PDF page text is sealed with the document', async () => {
   const { store } = await makeStore();
   const pages = ['Cover', 'Terms', 'Renewal code Z8Q4'];
