@@ -9,6 +9,7 @@ import { BackupError, BackupSnapshot, decodeBackup, looksLikeBackup } from '../s
 import { applySnapshot, findRestoreConflicts, RestoreConflict } from '../src/backup/backupService';
 import { recordExport } from '../src/backup/lastExport';
 import { DriveError, DriveFile } from '../src/backup/drive/driveApi';
+import { ReadableRestore, ReadableTree } from '../src/backup/drive/readableRestore';
 import { canRestoreFromDrive, driveRestore } from '../src/backup/drive/driveConnect';
 import { strings } from '../src/strings';
 import { formatDate } from '../src/time/dates';
@@ -22,9 +23,12 @@ import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 
 type Step =
   | { kind: 'pick' }
-  | { kind: 'drive'; files: DriveFile[] | null } // null while the list loads
+  | { kind: 'drive'; files: DriveFile[] | null; readable: ReadableTree | null } // files null while the list loads
   | { kind: 'unlock'; fileName: string; bytes: Uint8Array }
-  | { kind: 'choose'; snapshot: BackupSnapshot; conflicts: RestoreConflict[] };
+  | { kind: 'choose'; snapshot: BackupSnapshot; conflicts: RestoreConflict[]; skipped: Skipped };
+
+// What a readable Drive restore couldn't read (#183); nothing for a .cardholder file.
+type Skipped = ReadableRestore['skipped'] | null;
 
 export default function ImportScreen() {
   const { services, refresh } = useApp();
@@ -70,7 +74,7 @@ export default function ImportScreen() {
     }
   };
 
-  const restore = async (snapshot: BackupSnapshot, replacements: ReadonlySet<string>) => {
+  const restore = async (snapshot: BackupSnapshot, replacements: ReadonlySet<string>, skipped: Skipped) => {
     try {
       await clearEmergencyChoices(services.settings);
       const result = await applySnapshot(services.store, snapshot, replacements, services.notes);
@@ -79,7 +83,10 @@ export default function ImportScreen() {
         await recordExport(services.settings, snapshot.exportedAt);
       }
       await refresh();
-      Alert.alert(strings.import.done(result.added, result.skipped, result.notesAdded, result.notesSkipped));
+      const done = strings.import.done(result.added, result.skipped, result.notesAdded, result.notesSkipped);
+      const notRead = skippedMessage(skipped);
+      if (notRead) Alert.alert(done, notRead);
+      else Alert.alert(done);
       // Nothing to pop when Import is the only screen (a backup opened from outside the app).
       if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
@@ -105,10 +112,13 @@ export default function ImportScreen() {
   // Restore from Google Drive (ADR-0010): the account chooser, then the backups in its folder.
   const openDrive = async () => {
     setError(null);
-    setStep({ kind: 'drive', files: null });
-    drive.current = driveRestore();
+    setStep({ kind: 'drive', files: null, readable: null });
+    const source = driveRestore();
+    drive.current = source;
     try {
-      setStep({ kind: 'drive', files: await drive.current.listBackups() });
+      // The encrypted files and the readable folder tree, whichever this account has.
+      const files = await source.listBackups();
+      setStep({ kind: 'drive', files, readable: await source.listReadable() });
     } catch (e) {
       setStep({ kind: 'pick' });
       if (e instanceof DriveError && e.kind === 'cancelled') return;
@@ -130,19 +140,43 @@ export default function ImportScreen() {
     });
   };
 
+  // The readable folders: no passphrase, straight to the usual conflicts and restore.
+  const pickReadable = (tree: ReadableTree) => {
+    const source = drive.current;
+    if (!source) return;
+    return run(async () => {
+      let read: ReadableRestore;
+      try {
+        read = await source.readReadable(tree);
+      } catch (e) {
+        setError(e instanceof BackupError ? strings.import.errors[e.code] : driveFailure(e));
+        return;
+      }
+      try {
+        await proceed(read.snapshot, read.skipped);
+      } catch {
+        setError(strings.import.failed);
+      }
+    });
+  };
+
+  // A checked snapshot: ask about items already on the phone, or restore straight away.
+  const proceed = async (snapshot: BackupSnapshot, skipped: Skipped) => {
+    const conflicts = await findRestoreConflicts(services.store, snapshot, services.notes);
+    if (conflicts.length) {
+      setPassphrase('');
+      setSelected(new Set());
+      setStep({ kind: 'choose', snapshot, conflicts, skipped });
+    } else {
+      await restore(snapshot, new Set(), skipped);
+    }
+  };
+
   const unlock = () => {
     if (step.kind !== 'unlock' || passphrase.length === 0) return;
     return run(async () => {
       try {
-        const snapshot = await decodeBackup(step.bytes, passphrase);
-        const conflicts = await findRestoreConflicts(services.store, snapshot, services.notes);
-        if (conflicts.length) {
-          setPassphrase('');
-          setSelected(new Set());
-          setStep({ kind: 'choose', snapshot, conflicts });
-        } else {
-          await restore(snapshot, new Set());
-        }
+        await proceed(await decodeBackup(step.bytes, passphrase), null);
       } catch (e) {
         setError(e instanceof BackupError ? strings.import.errors[e.code] : strings.import.failed);
       }
@@ -155,6 +189,8 @@ export default function ImportScreen() {
     else next.add(key);
     return next;
   });
+
+  const readable = step.kind === 'drive' ? step.readable : null;
 
   const busyRow = (
     <View style={styles.busy}>
@@ -181,7 +217,10 @@ export default function ImportScreen() {
               </View>
             ) : (
               <>
-                {step.files.length === 0 && <Text style={[styles.body, { color: theme.text }]}>{strings.driveBackup.restoreNone}</Text>}
+                {step.files.length === 0 && !step.readable &&
+                  <Text style={[styles.body, { color: theme.text }]}>{strings.driveBackup.restoreNone}</Text>}
+                {readable && <Button variant="secondary" label={strings.driveBackup.restoreReadable(readable.documents)}
+                  onPress={() => pickReadable(readable)} testID="import-drive-readable" />}
                 {step.files.map((file) => (
                   <Button key={file.id} variant="secondary" label={driveLabel(file)} onPress={() => pickDriveFile(file)} testID={`import-drive-${file.id}`} />
                 ))}
@@ -226,6 +265,8 @@ export default function ImportScreen() {
                 busyRow
               ) : (
                 <>
+                  {skippedMessage(step.skipped) &&
+                    <Text style={[styles.body, { color: theme.danger }]} testID="import-skipped">{skippedMessage(step.skipped)}</Text>}
                   <Text style={[styles.body, { color: theme.text }]}>{strings.import.conflictHint}</Text>
                   <Button variant="secondary" label={strings.import.replaceAll} onPress={() => setSelected(new Set(step.conflicts.map(({ key }) => key)))} />
                   {step.conflicts.map(({ key, kind, currentName, backupName }) => (
@@ -241,7 +282,7 @@ export default function ImportScreen() {
                   ))}
                   {selected.size > 0 && <Text style={[styles.body, { color: theme.danger }]}>{strings.import.replacementWarning(selected.size)}</Text>}
                   <Button variant="secondary" label={strings.common.cancel} onPress={() => setStep({ kind: 'pick' })} />
-                  <Button label={strings.import.restore} onPress={() => run(() => restore(step.snapshot, selected))} />
+                  <Button label={strings.import.restore} onPress={() => run(() => restore(step.snapshot, selected, step.skipped))} />
                 </>
               )}
             </>
@@ -261,6 +302,10 @@ export default function ImportScreen() {
 // Auth refusals ask the user to allow access; everything else blames the connection.
 const driveFailure = (e: unknown) =>
   e instanceof DriveError && e.kind === 'auth' ? strings.driveBackup.restoreAuthFailed : strings.driveBackup.restoreFailed;
+
+const skippedMessage = (skipped: Skipped) =>
+  skipped && skipped.documents.length + skipped.notes.length > 0 ? strings.driveBackup.restoreSkipped(
+    skipped.documents.length, skipped.documents.join(', '), skipped.notes.length, skipped.notes.join(', ')) : null;
 
 const driveLabel = (file: DriveFile) =>
   strings.driveBackup.restoreItem(formatDate(Date.parse(file.createdTime)), `${Math.max(0.1, file.size / 1_048_576).toFixed(1)} MB`);

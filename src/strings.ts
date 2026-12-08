@@ -704,6 +704,12 @@ export const strings = {
     restoreFailed: "Couldn't reach your Google Drive. Check your connection and try again.",
     restoreAuthFailed: "Google didn't give Doc Keeper access to Drive. Try again and allow access.",
     restoreItem: (date: string, size: string) => `${date} · ${size}`,
+    restoreReadable: (documents: number) => `Readable folders (${documents} ${plural(documents, 'document', 'documents')})`,
+    // Names are joined with ", " by the caller.
+    restoreSkipped: (documents: number, documentNames: string, notes: number, noteNames: string) => [
+      ...(documents ? [`Couldn't restore ${documents} ${plural(documents, 'document', 'documents')}: ${documentNames}.`] : []),
+      ...(notes ? [`Couldn't restore ${notes} ${plural(notes, 'note', 'notes')}: ${noteNames}.`] : []),
+    ].join(' '),
   },
   export: {
     title: 'Export backup',

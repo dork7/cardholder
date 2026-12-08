@@ -138,10 +138,12 @@ const ROLES = ['pdf', 'front', 'back', 'profilePhoto'] as const;
 const iso = (ms: number) => new Date(ms).toISOString();
 
 // YAML front matter (every value is JSON, which YAML reads as is), then the title as a heading and
-// the text. The title is in the front matter too, so an untitled note round-trips.
-export function noteMarkdown(note: Note): string {
+// the text. The title is in the front matter too, so an untitled note round-trips. `space` is the
+// note's Space in details.json's shape, so restore can rebuild a custom Space that has only notes.
+export function noteMarkdown(note: Note, space: Space): string {
   const meta: [string, unknown][] = [
     ['id', note.id], ['title', note.title], ['tags', note.tags], ['documentId', note.documentId], ['pinned', note.pinned],
+    ['space', 'color' in space ? { id: space.id, name: space.name, color: space.color } : { id: space.id, name: space.name }],
     ...(note.reminderAt !== undefined ? [['reminderAt', iso(note.reminderAt)] as [string, unknown]] : []),
     ...(note.draft ? [['draft', true] as [string, unknown]] : []),
     ['createdAt', iso(note.createdAt)], ['updatedAt', iso(note.updatedAt)],
@@ -363,7 +365,7 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
       // A fresh Notes folder means the old one, with this Space's note files, is gone.
       const recorded = made.fresh && state.notes[note.id]?.spaceId === space.id ? undefined : state.notes[note.id];
       const moved = !!recorded && recorded.spaceId !== space.id;
-      await file(recorded, made.id, `${names.get(note)}.md`, utf8.encode(noteMarkdown(note)), moved, async (mirrored) => {
+      await file(recorded, made.id, `${names.get(note)}.md`, utf8.encode(noteMarkdown(note, space)), moved, async (mirrored) => {
         state.notes[note.id] = { ...mirrored, spaceId: space.id };
         await saved();
       });

@@ -9,6 +9,7 @@ import { recordExport } from '../lastExport';
 import { DriveClient, DriveError, DriveFile } from './driveApi';
 import { GoogleAuth } from './googleAuth';
 import { emptyMirror, isMirrorState, mirrorLibrary, MirrorState } from './readableMirror';
+import { ReadDeps, readReadableTree, ReadableTree, scanReadableTree } from './readableRestore';
 
 // Automatic backup to the user's own Google Drive (ADR-0010). The same passphrase-encrypted file as
 // the folder backup, uploaded to a visible "Doc Keeper Backups" folder. Runs on the shared background
@@ -232,8 +233,9 @@ export function createDriveBackup(deps: Dependencies) {
   };
 }
 
-// Restoring on a new phone: no setup needed, only the account chooser.
-export function createDriveRestore(deps: Pick<Dependencies, 'auth' | 'connect'>) {
+// Restoring on a new phone: no setup needed, only the account chooser. Reads encrypted .cardholder
+// files and the readable folder tree (readableRestore.ts), which needs no passphrase.
+export function createDriveRestore(deps: Pick<Dependencies, 'auth' | 'connect'> & ReadDeps) {
   // The first token may show the account chooser. If Drive refuses that token (turning backup off
   // revokes access, but Play services can still hand back the cached token), the one retry may show
   // the chooser and consent too. Every later token is silent, so a refusal never loops on UI.
@@ -256,5 +258,12 @@ export function createDriveRestore(deps: Pick<Dependencies, 'auth' | 'connect'>)
       return (await client().list(folder)).filter((file) => file.name.endsWith('.cardholder'));
     },
     download: (id: string) => client().download(id),
+    // The readable tree in the backup folder; null when there is none.
+    async listReadable(): Promise<ReadableTree | null> {
+      const folder = await client().findFolder(DRIVE_FOLDER_NAME);
+      return folder ? scanReadableTree(client(), folder) : null;
+    },
+    // The tree as a backup snapshot for the usual restore step, with what couldn't be read.
+    readReadable: (tree: ReadableTree) => readReadableTree(client(), tree, { renderCover: deps.renderCover, now: deps.now }),
   };
 }

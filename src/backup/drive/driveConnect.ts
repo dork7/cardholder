@@ -22,4 +22,9 @@ export const connect = (token: (fresh: boolean) => Promise<string>) =>
   createDriveClient({ fetch: (url, init) => fetch(url, init), download: downloadBytes, token });
 
 export const canRestoreFromDrive = () => googleAuth.isAvailable();
-export const driveRestore = () => createDriveRestore({ auth: googleAuth, connect });
+export const driveRestore = () => createDriveRestore({
+  auth: googleAuth,
+  connect,
+  // A readable backup's PDFs: the cover page is drawn again. Loaded on use, with the native renderer.
+  renderCover: async (pdf) => (await import('../../images/pdf')).renderCover(pdf),
+});

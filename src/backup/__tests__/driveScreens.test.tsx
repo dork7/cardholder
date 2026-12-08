@@ -5,7 +5,7 @@ import ImportScreen from '../../../app/import';
 import { strings } from '../../strings';
 import { DriveError } from '../drive/driveApi';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn(), dismissAll: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn(), dismissAll: jest.fn(), canDismiss: () => true, replace: jest.fn() }) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ File: class {} }));
 
@@ -28,7 +28,13 @@ jest.mock('../androidAutoBackup', () => ({
   canDriveBackup: () => true,
   androidDriveBackup: () => mockController,
 }));
-const mockRestore = { listBackups: jest.fn(), download: jest.fn() };
+const mockRestore = { listBackups: jest.fn(), download: jest.fn(), listReadable: jest.fn(), readReadable: jest.fn() };
+const mockApply = jest.fn();
+const mockConflicts = jest.fn();
+jest.mock('../backupService', () => ({
+  applySnapshot: (...args: unknown[]) => mockApply(...args),
+  findRestoreConflicts: (...args: unknown[]) => mockConflicts(...args),
+}));
 jest.mock('../drive/driveConnect', () => ({ canRestoreFromDrive: () => true, driveRestore: () => mockRestore }));
 
 const enabledConfig = (overrides = {}) => JSON.stringify({
@@ -39,6 +45,9 @@ const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRestore.listReadable.mockResolvedValue(null);
+  mockConflicts.mockResolvedValue([]);
+  mockApply.mockResolvedValue({ added: 3, skipped: 0, notesAdded: 1, notesSkipped: 0 });
   mockSettings.clear();
   Platform.OS = 'android';
 });
@@ -165,5 +174,61 @@ describe('restore from Google Drive', () => {
     expect(screen.getByTestId('import-error')).toHaveTextContent(strings.driveBackup.restoreAuthFailed);
     await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
     expect(screen.getByTestId('import-error')).toHaveTextContent(strings.driveBackup.restoreFailed);
+  });
+
+  describe('the readable folder tree (#183)', () => {
+    const tree = { spaces: [], documents: 3, notes: 1 };
+    const snapshot = { formatVersion: 1, exportedAt: 1, cards: [], folders: [] };
+
+    test('is offered beside the encrypted files, with its document count', async () => {
+      mockRestore.listBackups.mockResolvedValue([file]);
+      mockRestore.listReadable.mockResolvedValue(tree);
+      await render(<ImportScreen />);
+      await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
+      expect(screen.getByTestId('import-drive-b1')).toBeTruthy();
+      expect(screen.getByTestId('import-drive-readable')).toHaveTextContent('Readable folders (3 documents)');
+      expect(screen.queryByText(strings.driveBackup.restoreNone)).toBeNull();
+    });
+
+    test('restores without a passphrase, and says what it could not read', async () => {
+      mockRestore.listBackups.mockResolvedValue([]);
+      mockRestore.listReadable.mockResolvedValue({ ...tree, documents: 1 });
+      mockRestore.readReadable.mockResolvedValue({ snapshot, skipped: { documents: ['Passport', 'Lease'], notes: [] } });
+      await render(<ImportScreen />);
+      await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
+      expect(screen.queryByText(strings.driveBackup.restoreNone)).toBeNull();
+      expect(screen.getByTestId('import-drive-readable')).toHaveTextContent('Readable folders (1 document)');
+      await act(async () => fireEvent.press(screen.getByTestId('import-drive-readable')));
+      expect(screen.queryByTestId('import-passphrase')).toBeNull();
+      expect(mockRestore.readReadable).toHaveBeenCalledWith({ ...tree, documents: 1 });
+      expect(mockApply).toHaveBeenCalledWith(undefined, snapshot, new Set(), undefined);
+      expect(alert).toHaveBeenCalledWith(strings.import.done(3, 0, 1, 0), "Couldn't restore 2 documents: Passport, Lease.");
+    });
+
+    test('items already on the phone get the usual conflict choice', async () => {
+      mockRestore.listBackups.mockResolvedValue([]);
+      mockRestore.listReadable.mockResolvedValue(tree);
+      mockRestore.readReadable.mockResolvedValue({ snapshot, skipped: { documents: [], notes: ['Visa'] } });
+      mockConflicts.mockResolvedValue([{ key: 'document:c1', kind: 'document', currentName: 'Old passport', backupName: 'Passport' }]);
+      await render(<ImportScreen />);
+      await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
+      await act(async () => fireEvent.press(screen.getByTestId('import-drive-readable')));
+      expect(screen.getByText(strings.import.conflictHint)).toBeTruthy();
+      expect(screen.getByTestId('import-skipped')).toHaveTextContent("Couldn't restore 1 note: Visa.");
+      await act(async () => fireEvent.press(screen.getByLabelText(strings.import.replaceNamed('Old passport'))));
+      await act(async () => fireEvent.press(screen.getByText(strings.import.restore)));
+      expect(mockApply).toHaveBeenCalledWith(undefined, snapshot, new Set(['document:c1']), undefined);
+    });
+
+    test('a Drive failure while reading the folders says so', async () => {
+      mockRestore.listBackups.mockResolvedValue([]);
+      mockRestore.listReadable.mockResolvedValue(tree);
+      mockRestore.readReadable.mockRejectedValue(new DriveError('network'));
+      await render(<ImportScreen />);
+      await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
+      await act(async () => fireEvent.press(screen.getByTestId('import-drive-readable')));
+      expect(screen.getByTestId('import-error')).toHaveTextContent(strings.driveBackup.restoreFailed);
+      expect(mockApply).not.toHaveBeenCalled();
+    });
   });
 });
