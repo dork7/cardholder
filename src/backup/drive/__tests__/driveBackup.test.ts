@@ -32,7 +32,8 @@ async function setup(authResults: AuthResult[] = []) {
     now: () => now,
   });
   const enable = (overrides = {}) => backup.enable({ frequency: 'daily', allowMobileData: false, passphrase: PASS, ...overrides });
-  return { backup, enable, drive, auth, setWifi, settings, schedule, notifyOverdue, secret: () => secret,
+  return { backup, enable, drive, auth, setWifi, settings, schedule, notifyOverdue,
+    secret: () => secret, setSecret: (value: string | null) => { secret = value; },
     advance: (days: number) => { now += days * DAY; }, config: () => loadDriveBackup(settings) };
 }
 
@@ -183,4 +184,43 @@ test('restore lists backups newest first and downloads one', async () => {
   const list = await restore.listBackups();
   expect(list.map((f) => f.name)).toEqual(['DocKeeper-new.cardholder', 'DocKeeper-old.cardholder']);
   expect(await restore.download(newest)).toEqual(new Uint8Array([3]));
+});
+
+test('a saved setting with no mode loads as encrypted', async () => {
+  const { settings, config } = await setup();
+  await settings.set('driveBackup', JSON.stringify({
+    frequency: 'daily', allowMobileData: false, email: 'someone@example.com', folderId: 'f1', files: [],
+    lastRun: 0, problem: null, warnedAt: null,
+  }));
+  expect((await config())!.mode).toBe('encrypted');
+});
+
+test('a saved setting with a bogus mode is rejected', async () => {
+  const { settings, config } = await setup();
+  await settings.set('driveBackup', JSON.stringify({
+    frequency: 'daily', allowMobileData: false, email: 'someone@example.com', folderId: 'f1', files: [],
+    lastRun: 0, problem: null, warnedAt: null, mode: 'inexperienced',
+  }));
+  await expect(config()).rejects.toThrow('Invalid Drive backup settings');
+});
+
+test('enabling saves encrypted mode', async () => {
+  const { enable, config } = await setup();
+  await enable();
+  expect((await config())!.mode).toBe('encrypted');
+});
+
+test('a legacy config with no mode runs unchanged', async () => {
+  const { backup, settings, drive, advance, setSecret, config } = await setup();
+  setSecret(PASS);
+  await settings.set('driveBackup', JSON.stringify({
+    frequency: 'daily', allowMobileData: false, email: 'someone@example.com', folderId: 'f1', files: [],
+    lastRun: 0, problem: null, warnedAt: null,
+  }));
+  advance(1);
+  expect(await backup.run()).toBe('done');
+  expect((await config())!.mode).toBe('encrypted');
+  const [file] = [...drive.files.values()];
+  expect(file.name).toMatch(/^DocKeeper-.*\.cardholder$/);
+  expect((await config())!.files).toHaveLength(1);
 });
