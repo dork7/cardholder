@@ -34,11 +34,20 @@ export interface DriveFile {
 export interface DriveClient {
   userEmail(): Promise<string>;
   findFolder(name: string): Promise<string | null>;
-  createFolder(name: string): Promise<string>;
+  // parentId is optional: left out, the folder is created in Drive's root.
+  createFolder(name: string, parentId?: string): Promise<string>;
+  rename(id: string, name: string): Promise<void>;
+  // move the file or folder into parentId (change its parent).
+  move(id: string, parentId: string): Promise<void>;
   folderExists(id: string): Promise<boolean>;
   upload(folderId: string, name: string, bytes: Uint8Array): Promise<string>;
+  // Replace an existing file's contents with bytes, keeping its id.
+  replace(id: string, bytes: Uint8Array): Promise<string>;
   list(folderId: string): Promise<DriveFile[]>;
   download(id: string): Promise<Uint8Array>;
+  // Mark the file or folder trashed (Drive files.update trashed=true) instead of
+  // permanently deleting it.
+  trash(id: string): Promise<void>;
   remove(id: string): Promise<void>;
   revoke(): Promise<void>;
 }
@@ -101,6 +110,32 @@ export function createDriveClient(transport: Transport): DriveClient {
     return { next: range ? Number(range.split('-')[1]) + 1 : 0 };
   }
 
+  // Sends the chunked body to an open resumable session, resuming after dropped connections.
+  async function resumeSession(session: string, total: number, bytes: Uint8Array): Promise<string> {
+    let offset = 0;
+    let resumes = 0;
+    for (;;) {
+      const end = Math.min(offset + chunkSize, total);
+      try {
+        const response = await request(session, {
+          method: 'PUT',
+          headers: { 'Content-Range': total === 0 ? 'bytes */0' : `bytes ${offset}-${end - 1}/${total}` },
+          body: bytes.subarray(offset, end) as unknown as BodyInit,
+        }, [308]);
+        if (response.status !== 308) return (await response.json()).id;
+        const range = response.headers.get('Range');
+        offset = range ? Number(range.split('-')[1]) + 1 : 0;
+      } catch (error) {
+        // A dropped connection or a busy server: ask Drive how much arrived and carry on from there.
+        if (!(error instanceof DriveError) || error.kind !== 'network' || resumes >= MAX_RESUMES) throw error;
+        resumes++;
+        const status = await sessionStatus(session, total);
+        if ('id' in status) return status.id;
+        offset = status.next;
+      }
+    }
+  }
+
   return {
     async userEmail() {
       const body = await json<{ user?: { emailAddress?: string } }>(`${API}/about?fields=user(emailAddress)`);
@@ -112,13 +147,28 @@ export function createDriveClient(transport: Transport): DriveClient {
         `${API}/files?q=${encodeURIComponent(q)}&spaces=drive&fields=files(id)&orderBy=createdTime&pageSize=10`);
       return body.files[0]?.id ?? null;
     },
-    async createFolder(name) {
-      const body = await json<{ id: string }>(`${API}/files?fields=id`, {
+    async createFolder(name, parentId) {
+      const body: { name: string; mimeType: string; parents?: string[] } = { name, mimeType: FOLDER_MIME };
+      if (parentId) body.parents = [parentId];
+      const result = await json<{ id: string }>(`${API}/files?fields=id`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, mimeType: FOLDER_MIME }),
+        body: JSON.stringify(body),
       });
-      return body.id;
+      return result.id;
+    },
+    async rename(id, name) {
+      await request(`${API}/files/${encodeURIComponent(id)}?fields=id`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+    },
+    async move(id, parentId) {
+      const { parents = [] } = await json<{ parents?: string[] }>(`${API}/files/${encodeURIComponent(id)}?fields=parents`);
+      let url = `${API}/files/${encodeURIComponent(id)}?addParents=${encodeURIComponent(parentId)}`;
+      if (parents.length) url += `&removeParents=${encodeURIComponent(parents.join(','))}`;
+      await request(url, { method: 'PATCH' });
     },
     async folderExists(id) {
       try {
@@ -142,29 +192,23 @@ export function createDriveClient(transport: Transport): DriveClient {
       });
       const session = start.headers.get('Location');
       if (!session) throw new DriveError('other', 'Drive gave no upload session');
-
-      let offset = 0;
-      let resumes = 0;
-      for (;;) {
-        const end = Math.min(offset + chunkSize, total);
-        try {
-          const response = await request(session, {
-            method: 'PUT',
-            headers: { 'Content-Range': total === 0 ? 'bytes */0' : `bytes ${offset}-${end - 1}/${total}` },
-            body: bytes.subarray(offset, end) as unknown as BodyInit,
-          }, [308]);
-          if (response.status !== 308) return (await response.json()).id;
-          const range = response.headers.get('Range');
-          offset = range ? Number(range.split('-')[1]) + 1 : 0;
-        } catch (error) {
-          // A dropped connection or a busy server: ask Drive how much arrived and carry on from there.
-          if (!(error instanceof DriveError) || error.kind !== 'network' || resumes >= MAX_RESUMES) throw error;
-          resumes++;
-          const status = await sessionStatus(session, total);
-          if ('id' in status) return status.id;
-          offset = status.next;
-        }
-      }
+      return resumeSession(session, total, bytes);
+    },
+    async replace(id, bytes) {
+      const total = bytes.byteLength;
+      const start = await request(`${UPLOAD}?uploadType=resumable&fields=id`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': 'application/octet-stream',
+          'X-Upload-Content-Length': String(total),
+        },
+        // Replacing contents: no name or parents, just the media.
+        body: JSON.stringify({}),
+      });
+      const session = start.headers.get('Location');
+      if (!session) throw new DriveError('other', 'Drive gave no upload session');
+      return resumeSession(session, total, bytes);
     },
     async list(folderId) {
       const q = `${quote(folderId)} in parents and trashed=false`;
@@ -188,6 +232,13 @@ export function createDriveClient(transport: Transport): DriveClient {
     },
     async remove(id) {
       await request(`${API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' }, [404]);
+    },
+    async trash(id) {
+      await request(`${API}/files/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: true }),
+      });
     },
     async revoke() {
       if (!token) token = await transport.token(false).catch(() => null);

@@ -1,5 +1,6 @@
 import { createDriveClient, DriveError } from '../driveApi';
 
+const API = 'https://www.googleapis.com/drive/v3';
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
 const res = (status: number, body?: unknown, headers: Record<string, string> = {}) =>
   ({ status, ok: status >= 200 && status < 300, headers: { get: (k: string) => headers[k] ?? null },
@@ -88,4 +89,84 @@ test('folder lookups escape the name and treat a missing or trashed folder as go
 test('deleting a file that is already gone succeeds', async () => {
   const { drive } = client(() => res(404));
   await expect(drive.remove('gone')).resolves.toBeUndefined();
+});
+
+test('createFolder nests a folder inside a parent', async () => {
+  const { drive, calls } = client((url, init) => {
+    if (url.includes('/files') && init.method === 'POST') return res(200, { id: 'folder-2' });
+    return res(404);
+  });
+  expect(await drive.createFolder('Passport', 'folder-1')).toBe('folder-2');
+  expect(JSON.parse(calls[0].init.body as string)).toEqual({
+    name: 'Passport', parents: ['folder-1'], mimeType: 'application/vnd.google-apps.folder',
+  });
+});
+
+test('createFolder without a parent goes to root', async () => {
+  const { drive, calls } = client((url, init) => {
+    if (url.includes('/files') && init.method === 'POST') return res(200, { id: 'folder-1' });
+    return res(404);
+  });
+  await drive.createFolder('Doc Keeper Backups');
+  expect(JSON.parse(calls[0].init.body as string)).toEqual({
+    name: 'Doc Keeper Backups', mimeType: 'application/vnd.google-apps.folder',
+  });
+  expect(calls[0].url).not.toContain('parents');
+});
+
+test('rename changes a file name', async () => {
+  const { drive, calls } = client((url, init) => {
+    if (url.includes('/files/f1') && init.method === 'PATCH') return res(200, { id: 'f1' });
+    return res(404);
+  });
+  await drive.rename('f1', 'Passport (2).pdf');
+  expect(calls[0].init.method).toBe('PATCH');
+  expect(JSON.parse(calls[0].init.body as string)).toEqual({ name: 'Passport (2).pdf' });
+  expect(calls[0].url).toBe(`${API}/files/f1?fields=id`);
+});
+
+test('move changes a file parent', async () => {
+  const { drive, calls } = client((url) => {
+    if (url.includes('fields=parents')) return res(200, { parents: ['folder-1'] });
+    return res(200, {});
+  });
+  await drive.move('f1', 'folder-2');
+  expect(calls).toHaveLength(2);
+  expect(calls[1].init.method).toBe('PATCH');
+  expect(decodeURIComponent(calls[1].url)).toContain('addParents=folder-2');
+  expect(decodeURIComponent(calls[1].url)).toContain('removeParents=folder-1');
+});
+
+test('move keeps files at root when they have no parents', async () => {
+  const { drive, calls } = client((url) => {
+    if (url.includes('fields=parents')) return res(200, { parents: [] });
+    return res(200, {});
+  });
+  await drive.move('f1', 'folder-2');
+  expect(decodeURIComponent(calls[1].url)).toContain('addParents=folder-2');
+  expect(decodeURIComponent(calls[1].url)).not.toContain('removeParents');
+});
+
+test('replace overwrites a file contents in chunks and returns its id', async () => {
+  const received: number[] = [];
+  const { drive, calls } = client((url, init) => {
+    if (url.includes('uploadType=resumable')) return res(200, {}, { Location: 'https://session' });
+    received.push(...(init.body as Uint8Array));
+    return received.length < 6 ? res(308, undefined, { Range: `bytes=0-${received.length - 1}` }) : res(200, { id: 'f1' });
+  });
+  const bytes = Uint8Array.from({ length: 6 }, (_, i) => i);
+  expect(await drive.replace('f1', bytes)).toBe('f1');
+  expect(received).toEqual([...bytes]);
+  expect(JSON.parse(calls[0].init.body as string)).toEqual({});
+  expect(header(calls[0].init, 'X-Upload-Content-Length')).toBe('6');
+  expect(calls.slice(1).map((c) => header(c.init, 'Content-Range'))).toEqual(['bytes 0-3/6', 'bytes 4-5/6']);
+});
+
+test('trash marks a file trashed instead of deleting it', async () => {
+  const { drive, calls } = client((url, init) => {
+    if (url.includes('/files/trash-me') && init.method === 'PATCH') return res(200, { trashed: true });
+    return res(404);
+  });
+  await expect(drive.trash('trash-me')).resolves.toBeUndefined();
+  expect(JSON.parse(calls[0].init.body as string)).toEqual({ trashed: true });
 });
