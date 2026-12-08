@@ -1,10 +1,10 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { ActionIconName, RetroIcon, RetroIconName } from './RetroIcon';
+import { ActionIconName, RetroIcon } from './RetroIcon';
 import { Text } from './Text';
 import { RADIUS, TYPE, useTheme } from './theme';
 import { useTooltip } from './Tooltip';
 
-export type IconName = ActionIconName | Extract<RetroIconName, 'rotate' | 'brightness'>;
+export type IconName = ActionIconName;
 
 interface Props {
   icon: IconName;
@@ -41,7 +41,7 @@ export function IconButton({ icon, label, caption, hint, onPress, variant = 'sec
       hitSlop={4}
       style={({ pressed }) => [styles.base, compact && styles.compact, { backgroundColor: selected ? ink : theme.glassStrong, borderColor: outline, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
     >
-      <RetroIcon name={icon} size={24} color={color} />
+      <RetroIcon name={icon} size={24} color={color} selected={selected} />
       {caption && (
         <Text style={[styles.caption, { color }]} numberOfLines={2}>
           {caption}

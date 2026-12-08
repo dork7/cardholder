@@ -317,9 +317,9 @@ export default function CardView() {
                 </LiveText>
               )}
               <View style={styles.staffControls} testID="staff-action-buttons">
-                <View style={styles.staffToggles}>
-                  <IconButton compact icon="rotate" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
-                  <IconButton compact icon="brightness" selected={fullBrightness}
+                <View style={styles.staffToggles} testID="staff-toggles">
+                  <IconButton compact icon="rotate-arrow" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
+                  <IconButton compact icon="sun" selected={fullBrightness}
                     label={fullBrightness ? strings.card.fullBrightnessOff : strings.card.fullBrightnessOn}
                     onPress={() => setFullBrightness((value) => !value)} testID="brightness-staff" />
                 </View>
@@ -607,7 +607,8 @@ function StaffWindow({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   staff: { flex: 1, padding: 0, overflow: 'hidden' },
   staffControls: { width: '100%', gap: 8 },
-  staffToggles: { flexDirection: 'row', gap: 8 },
+  // The toggle row lines up on the right edge above Flip and Done; under RTL it mirrors to the left.
+  staffToggles: { flexDirection: 'row', gap: 8, alignSelf: 'flex-end' },
   staffOverlay: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   staffLandscape: { flexDirection: 'row' },
   fill: { flex: 1 },
