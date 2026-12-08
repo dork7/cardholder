@@ -29,6 +29,7 @@ export interface DriveFile {
   name: string;
   size: number;
   createdTime: string; // RFC 3339
+  folder: boolean;
 }
 
 export interface DriveClient {
@@ -196,14 +197,14 @@ export function createDriveClient(transport: Transport): DriveClient {
     },
     async replace(id, bytes) {
       const total = bytes.byteLength;
-      const start = await request(`${UPLOAD}?uploadType=resumable&fields=id`, {
-        method: 'POST',
+      // PATCH on the file's own upload URL replaces its contents, keeping its id.
+      const start = await request(`${UPLOAD}/${encodeURIComponent(id)}?uploadType=resumable&fields=id`, {
+        method: 'PATCH',
         headers: {
           'Content-Type': 'application/json; charset=UTF-8',
           'X-Upload-Content-Type': 'application/octet-stream',
           'X-Upload-Content-Length': String(total),
         },
-        // Replacing contents: no name or parents, just the media.
         body: JSON.stringify({}),
       });
       const session = start.headers.get('Location');
@@ -212,9 +213,17 @@ export function createDriveClient(transport: Transport): DriveClient {
     },
     async list(folderId) {
       const q = `${quote(folderId)} in parents and trashed=false`;
-      const body = await json<{ files: { id: string; name: string; size?: string; createdTime: string }[] }>(
-        `${API}/files?q=${encodeURIComponent(q)}&spaces=drive&fields=files(id,name,size,createdTime)&orderBy=createdTime desc&pageSize=100`);
-      return body.files.map((f) => ({ id: f.id, name: f.name, size: Number(f.size ?? 0), createdTime: f.createdTime }));
+      const out: DriveFile[] = [];
+      let pageToken = '';
+      do {
+        const url = `${API}/files?q=${encodeURIComponent(q)}&spaces=drive&fields=files(id,name,size,createdTime,mimeType),nextPageToken&orderBy=createdTime desc&pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+        const body = await json<{ files: { id: string; name: string; size?: string; createdTime: string; mimeType: string }[]; nextPageToken?: string }>(url);
+        for (const f of body.files) {
+          out.push({ id: f.id, name: f.name, size: Number(f.size ?? 0), createdTime: f.createdTime, folder: f.mimeType === FOLDER_MIME });
+        }
+        pageToken = body.nextPageToken ?? '';
+      } while (pageToken);
+      return out;
     },
     async download(id) {
       if (!token) token = await transport.token(false);

@@ -147,7 +147,7 @@ test('move keeps files at root when they have no parents', async () => {
   expect(decodeURIComponent(calls[1].url)).not.toContain('removeParents');
 });
 
-test('replace overwrites a file contents in chunks and returns its id', async () => {
+test('replace starts a resumable PATCH session on the file and sends the chunks', async () => {
   const received: number[] = [];
   const { drive, calls } = client((url, init) => {
     if (url.includes('uploadType=resumable')) return res(200, {}, { Location: 'https://session' });
@@ -156,10 +156,33 @@ test('replace overwrites a file contents in chunks and returns its id', async ()
   });
   const bytes = Uint8Array.from({ length: 6 }, (_, i) => i);
   expect(await drive.replace('f1', bytes)).toBe('f1');
-  expect(received).toEqual([...bytes]);
+  expect(calls[0].init.method).toBe('PATCH');
+  expect(calls[0].url).toContain('/files/f1?uploadType=resumable');
   expect(JSON.parse(calls[0].init.body as string)).toEqual({});
+  expect(received).toEqual([...bytes]);
   expect(header(calls[0].init, 'X-Upload-Content-Length')).toBe('6');
   expect(calls.slice(1).map((c) => header(c.init, 'Content-Range'))).toEqual(['bytes 0-3/6', 'bytes 4-5/6']);
+});
+
+test('list follows nextPageToken until there are no more pages', async () => {
+  let page = 0;
+  const { drive, calls } = client((url) => {
+    page++;
+    if (page === 1) return res(200, {
+      files: [{ id: 'a', name: 'a.txt', size: '1', createdTime: 't1', mimeType: 'text/plain' }],
+      nextPageToken: 'page2',
+    });
+    return res(200, {
+      files: [{ id: 'b', name: 'b.pdf', size: '2', createdTime: 't2', mimeType: 'application/vnd.google-apps.folder' }],
+    });
+  });
+  const result = await drive.list('folder');
+  expect(result).toEqual([
+    { id: 'a', name: 'a.txt', size: 1, createdTime: 't1', folder: false },
+    { id: 'b', name: 'b.pdf', size: 2, createdTime: 't2', folder: true },
+  ]);
+  expect(calls).toHaveLength(2);
+  expect(decodeURIComponent(calls[1].url)).toContain('pageToken=page2');
 });
 
 test('trash marks a file trashed instead of deleting it', async () => {
