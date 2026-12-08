@@ -622,10 +622,10 @@ describe('deleting', () => {
   });
 });
 
-test('at the free limit, a new document goes to the paywall before any photo is picked (#98)', async () => {
+test('a new document opens after ten existing documents', async () => {
   mockCards = Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}` }));
   await render(<EditCard />);
-  expect(mockReplace).toHaveBeenCalledWith('/paywall');
+  expect(mockReplace).not.toHaveBeenCalled();
 });
 
 test('below the limit a new document opens as usual', async () => {

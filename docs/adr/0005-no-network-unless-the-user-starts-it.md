@@ -3,7 +3,7 @@
 _Amended by ADR-0010: after the user switches on Google Drive backup, the app uploads encrypted backups to the user's own Drive in the background._
 
 There is no analytics, crash reporting, ads, accounts or sync. The only network traffic happens when
-the user starts it: the store's purchase flow (Buy / Restore), and on Android the update check
+the user starts it: the optional store tip flow after Settings → Buy me a coffee opens, and on Android the update check
 and APK download. This is what lets the store privacy labels say "No data collected". It also means
 the app works the same on a plane.
 
@@ -12,8 +12,8 @@ the app works the same on a plane.
 ## Consequences
 
 - Crashes and usage are invisible to us. Bugs come from user reports and real-device testing.
-- A refunded unlock isn't revoked, because the app only talks to the store when the user taps Buy
-  or Restore. We accept this for a one-time utility unlock.
+- A tip is consumed through the store and unlocks nothing. There is no on-device entitlement or
+  receipt server. The store connects only while the user visits the optional tip screen.
 - Any new feature that wants the network has to be started by the user, and has to be listed in
   `docs/design.md` next to the others.
 - On Android, card reading uses ML Kit through Google Play services to keep the APK small. Play

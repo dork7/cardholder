@@ -2,8 +2,6 @@ import { useRouter } from 'expo-router';
 import { useShareIntent } from 'expo-share-intent';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { useApp } from '../app/AppProvider';
-import { canAddCard } from '../purchases/limits';
 import { useAppLocked } from '../security/AppLockGate';
 import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
@@ -13,7 +11,6 @@ import { fileKind, planShared, setPendingBatch, setPendingShared, setPendingNote
 // Listens for text, photos and PDFs shared to Doc Keeper and opens a new note or document. Draws nothing.
 // With the app lock up, the share waits underneath until the phone's own lock says yes.
 export function ShareInReceiver() {
-  const { cards, unlocked } = useApp();
   const locked = useAppLocked();
   const router = useRouter();
   // The unlock prompt sends the app to the background for a moment; the share must outlast that, so
@@ -70,12 +67,6 @@ export function ShareInReceiver() {
         setPendingBatch(copies, received.files.length - copies.length);
         router.push('/batch-add');
       });
-      return;
-    }
-    // At the free limit the purchase screen shows instead, and what was shared is let go.
-    if (!canAddCard(cards.length, unlocked)) {
-      discardShared(handedOver);
-      router.push('/paywall');
       return;
     }
     copyShared(received.files)

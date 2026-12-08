@@ -9,7 +9,6 @@ import { profileOf } from '../src/profiles/profile';
 import { ProfileCard, ProfileCardView } from '../src/profiles/ProfileCard';
 import { drawCard } from '../src/profiles/drawCard';
 import { fieldsOf } from '../src/cards/batch';
-import { canAddCard } from '../src/purchases/limits';
 import { strings } from '../src/strings';
 import { Button } from '../src/ui/Button';
 import { Field, useInputStyle } from '../src/ui/Field';
@@ -18,7 +17,7 @@ import { Text } from '../src/ui/Text';
 import { TYPE, useTheme } from '../src/ui/theme';
 
 export default function PeopleScreen() {
-  const { cards, people, services, refresh, unlocked } = useApp();
+  const { cards, people, services, refresh } = useApp();
   const router = useRouter();
   const theme = useTheme();
   const inputStyle = useInputStyle();
@@ -90,7 +89,7 @@ export default function PeopleScreen() {
           <Text accessibilityRole="header" style={{ color: theme.text, fontSize: TYPE.section, fontWeight: '700' }}>{person.name}</Text>
           <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>{strings.people.count(cards.filter((card) => card.personId === person.id).length)}</Text>
           <ProfileButton profileId={profileOf(cards, person.id)?.id} onOpen={(id) => router.push(`/card/${id}`)}
-            onCreate={() => router.push(canAddCard(cards.length, unlocked) ? `/profile/new?person=${person.id}` : '/paywall')} personId={person.id} />
+            onCreate={() => router.push(`/profile/new?person=${person.id}`)} personId={person.id} />
           <View style={styles.actions}>
             <Button variant="secondary" label={strings.people.rename} onPress={() => start(person)} testID={`rename-person-${person.id}`} />
             <Button variant="danger" label={strings.common.delete} onPress={() => remove(person)} disabled={busy} testID={`delete-person-${person.id}`} />

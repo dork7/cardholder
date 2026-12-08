@@ -1,80 +1,60 @@
-# One-time document unlock
+# Optional in-app tips
 
-Ten documents are free. Adding an eleventh opens the purchase screen; a single non-consumable
-product, `cardholder.unlimited`, unlocks unlimited documents. It is not a subscription.
-Reading, editing, deleting and exporting existing documents are always available, including
-when an imported backup contains more than ten. Importing a backup does not transfer a purchase.
+Doc Keeper is free, with no document limit or paid feature unlock. Settings → **Buy me a coffee**
+offers three optional, one-time **consumable** tips. The screen says “Support the developer. No
+features are unlocked.” It has no external payment link, account, analytics or receipt server.
+Existing `cardholder.unlimited` purchasers keep access to every feature because everyone has it.
+The old product should be deactivated in Play Console only after this release is available.
 
-The purchase screen first offers **See purchase price**, which connects to the store and displays
-its localized price. **Unlock for …** starts the native payment sheet. **Restore purchases** can
-recover an unlock after a reinstall, on another device using the same store account, or after a
-pending payment completes. Apple purchases do not transfer to Google accounts or vice versa.
+`src/purchases/store.ts` uses `expo-iap`. Opening the tip screen is the first store connection;
+startup and the Settings list make none. The store supplies the localized `displayPrice` for each
+button. A successful transaction is finished with `isConsumable: true`, so the same product can be
+bought again. Pending payments are not consumed. Cancellation is silent. Duplicate events for one
+transaction are coalesced, and an unfinished transaction is retried when the screen next opens.
+No tip writes an entitlement, touches documents, or changes the UI outside the tip screen.
 
-`src/purchases/store.ts` owns the store connection and transaction handling through `expo-iap`.
-Nothing connects at startup, in Settings, or merely by opening the purchase screen. Store events
-are listened to only during that visit after the user connects. Leaving before payment completes
-requires Restore on the next visit. The device saves the unlock before acknowledging/finishing
-the transaction. A failed acknowledgement asks the user to restore; Google can automatically refund
-purchases not acknowledged within its deadline, normally three days after payment completes.
+## Google Play setup (developer)
 
-The entitlement is stored on the device and checked without the network. Android trusts the native
-Play Billing client's purchase state and ownership response; iOS also checks StoreKit verification.
-There is no receipt verification backend, account system, analytics or payment information in app
-storage. This accepts client tampering and no automatic refund revocation, consistent with ADR 0005.
-Never put a Google service-account private key in the app.
+1. Complete the merchant payments profile, payout bank account and tax information.
+2. Upload a signed internal testing build for the existing `com.hamza.cardholder` app before
+   creating the products. Preserve the existing signing identity if GitHub APK users must update
+   in place (ADR 0004). A GitHub APK or Expo Go cannot replace a Play-installed purchase test.
+3. Create and activate one-time products `tip_small` (suggested AED 5), `tip_medium` (AED 15), and
+   `tip_large` (AED 35), available as consumable purchases. Set countries and actual prices in
+   Play Console; the app displays the store's price string, never a hard-coded amount.
+4. Add test accounts under Settings → License testing, add the same accounts to the internal
+   testing track, opt in, and install from the Play testing link.
+5. After the new release is out, deactivate the old `cardholder.unlimited` product.
 
-## Google Play setup
+Use the existing Play distribution build setting when preparing an internal test build:
 
-These steps require the developer's Play Console account; installing the library alone does not
-create a product or make purchases live.
+```sh
+DOC_KEEPER_DISTRIBUTION=play npx expo prebuild --platform android --no-install
+# Configure release signing with the upload key first.
+cd android
+DOC_KEEPER_DISTRIBUTION=play ./gradlew :app:bundleRelease
+```
 
-1. Set up the personal developer account's merchant payments profile and payout information.
-2. Create the Play app with application ID `com.hamza.cardholder`. Before enrolling in Play App
-   Signing, preserve the existing APK signing identity if current GitHub users must update in place;
-   changing the app signing key can force a reinstall and lose their encrypted documents (ADR 0004).
-3. Create and activate a **one-time product** with ID `cardholder.unlimited`, a permanent buy option
-   (not a rental), name “Unlimited documents”, and the desired prices/country availability. Do not
-   configure a subscription. The app never consumes this product.
-4. Generate the Play native project and bundle using the Play distribution setting throughout:
+This change does not create products, change credentials, or run a release build. For iOS, configure
+matching consumable products and the Paid Apps Agreement, tax and banking in App Store Connect,
+then test through Sandbox or TestFlight.
 
-   ```sh
-   DOC_KEEPER_DISTRIBUTION=play npx expo prebuild --platform android --no-install
-   # Configure release signing with your upload key before making the release bundle.
-   cd android
-   DOC_KEEPER_DISTRIBUTION=play ./gradlew :app:bundleRelease
-   ```
+## Verification before release
 
-   This setting is read by `app.config.ts`: it hides the GitHub updater and removes
-   `REQUEST_INSTALL_PACKAGES` from the merged manifest. Keep the same setting when running Metro
-   with this build. Builds without it retain GitHub updates. Increase `android.versionCode` for
-   subsequent Play uploads. Do not publish a bundle signed with the debug key.
-5. Upload the signed bundle to an internal testing track. Add testers to the track and license
-   testing, have them opt in, and install from the Play testing link with the intended Google account.
-   A random GitHub APK or Expo Go is not a substitute for this purchase test.
+Automated: `npm run typecheck` and `npm test -- --runInBand` cover adding beyond ten documents,
+localized product prices, consumption, repeated tips, cancellation, pending purchases, duplicate
+events, and recovery of unfinished transactions.
 
-For iOS later, create the same ID as a non-consumable in App Store Connect, complete the Paid Apps
-Agreement/tax/banking setup, rebuild the native app, and test in the Apple sandbox/TestFlight.
+On a Play-installed internal build with a license tester:
 
-## Verification
-
-Automated: `npm run typecheck` and `npm test -- --runInBand` cover the free limit, existing-document
-editing, purchase-screen interaction, completed/pending/cancelled purchases, duplicate events,
-restore, failed local persistence and failed acknowledgement.
-
-Before publishing, test on a Play-installed build:
-
-- Documents one through ten save; adding an eleventh opens the purchase screen. Existing documents
-  remain viewable/editable/exportable, and deleting one frees a slot.
-- The store's localized price is shown. Approving the test purchase unlocks an eleventh document;
-  cancelling does not. Relaunch in airplane mode: the paid unlock still works.
-- A pending test payment stays locked. Approve it, then Restore; access is granted only after
-  completion. Reject it: access remains locked.
-- On a fresh install with the same store account, Restore recovers the unlock without charging.
-  With an account that has never bought it, Restore explains that no purchase was found.
-- Close the screen during payment, then Restore to recover it. Check the Play order is acknowledged.
-- Test unavailable store/network, a failed purchase, and retries. None should block access to existing
-  documents. A draft that reaches the limit at save remains in the editor behind the paywall.
-- Check that the Play build has no GitHub update controls or install-packages permission.
+- Add more than ten documents using the editor, batch import, share-in, profiles and backup import.
+  Confirm no purchase prompt appears, including on Recently deleted → Restore.
+- Open Settings without store traffic, then open Buy me a coffee. Confirm all available tip buttons
+  show the Play-localized prices and the no-unlock explanation.
+- Buy the same tip twice. Confirm both purchases succeed, are consumed, and unlock nothing.
+- Cancel a payment. Confirm no error or interruption; repeat the purchase successfully.
+- Test pending, declined, offline and interrupted payments. A completed pending tip is consumed when
+  the tip screen is reopened. Documents remain usable throughout.
 
 References: [Play Billing integration](https://developer.android.com/google/play/billing/integrate),
 [license testing](https://developer.android.com/google/play/billing/test),

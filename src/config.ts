@@ -6,9 +6,6 @@ export const PEOPLE_ENABLED = false;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const FREE_CARD_LIMIT = 10;
-export const CARD_LIMIT_ENABLED = true;
-export const UNLOCK_PRODUCT_ID = 'cardholder.unlimited';
 
 export const NAME_MAX_LENGTH = 60;
 export const TAG_MAX_LENGTH = 24;

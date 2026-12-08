@@ -10,7 +10,6 @@ import { IMAGE_MAX_EDGE, IMAGE_QUALITY, NAME_MAX_LENGTH } from '../config';
 import { base64 } from '../crypto/bytes';
 import { cropFullPhoto, discardFile, makeThumbnail } from '../images/capture';
 import { canPickPdf, PDF_BACK_PAGE, readPdf, renderCover, renderPdfPage } from '../images/pdf';
-import { canAddCard } from '../purchases/limits';
 import { SpaceId } from '../spaces/spaces';
 import { fileKind, SharedFile } from './sharedIn';
 import { copyShared } from './sharedFiles';
@@ -108,9 +107,8 @@ export async function batchImages(item: BatchItem): Promise<NewCardImages> {
 }
 
 export async function saveBatch(
-  store: Pick<CardStore, 'count' | 'create'>,
+  store: Pick<CardStore, 'create'>,
   items: readonly BatchItem[],
-  unlocked: boolean,
   onProgress: (complete: number) => void,
   readImages = batchImages,
   acceptPhoto: (image: FrontImage) => Promise<boolean> = async () => true,
@@ -120,7 +118,6 @@ export async function saveBatch(
   let complete = 0;
   for (const item of items) {
     try {
-      if (!canAddCard(await store.count(), unlocked)) break;
       const images = await readImages(item);
       if (!images.pdf && !await acceptPhoto(images.front)) throw new Error('Photo needs review');
       const read = async (image: FrontImage | NewCardImages['back']) => canReadText && image

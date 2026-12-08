@@ -6,7 +6,6 @@ import { Note } from '../../notes/noteStore';
 import { Folder, Person } from '../types';
 import { DocumentVisit } from '../../showcase/documentVisits';
 import Home from '../../../app/documents';
-import { FREE_CARD_LIMIT } from '../../config';
 import { strings } from '../../strings';
 
 // These cover notes and people as they work when shown (NOTES_ENABLED / PEOPLE_ENABLED hide them for now).
@@ -239,14 +238,14 @@ test('adding goes to the editor', async () => {
   expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
 });
 
-const fullWallet = () => Array.from({ length: FREE_CARD_LIMIT }, (_, i) => makeCard({ id: `c${i}`, name: `Card ${i}` }));
+const fullWallet = () => Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}`, name: `Card ${i}` }));
 
-test('adding an eleventh document opens the paywall', async () => {
+test('adding an eleventh document opens the editor', async () => {
   await withCards(fullWallet(), async () => {
     await renderHome();
     await fireEvent.press(screen.getByTestId('add-card'));
     await fireEvent.press(screen.getByTestId('showcase-add-document'));
-    expect(mockPush).toHaveBeenLastCalledWith('/paywall');
+    expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
   });
 });
 
@@ -868,8 +867,7 @@ describe('document list actions', () => {
   });
 });
 
-test('a purchased unlock allows adding past ten documents', async () => {
-  mockUnlocked = true;
+test('adding past ten documents needs no unlock', async () => {
   await withCards(fullWallet(), async () => {
     await renderHome();
     await fireEvent.press(screen.getByTestId('add-card'));

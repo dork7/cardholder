@@ -12,7 +12,6 @@ import { drawCard } from '../../src/profiles/drawCard';
 import { pickContact } from '../../src/profiles/contactPicker';
 import { BLOOD_GROUPS, BloodGroup, defaultVisibleFields, emptyProfile, PROFILE_FIELDS, PROFILE_TEMPLATES, ProfileDetails, ProfileField, ProfileTemplate, profileOf } from '../../src/profiles/profile';
 import { ProfileCard, ProfileCardView } from '../../src/profiles/ProfileCard';
-import { canAddCard } from '../../src/purchases/limits';
 import { LoadingPhoto } from '../../src/ui/LoadingPhoto';
 import { SpaceField } from '../../src/spaces/SpaceField';
 import { useSpaces } from '../../src/spaces/useSpaces';
@@ -76,7 +75,7 @@ function ListField({ label, id, entries, onChange }: {
 export default function ProfileForm() {
   const { id, person, space } = useLocalSearchParams<{ id: string; person?: string; space?: string }>();
   const isNew = id === 'new';
-  const { services, cards, people = [], unlocked, refresh } = useApp();
+  const { services, cards, people = [], refresh } = useApp();
   const existing = isNew ? null : (cards.find((card) => card.id === id && card.profile) ?? null);
   const router = useRouter();
   const theme = useTheme();
@@ -207,10 +206,6 @@ export default function ProfileForm() {
     }
     if (!name) {
       setError(strings.profiles.personRequired);
-      return;
-    }
-    if (isNew && !canAddCard(cards.length, unlocked)) {
-      router.push('/paywall');
       return;
     }
     writing.current = true;

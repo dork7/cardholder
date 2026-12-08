@@ -1,4 +1,3 @@
-import { canAddCard } from '../purchases/limits';
 import { DEFAULT_REMIND_DAYS, MAX_TAGS, READ_TEXT_MAX_LENGTH, TAG_MAX_LENGTH } from '../config';
 import { storedSpaceId } from '../spaces/spaces';
 import { Card, CardFields, CardImage, CardText, FrontImage, ImageChanges, NewCardImages, PdfDocument } from './types';
@@ -28,7 +27,6 @@ export type SaveError = FieldError | 'front-required';
 
 export type SavePlan =
   | { kind: 'invalid'; errors: SaveError[] }
-  | { kind: 'limit-reached' }
   | { kind: 'create'; fields: CardFields; images: NewCardImages; newPerson: string | null }
   | { kind: 'update'; id: string; fields: CardFields; changes: ImageChanges; newPerson: string | null };
 
@@ -82,7 +80,7 @@ export function draftFor(card: Card | null): EditDraft {
 
 export function planSave(
   draft: EditDraft,
-  ctx: { existing: Card | null; cardCount: number; unlocked: boolean },
+  ctx: { existing: Card | null },
 ): SavePlan {
   // The reminder field is hidden without an expiry date, so whatever it holds then can't block a save.
   const hiddenBadReminder = draft.expiresOn === null && parseRemindDays(draft.remindDaysBefore) === null;
@@ -108,7 +106,6 @@ export function planSave(
     return { kind: 'update', id: ctx.existing.id, fields, changes, newPerson: draft.newPersonName };
   }
 
-  if (!canAddCard(ctx.cardCount, ctx.unlocked)) return { kind: 'limit-reached' };
   // front is non-null here: a missing front was reported as 'front-required' above.
   return {
     kind: 'create',

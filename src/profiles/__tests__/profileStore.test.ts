@@ -2,8 +2,6 @@ import { fields, image, images, makeStore } from '../../../test/fixtures';
 import { utf8 } from '../../crypto/bytes';
 import { blobName, ProfileExistsError } from '../../cards/cardStore';
 import { searchDocumentDetails } from '../../cards/documentSearch';
-import { canAddCard } from '../../purchases/limits';
-import { FREE_CARD_LIMIT } from '../../config';
 import { ageOn, ProfileDetails, profileFromBackup, toProfile } from '../profile';
 import { isExpiringSoon } from '../../cards/listing';
 import { planReminders } from '../../reminders/plan';
@@ -113,13 +111,11 @@ test('the backup parser rejects oversized profile fields without rejecting the d
   }
 });
 
-test('profiles are listed and counted like documents, so they count towards the free limit', async () => {
+test('profiles are listed and counted like documents without a purchase limit', async () => {
   const { store, person } = await withPerson();
-  for (let i = 0; i < FREE_CARD_LIMIT - 1; i++) await store.create(fields({ name: `Doc ${i}` }), images(`d${i}`));
-  expect(canAddCard(await store.count(), false)).toBe(true);
+  for (let i = 0; i < 10 - 1; i++) await store.create(fields({ name: `Doc ${i}` }), images(`d${i}`));
   await store.create(fields({ name: 'Sara', personId: person.id, profile: details() }), images('profile'));
-  expect(await store.count()).toBe(FREE_CARD_LIMIT);
-  expect(canAddCard(await store.count(), false)).toBe(false);
+  expect(await store.count()).toBe(10);
   expect((await store.list()).filter((card) => card.profile).map((card) => card.name)).toEqual(['Sara']);
 });
 

@@ -8,7 +8,6 @@ export interface AppSnapshot {
   folders: Folder[];
   people: Person[];
   spaces: CustomSpace[];
-  unlocked: boolean;
 }
 
 export interface RefreshCoordinatorOptions {
