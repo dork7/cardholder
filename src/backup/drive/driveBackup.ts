@@ -29,7 +29,9 @@ export interface DriveBackupConfig {
   // setting without a mode loads as 'encrypted'.
   mode: 'encrypted' | 'readable';
   files: string[]; // Drive ids of the backups this setup uploaded, oldest first. Only these are ever deleted.
-  mirror?: MirrorState; // readable mode: the Drive ids of the tree this setup made. Only these are ever changed.
+  // Readable mode: the Drive ids of the tree this setup made. Only these are ever changed.
+  // Encrypted mode: Space folders left over from readable mode that couldn't be trashed yet (#184).
+  mirror?: MirrorState;
   lastRun: number; // start of the last successful backup
   problem: DriveProblem | null;
   warnedAt: number | null; // the overdue notification for the current streak, so it is shown once
@@ -37,6 +39,9 @@ export interface DriveBackupConfig {
 
 export type DriveSetup = { frequency: BackupFrequency; allowMobileData: boolean } &
   ({ mode?: 'encrypted'; passphrase: string } | { mode: 'readable' });
+
+// The mode to switch an enabled setup to; encrypted needs its new passphrase.
+export type ModeSwitch = { mode: 'encrypted'; passphrase: string } | { mode: 'readable' };
 
 export type RunResult = 'done' | 'not-due' | 'waiting-for-wifi' | 'failed' | 'off';
 
@@ -68,10 +73,8 @@ export async function loadDriveBackup(settings: Settings): Promise<DriveBackupCo
     throw new Error('Invalid Drive backup settings');
   }
   if (!config.mode) config.mode = 'encrypted';
-  if (config.mode === 'readable') {
-    if (config.mirror === undefined) config.mirror = emptyMirror();
-    else if (!isMirrorState(config.mirror)) throw new Error('Invalid Drive backup settings');
-  }
+  if (config.mirror !== undefined && !isMirrorState(config.mirror)) throw new Error('Invalid Drive backup settings');
+  if (config.mode === 'readable' && config.mirror === undefined) config.mirror = emptyMirror();
   return config;
 }
 
@@ -109,14 +112,50 @@ export function createDriveBackup(deps: Dependencies) {
   const folderFor = async (drive: DriveClient) =>
     (await drive.findFolder(DRIVE_FOLDER_NAME)) ?? drive.createFolder(DRIVE_FOLDER_NAME);
 
+  // Moves a recorded id to Drive's trash. One Drive no longer has needs nothing more.
+  const gone = (error: unknown) => { if (!(error instanceof DriveError && error.kind === 'not-found')) throw error; };
+  const trash = (drive: DriveClient, id: string) => drive.trash(id).catch(gone);
+
+  // Trashes the recorded Space folders (and so everything the readable mirror made), saving after
+  // each, and drops the mirror once none is left. Stops at the first failure.
+  async function trashMirror(drive: DriveClient, config: DriveBackupConfig) {
+    const mirror = config.mirror;
+    if (!mirror) return;
+    for (const [id, space] of Object.entries(mirror.spaces)) {
+      await trash(drive, space.folderId);
+      delete mirror.spaces[id];
+      await persist(config);
+    }
+    delete config.mirror;
+    await persist(config);
+  }
+
+  // Deletes this setup's recorded encrypted files past `keep`, oldest first, saving after each.
+  async function prune(drive: DriveClient, config: DriveBackupConfig, keep: number) {
+    while (config.files.length > keep) {
+      await drive.remove(config.files[0]).catch(gone);
+      config.files.shift();
+      await persist(config);
+    }
+  }
+
+  // Saves a successful full backup started at `at`.
+  async function succeeded(config: DriveBackupConfig, at: number) {
+    config.lastRun = at;
+    config.problem = null;
+    config.warnedAt = null;
+    await persist(config);
+  }
+
   // One backup run: the encrypted file (pruning this setup's older ones), or the readable mirror.
-  // Ownership is saved before pruning, so a failed delete is retried after the next upload.
+  // Ownership is saved before pruning, so a failed delete is retried after the next upload. What a
+  // mode switch couldn't clean up of the old mode (encrypted files, or the readable tree) goes too.
   async function upload(drive: DriveClient, config: DriveBackupConfig, passphrase: string | null) {
     if (!(await drive.folderExists(config.folderId))) {
       // The user deleted or trashed the folder: its backups went with it.
       config.folderId = await folderFor(drive);
       config.files = [];
-      if (config.mode === 'readable') config.mirror = emptyMirror();
+      config.mirror = config.mode === 'readable' ? emptyMirror() : undefined;
     }
     const at = now(); // Snapshot start, so edits made during the upload still count as new changes.
     if (config.mode === 'readable') {
@@ -128,16 +167,59 @@ export function createDriveBackup(deps: Dependencies) {
       const id = await drive.upload(config.folderId, `DocKeeper-${new Date(at).toISOString().slice(0, 10)}-${at}.cardholder`, bytes);
       config.files.push(id);
     }
-    config.lastRun = at;
-    config.problem = null;
-    config.warnedAt = null;
-    await persist(config);
+    await succeeded(config, at);
     await recordExport(settings, at);
-    while (config.files.length > DRIVE_BACKUPS_KEPT) {
-      await drive.remove(config.files[0]);
-      config.files.shift();
-      await persist(config);
+    await prune(drive, config, config.mode === 'readable' ? 0 : DRIVE_BACKUPS_KEPT);
+    if (config.mode === 'encrypted') await trashMirror(drive, config);
+  }
+
+  // Encrypted to readable: the full tree first; only then are the encrypted files deleted and the
+  // passphrase forgotten. A tree that fails partway is trashed (best effort) and nothing else changes.
+  async function toReadable(drive: DriveClient, config: DriveBackupConfig) {
+    if (!(await drive.folderExists(config.folderId))) {
+      // The user deleted or trashed the folder: its encrypted files went with it.
+      config.folderId = await folderFor(drive);
+      config.files = [];
     }
+    const mirror = emptyMirror();
+    const at = now();
+    const switched: DriveBackupConfig = { ...config, mode: 'readable', mirror };
+    try {
+      await mirrorLibrary(drive, config.folderId, mirror, deps, async () => {});
+      await succeeded(switched, at);
+    } catch (error) {
+      for (const space of Object.values(mirror.spaces)) await trash(drive, space.folderId).catch(() => {});
+      throw error;
+    }
+    await recordExport(settings, at);
+    await secret.set(null).catch(() => {});
+    // Encrypted files left by a failed delete are deleted by the next run.
+    await prune(drive, switched, 0).catch(() => {});
+  }
+
+  // Readable to encrypted: the encrypted file first; only then is the readable tree trashed. The top
+  // folder stays: it holds the encrypted file now. A failure after the upload removes the file.
+  async function toEncrypted(drive: DriveClient, config: DriveBackupConfig, passphrase: string) {
+    if (!(await drive.folderExists(config.folderId))) {
+      config.folderId = await folderFor(drive);
+      config.mirror = emptyMirror();
+    }
+    const at = now();
+    const bytes = await encodeBackup(await buildSnapshot(deps.store, at, deps.notes), passphrase);
+    const id = await drive.upload(config.folderId, `DocKeeper-${new Date(at).toISOString().slice(0, 10)}-${at}.cardholder`, bytes);
+    const switched: DriveBackupConfig = { ...config, mode: 'encrypted', files: [id] };
+    try {
+      await secret.set(passphrase);
+      await succeeded(switched, at);
+    } catch (error) {
+      await secret.set(null).catch(() => {});
+      await persist(config).catch(() => {});
+      await drive.remove(id).catch(() => {});
+      throw error;
+    }
+    await recordExport(settings, at);
+    // Space folders left by a failed trash are trashed by the next run.
+    await trashMirror(drive, switched).catch(() => {});
   }
 
   // Past the overdue mark without a successful backup: warn once per streak.
@@ -205,23 +287,34 @@ export function createDriveBackup(deps: Dependencies) {
     runNow: () => exclusive(() => run(true, false)),
     // After access was removed in the Google account: the account chooser again, then a backup.
     reconnect: () => exclusive(() => run(true, true)),
+    // Switches an enabled setup to the other mode with a full backup in the new one, then removes the
+    // old mode's files. A failure before the new backup is complete leaves the old mode as it was.
+    switchMode: (target: ModeSwitch) => exclusive(async () => {
+      if (target.mode === 'encrypted' && !isStrongEnough(target.passphrase)) throw new Error('Drive backup passphrase too short');
+      const config = await loadDriveBackup(settings);
+      if (!config) throw new Error('Drive backup is off');
+      if (config.mode === target.mode) throw new Error(`Drive backup is already ${target.mode}`);
+      const drive = deps.connect(tokens(false));
+      if (target.mode === 'readable') await toReadable(drive, config);
+      else await toEncrypted(drive, config, target.passphrase);
+      return 'switched' as const;
+    }),
     setAllowMobileData: (allow: boolean) => exclusive(async () => {
       const config = await loadDriveBackup(settings);
       if (config) await persist({ ...config, allowMobileData: allow });
     }),
-    // deleteBackups: also remove this setup's files (and the folder, once empty) from Drive.
+    // deleteBackups: also remove this setup's files (and the folder, once empty) from Drive. The
+    // readable tree goes to Drive's trash, and so does its top folder.
     disable: (deleteBackups: boolean) => exclusive(async () => {
       const config = await loadDriveBackup(settings);
       if (config) {
         const drive = deps.connect(tokens(deleteBackups));
         if (deleteBackups) {
-          for (const id of [...config.files]) {
-            await drive.remove(id);
-            config.files.shift();
-            await persist(config);
-          }
+          await prune(drive, config, 0);
+          await trashMirror(drive, config);
           if (await drive.folderExists(config.folderId) && (await drive.list(config.folderId)).length === 0) {
-            await drive.remove(config.folderId);
+            if (config.mode === 'readable') await trash(drive, config.folderId);
+            else await drive.remove(config.folderId);
           }
         }
         await drive.revoke();
