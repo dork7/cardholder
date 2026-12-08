@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { getDocumentAsync } from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { CardImage, FrontImage, PdfDocument } from '../cards/types';
-import { IMAGE_MAX_EDGE, PDF_MAX_BYTES } from '../config';
+import { IMAGE_MAX_EDGE, PDF_MAX_BYTES, READ_TEXT_MAX_LENGTH } from '../config';
 import { base64 } from '../crypto/bytes';
 import { discardFile, makeThumbnail } from './capture';
 
@@ -14,6 +14,7 @@ interface RenderedPage {
 }
 
 interface CardPdfModule {
+  readPageText?(uri: string, page: number, maxLength: number): Promise<string | null>;
   renderPage(uri: string, page: number, maxEdge: number): Promise<RenderedPage>;
   imagesToPdf(jpegUris: string[]): Promise<string>;
 }
@@ -67,9 +68,9 @@ async function withTempPdf<T>(pdfBase64: string, use: (uri: string) => Promise<T
   const dir = pdfDir();
   if (!dir.exists) dir.create({ intermediates: true });
   const file = new File(dir, `${Date.now()}-${Math.random().toString(36).slice(2)}.pdf`);
-  file.create({ overwrite: true });
-  await file.write(base64.decode(pdfBase64));
   try {
+    file.create({ overwrite: true });
+    await file.write(base64.decode(pdfBase64));
     return await use(file.uri);
   } finally {
     if (file.exists) file.delete();
@@ -122,6 +123,25 @@ export function renderPages(
     for (let page = 0; page < pdf.pageCount && !cancelled(); page++) {
       const image = await renderPage(uri, page, maxEdge, async (img) => img);
       if (!cancelled()) await onPage(page, image);
+    }
+  });
+}
+
+// Keep at most one rendered page at a time and retain the same text allowance for each page.
+export function readPdfTextPages(
+  pdf: PdfDocument,
+  recognize: (jpegBase64: string) => Promise<string>,
+  onPage: (index: number, text: string) => Promise<void>,
+  cancelled: () => boolean,
+): Promise<void> {
+  return withTempPdf(pdf.pdfBase64, async (uri) => {
+    const native = renderer();
+    for (let page = 0; page < pdf.pageCount && !cancelled(); page++) {
+      const embedded = await native.readPageText?.(uri, page, READ_TEXT_MAX_LENGTH).catch(() => null);
+      if (cancelled()) break;
+      const text = embedded?.trim() || await renderPage(uri, page, IMAGE_MAX_EDGE,
+        async (image) => cancelled() ? '' : recognize(image.jpegBase64));
+      if (!cancelled()) await onPage(page, text.slice(0, READ_TEXT_MAX_LENGTH));
     }
   });
 }

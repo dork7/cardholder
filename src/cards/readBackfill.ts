@@ -1,48 +1,65 @@
 import { fieldsOf } from './batch';
 import { CardStore } from './cardStore';
-import { Card, PdfDocument } from './types';
+import { Card, CardText, PdfDocument } from './types';
 
 // `read` turns a photo into its text ('' when nothing is found).
 export type ReadPhoto = (jpegBase64: string) => Promise<string>;
-export type ReadPdfPages = (pdf: PdfDocument, onPage: (index: number, jpegBase64: string) => Promise<void>,
-  cancelled?: () => boolean) => Promise<void>;
+export type ReadPdfPages = (pdf: PdfDocument, read: ReadPhoto, onPage: (index: number, text: string) => Promise<void>,
+  cancelled: () => boolean) => Promise<void>;
 
-const renderAndReadPdf: ReadPdfPages = async (pdf, onPage, cancelled) => {
-  const { renderPages } = await import('../images/pdf');
-  const { IMAGE_MAX_EDGE } = await import('../config');
-  await renderPages(pdf, IMAGE_MAX_EDGE, (index, image) => onPage(index, image.jpegBase64), cancelled);
+const readPdfPagesOnDevice: ReadPdfPages = async (...args) => {
+  const { readPdfTextPages } = await import('../images/pdf');
+  await readPdfTextPages(...args);
 };
+
+const pdfReads = new WeakMap<CardStore, Map<string, Promise<boolean>>>();
 
 // Reads a card's text again from its saved photos or every PDF page and
 // saves it, which is what its Details (.md) are made from. Returns false when the card was edited or
 // deleted while it was being read: the user's change wins, nothing is written.
 export async function rereadCard(store: CardStore, card: Card, read: ReadPhoto,
-  readPdfPages: ReadPdfPages = renderAndReadPdf, cancelled: () => boolean = () => false): Promise<boolean> {
+  readPdfPages: ReadPdfPages = readPdfPagesOnDevice, cancelled: () => boolean = () => false): Promise<boolean> {
   if (card.paymentCard) return false; // payment OCR can contain a CVV or full number
   if (cancelled()) return false;
-  let readText;
-  if (card.pdf) {
-    const pdfBase64 = await store.loadPdf(card.id);
-    if (!pdfBase64) return false;
-    const pages = Array<string>(card.pdf.pageCount).fill('');
-    let interrupted = false;
-    await readPdfPages({ ...card.pdf, pdfBase64 }, async (index, jpeg) => {
-      if (cancelled()) { interrupted = true; return; }
-      pages[index] = await read(jpeg);
-      const current = await store.get(card.id);
-      interrupted = cancelled() || !current || current.updatedAt !== card.updatedAt;
-    }, () => interrupted || cancelled());
-    if (interrupted || cancelled()) return false;
-    readText = { front: pages[card.pdf.coverPage] ?? '', back: card.hasBack ? pages[1] ?? '' : '', pages };
-  } else {
+  if (!card.pdf) {
     const front = await store.loadImage(card.id, 'front');
     const back = card.hasBack ? await store.loadImage(card.id, 'back') : null;
-    readText = { front: front ? await read(front) : '', back: back ? await read(back) : '' };
+    const readText = { front: front ? await read(front) : '', back: back ? await read(back) : '' };
+    const fresh = await store.get(card.id);
+    if (cancelled() || !fresh || fresh.updatedAt !== card.updatedAt) return false;
+    await store.update(card.id, { ...fieldsOf(fresh), readText });
+    return true;
   }
-  const fresh = await store.get(card.id);
-  if (cancelled() || !fresh || fresh.updatedAt !== card.updatedAt) return false;
-  await store.update(card.id, { ...fieldsOf(fresh), readText });
-  return true;
+
+  // Startup backfill, import, and Recreate .md can request the same PDF revision.
+  const active = pdfReads.get(store) ?? new Map<string, Promise<boolean>>();
+  pdfReads.set(store, active);
+  const key = `${card.id}:${card.updatedAt}`;
+  const existing = active.get(key);
+  if (existing) return existing;
+  const job = rereadPdf(store, card, card.pdf, read, readPdfPages, cancelled);
+  active.set(key, job);
+  try {
+    return await job;
+  } finally {
+    active.delete(key);
+  }
+}
+
+async function rereadPdf(store: CardStore, card: Card, pdf: NonNullable<Card['pdf']>, read: ReadPhoto,
+  readPdfPages: ReadPdfPages, cancelled: () => boolean): Promise<boolean> {
+  if (!await store.isCurrent(card) || cancelled()) return false;
+  const pdfBase64 = await store.loadPdf(card.id);
+  if (!pdfBase64 || cancelled()) return false;
+  const pages: string[] = [];
+  let stale = false;
+  await readPdfPages({ ...pdf, pdfBase64 }, read, async (index, text) => {
+    pages[index] = text;
+    stale = !await store.isCurrent(card);
+  }, () => stale || cancelled());
+  if (stale || cancelled() || pages.length !== pdf.pageCount) return false;
+  const readText: CardText = { front: pages[pdf.coverPage] ?? '', back: card.hasBack ? pages[1] ?? '' : '', pages };
+  return store.saveReadTextIfCurrent(card, readText, cancelled);
 }
 
 // New PDFs become searchable without waiting for the next app launch. This runs after the encrypted

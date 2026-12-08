@@ -154,6 +154,10 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
   for (const f of fields) delete suggested[f as Suggestable];
   const touched = [...state.touched, ...fields.filter((f) => !state.touched.includes(f))];
   let draft = { ...state.draft, ...patch };
+  if ('pdf' in patch && draft.readText?.pages) {
+    const { front, back } = draft.readText;
+    draft = { ...draft, readText: { front, back } };
+  }
   // A replaced or removed picture takes back what it suggested; the new one is read afresh (#92).
   const suggestedFrom = { ...state.suggestedFrom };
   const replacingPaymentPhoto = !!state.draft.paymentCard && (['front', 'back'] as const).some((side) =>
