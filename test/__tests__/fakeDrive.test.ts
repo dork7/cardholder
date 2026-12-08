@@ -11,7 +11,7 @@ test('createFolder nests a folder inside a parent', async () => {
   expect(folders.get(root)!.parent).toBeNull();
 });
 
-test("list shows a folder's files, not its subfolders or trashed items", async () => {
+test("list shows a folder's files and child folders, with the folder flag", async () => {
   const { client } = fakeDrive();
   const root = await client.createFolder('Travel');
   const spain = await client.createFolder('Spain', root);
@@ -20,7 +20,9 @@ test("list shows a folder's files, not its subfolders or trashed items", async (
   await client.trash(file);
 
   const rootFiles = await client.list(root);
-  expect(rootFiles.map((f) => f.name)).toEqual(['loose.txt']);
+  expect(rootFiles.map((f) => f.name)).toEqual(['Spain', 'loose.txt']);
+  expect(rootFiles.find((f) => f.name === 'Spain')?.folder).toBe(true);
+  expect(rootFiles.find((f) => f.name === 'loose.txt')?.folder).toBe(false);
   expect(await client.list(spain)).toEqual([]);
   expect(await client.download(loose)).toEqual(new Uint8Array([9]));
 });
@@ -65,7 +67,7 @@ test('move changes a folder parent', async () => {
   await client.move(spain, europe);
 
   expect((await client.list(root)).map((f) => f.name)).toEqual([]);
-  expect((await client.list(europe)).map((f) => f.name)).toEqual([]); // list shows files, not folders
+  expect((await client.list(europe)).map((f) => f.name)).toEqual(['Spain']); // list now includes child folders
   expect(await client.download(file)).toEqual(new Uint8Array([1])); // the folder's id is unchanged
 });
 
@@ -91,6 +93,22 @@ test('trash keeps the id but hides the file and folder', async () => {
   expect(await client.folderExists(spain)).toBe(false);
   await expect(client.download(file)).rejects.toMatchObject({ kind: 'not-found' });
   await expect(client.trash('nothing')).rejects.toMatchObject({ kind: 'not-found' });
+});
+
+test('trashing a folder hides its whole subtree', async () => {
+  const { client } = fakeDrive();
+  const spain = await client.createFolder('Spain');
+  const city = await client.createFolder('Madrid', spain);
+  const file = await client.upload(city, 'Passport.pdf', new Uint8Array([1]));
+  await client.trash(spain);
+
+  expect(await client.list(spain)).toEqual([]);
+  expect(await client.list(city)).toEqual([]);
+  expect(await client.folderExists(city)).toBe(false);
+  await expect(client.download(file)).rejects.toMatchObject({ kind: 'not-found' });
+  // a file sitting beside the trashed folder is unaffected
+  const sibling = await client.upload('folder1', 'sibling.txt', new Uint8Array([2]));
+  expect(await client.download(sibling)).toEqual(new Uint8Array([2]));
 });
 
 test('remove deletes a file for good', async () => {
