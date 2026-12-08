@@ -692,6 +692,7 @@ export const strings = {
     restoreLoading: 'Looking for backups in your Google Drive…',
     restoreNone: 'No Doc Keeper backups in this Google account.',
     restoreFailed: "Couldn't reach your Google Drive. Check your connection and try again.",
+    restoreAuthFailed: "Google didn't give Doc Keeper access to Drive. Try again and allow access.",
     restoreItem: (date: string, size: string) => `${date} · ${size}`,
   },
   export: {

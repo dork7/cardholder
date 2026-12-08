@@ -214,12 +214,16 @@ export function createDriveBackup(deps: Dependencies) {
 
 // Restoring on a new phone: no setup needed, only the account chooser.
 export function createDriveRestore(deps: Pick<Dependencies, 'auth' | 'connect'>) {
-  let first = true;
+  // The first token may show the account chooser. If Drive refuses that token (turning backup off
+  // revokes access, but Play services can still hand back the cached token), the one retry may show
+  // the chooser and consent too. Every later token is silent, so a refusal never loops on UI.
+  let interactive = 2;
   let last: string | null = null;
   const drive = deps.connect(async (fresh) => {
     if (fresh && last) await deps.auth.clearToken(last);
-    const result = await deps.auth.authorize(first);
-    first = false;
+    const ask = interactive === 2 || (fresh && interactive === 1);
+    interactive = ask ? interactive - 1 : 0;
+    const result = await deps.auth.authorize(ask);
     if (result.status === 'ok') return (last = result.accessToken);
     throw new DriveError(result.status === 'cancelled' ? 'cancelled' : result.status === 'unavailable' ? 'unavailable' : 'auth');
   });

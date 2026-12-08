@@ -3,7 +3,7 @@ import { createSettings } from '../../../storage/settings';
 import { decodeBackup } from '../../backupFile';
 import { DriveError } from '../driveApi';
 import { createDriveBackup, createDriveRestore, loadDriveBackup } from '../driveBackup';
-import { fakeAuth, fakeDrive } from '../../../../test/fakeDrive';
+import { fakeAuth, fakeDrive, withTokens } from '../../../../test/fakeDrive';
 import { AuthResult } from '../googleAuth';
 
 const DAY = 86_400_000;
@@ -184,6 +184,30 @@ test('restore lists backups newest first and downloads one', async () => {
   const list = await restore.listBackups();
   expect(list.map((f) => f.name)).toEqual(['DocKeeper-new.cardholder', 'DocKeeper-old.cardholder']);
   expect(await restore.download(newest)).toEqual(new Uint8Array([3]));
+});
+
+// #175: turning backup off revokes access, but Play services can still hand back the cached token.
+test('restore after a revoked token clears it and asks again with consent, then lists the backups', async () => {
+  const drive = fakeDrive();
+  const folder = await drive.client.createFolder('Doc Keeper Backups');
+  await drive.client.upload(folder, 'DocKeeper-a.cardholder', new Uint8Array([1]));
+  const { auth } = fakeAuth([{ status: 'ok', accessToken: 'revoked' }, { status: 'ok', accessToken: 'fresh' }]);
+  const restore = createDriveRestore({ auth, connect: (token) => withTokens(drive.client, token, new Set(['revoked'])) });
+  expect((await restore.listBackups()).map((f) => f.name)).toEqual(['DocKeeper-a.cardholder']);
+  expect(auth.clearToken).toHaveBeenCalledWith('revoked');
+  expect(auth.authorize.mock.calls).toEqual([[true], [true]]);
+});
+
+test('restore retries interactively once at most, then reports an auth failure', async () => {
+  const drive = fakeDrive();
+  const { auth } = fakeAuth([{ status: 'ok', accessToken: 'revoked' }, { status: 'ok', accessToken: 'revoked' }]);
+  const restore = createDriveRestore({ auth, connect: (token) => withTokens(drive.client, token, new Set(['revoked'])) });
+  await expect(restore.listBackups()).rejects.toEqual(new DriveError('auth'));
+  expect(auth.authorize).toHaveBeenCalledTimes(2);
+  // A later refusal in the same session no longer shows UI.
+  auth.authorize.mockResolvedValueOnce({ status: 'needs-consent' });
+  await expect(restore.listBackups()).rejects.toEqual(new DriveError('auth'));
+  expect(auth.authorize.mock.calls.slice(2)).toEqual([[false]]);
 });
 
 test('a saved setting with no mode loads as encrypted', async () => {

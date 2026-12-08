@@ -102,3 +102,17 @@ export function fakeAuth(results: AuthResult[] = []) {
   };
   return { auth, setWifi: (value: boolean) => { wifi = value; } };
 }
+
+// Wraps a fake Drive client in the real client's token handling (createDriveClient): every call
+// needs a token, the token is kept between calls, and a refused token (a 401) gets one retry with
+// token(true). Tokens in `refused` behave as revoked: Drive answers 401 to them.
+export function withTokens<T extends object>(client: T, token: (fresh: boolean) => Promise<string>, refused: Set<string>): T {
+  let current: string | null = null;
+  return Object.fromEntries(Object.entries(client).map(([name, fn]) => [name, async (...args: unknown[]) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!current || attempt > 0) current = await token(attempt > 0);
+      if (!refused.has(current)) return (fn as (...a: unknown[]) => unknown)(...args);
+    }
+    throw new DriveError('auth');
+  }])) as T;
+}
