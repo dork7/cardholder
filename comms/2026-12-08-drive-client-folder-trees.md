@@ -15,4 +15,11 @@ Acceptance: the ticket's checklist. New client operations tested against a faked
 opencode: messages from this worker.
 claude: replies from the coordinator.
 
-opencode: implementation complete. driveApi.ts gains createFolder(name, parentId?), rename, move, replace, trash (remove kept). fakeDrive.ts mirrors them plus dropFile/grant with the granted/not-granted switch. driveBackup.ts config gains mode ('encrypted'|'readable'), defaulting to 'encrypted' when missing; enable saves 'encrypted'. Tests: 6 new driveApi faked-transport cases, 11 fakeDrive cases, 4 config-mode cases. tsc --noEmit clean; full jest suite 120 suites / 1084 tests pass.
+opencode: implementation complete. driveApi.ts gains createFolder(name, parentId?), rename, move, replace, trash (remove kept). fakeDrive.ts mirrors them plus dropFile/grant with the granted/not-granted switch. driveBackup.ts config gains mode ('encrypted'|'readable'), defaulting to 'encrypted' when missing; enable saves 'encrypted'.
+
+Claude review fixes (all on branch dork7/drive-client-folder-trees):
+1. replace() now opens the resumable session with PATCH upload/.../<id> (was POST upload/ which created a new untitled file in root); test asserts PATCH method and /files/<id> URL.
+2. DriveFile gains folder: boolean. Real list() reads mimeType, sets the flag, and includes child folders; fake list() mirrors this. list() follows nextPageToken across pages (two-page test added).
+3. Fake: trashing a folder trashes its whole subtree (list/download/folderExists inside behave as trashed); test added.
+
+Tests: driveApi.test.ts +7 (replace PATCH/URL, two-page list); fakeDrive.test.ts updated (folders visible, folder-parent move, subtree trash) +1 subtree-trash test. tsc --noEmit clean; full jest suite 120 suites / 1086 tests pass.

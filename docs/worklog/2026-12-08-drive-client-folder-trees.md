@@ -17,6 +17,11 @@ Task: implement GitHub issue #178 — Drive client and fake Drive support folder
 - `src/backup/drive/driveBackup.ts`: `DriveBackupConfig.mode: 'encrypted' | 'readable'`; `loadDriveBackup` defaults a missing mode to `encrypted` and rejects unknown modes; `enable` saves `mode: 'encrypted'`. Readable mode itself not built.
 - Tests: 6 new faked-transport cases in driveApi.test.ts, 11 fakeDrive cases in test/__tests__/fakeDrive.test.ts, 4 config-mode cases in driveBackup.test.ts.
 
+## Review fixes (claude's review of #178)
+- `replace(id, bytes)` now starts the resumable session with `PATCH ${UPLOAD}/${id}?uploadType=resumable&fields=id` (was `POST ${UPLOAD}?...` with body `{}`, which created a new untitled file in root). Test asserts PATCH method and the `/files/<id>` URL.
+- `DriveFile` gains `folder: boolean`. Real `list()` reads `mimeType`, sets the flag, includes child folders, and follows `nextPageToken` across pages. Fake `list()` mirrors this (files + non-trashed child folders, `folder: true`, size 0). Existing callers unaffected (drive restore filters backups by `.cardholder` name).
+- Fake: trashing a folder now trashes its whole subtree recursively, so list/download/folderExists inside a trashed folder behave as trashed. Test added.
+
 ## Verification
 - `npx tsc --noEmit`: clean.
-- `npx jest`: 120 suites, 1084 tests, all pass (including all pre-existing Drive backup and screen tests).
+- `npx jest`: 120 suites, 1086 tests, all pass (including all pre-existing Drive backup and screen tests).
