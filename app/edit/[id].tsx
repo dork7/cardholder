@@ -19,6 +19,7 @@ import {
   applyReadText,
   removeReadSide,
   editField,
+  editPaymentField,
   EditDraft,
   firstErrorPanel,
   formFor,
@@ -121,6 +122,8 @@ export default function EditCard() {
   const existingPdf = useCardPdf(existing?.pdf && !draft.removePdf ? existing : undefined);
 
   const update = (patch: Partial<EditDraft>) => setForm((f) => editField(f, patch));
+  const updatePayment = (patch: Partial<NonNullable<EditDraft['paymentCard']>>) =>
+    setForm((f) => editPaymentField(f, patch));
   const suggestedHint = (field: keyof typeof form.suggested) =>
     form.suggested[field] !== undefined ? strings.edit.suggested : undefined;
   const errorText = (e: SaveError) => (errors.includes(e) ? strings.edit.errors[e] : undefined);
@@ -573,6 +576,10 @@ export default function EditCard() {
           </Panel>
           <Panel style={styles.group} onLayout={onPanelLayout('details')}>
             <SpaceField value={draft.spaceId} onChange={(spaceId) => update({ spaceId })} />
+            <ChipRow accessibilityLabel="Document kind" chips={[
+              { key: 'document', label: 'Document', selected: !draft.paymentCard, onPress: () => update({ paymentCard: undefined, documentKey: null }), testID: 'kind-document' },
+              { key: 'payment', label: 'Payment card', selected: !!draft.paymentCard, onPress: () => updatePayment({}), testID: 'kind-payment-card' },
+            ]} />
             <Field label={strings.edit.name} error={errorText('name-too-long')} hint={suggestedHint('name')}>
               <TextInput
                 testID="card-name"
@@ -588,6 +595,34 @@ export default function EditCard() {
                 style={inputStyle}
               />
             </Field>
+            {draft.paymentCard && <>
+              {form.paymentSuggested && <Text style={{ color: theme.muted, fontSize: 14 }}>{strings.edit.suggested}. Check the payment details before saving.</Text>}
+              <Field label="Card number" error={errorText('bad-card-number')}>
+                <TextInput testID="payment-number" value={draft.paymentCard.number} onChangeText={(number) => updatePayment({ number })}
+                  keyboardType="number-pad" autoCorrect={false} maxLength={23} accessibilityLabel="Card number" style={inputStyle} />
+              </Field>
+              <Field label="Network">
+                <TextInput testID="payment-network" value={draft.paymentCard.network} editable={false}
+                  accessibilityLabel="Network" style={inputStyle} />
+              </Field>
+              <Field label="Cardholder name">
+                <TextInput testID="payment-cardholder" value={draft.paymentCard.cardholder} onChangeText={(cardholder) => updatePayment({ cardholder })}
+                  autoCapitalize="characters" maxLength={60} accessibilityLabel="Cardholder name" style={inputStyle} />
+              </Field>
+              <Field label="Bank (optional)">
+                <TextInput testID="payment-bank" value={draft.paymentCard.bank} onChangeText={(bank) => updatePayment({ bank })}
+                  autoCapitalize="words" maxLength={60} accessibilityLabel="Bank" style={inputStyle} />
+              </Field>
+              <Field label="Currency (optional)">
+                <TextInput testID="payment-currency" value={draft.paymentCard.currency} onChangeText={(currency) => updatePayment({ currency })}
+                  autoCapitalize="characters" maxLength={12} accessibilityLabel="Currency" placeholder="e.g. EUR"
+                  placeholderTextColor={theme.muted} style={inputStyle} />
+                <ChipRow accessibilityLabel="Suggested currencies" chips={['AED', 'EUR', 'USD', 'GBP'].map((currency) => ({
+                  key: currency, label: currency, selected: draft.paymentCard?.currency === currency,
+                  onPress: () => updatePayment({ currency }), testID: `payment-currency-${currency}`,
+                }))} />
+              </Field>
+            </>}
             <Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
               {namingTag ? (
                 <TagNameInput

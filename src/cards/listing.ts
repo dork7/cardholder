@@ -28,6 +28,7 @@ export function filterCards(
     if (filter.folderId && card.folderId !== filter.folderId) return false;
     if (query === '') return true;
     if (displayName(card).toLowerCase().includes(query)) return true;
+    if (card.paymentCard?.number.slice(-4).includes(query)) return true;
     // Then what's printed on the card, e.g. the insurer or a policy number.
     const text = card.readText ? `${card.readText.front}\n${card.readText.back}`.toLowerCase() : '';
     if (text.includes(query)) return true;

@@ -275,6 +275,7 @@ export const strings = {
     errors: {
       'name-too-long': 'Keep the name to 60 characters or fewer.',
       'bad-expiry': "That expiry date isn't valid.",
+      'bad-card-number': 'Enter a valid payment number.',
       'bad-reminder': 'Type a number of days from 1 to 365.',
       'bad-tags': 'Keep each tag short, and no more than 8 of them.',
       'front-required': 'Add a photo of the front.',

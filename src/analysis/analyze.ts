@@ -4,6 +4,7 @@ import { documentId, documentKey } from './documentKey';
 import { detectDocumentType } from './documentType';
 import { extractExpiry, extractName } from './fields';
 import { findMrz } from './mrz';
+import { paymentBank, paymentCardholder, paymentExpiry, paymentNumber, cardNetwork } from './paymentCard';
 import { cardTextRecognizer } from './recognizer';
 import { CardAnalysis, Guess, OcrResult } from './types';
 
@@ -29,13 +30,24 @@ export function analyzeText(result: OcrResult, today: string): CardAnalysis {
     .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
   const mrz = findMrz(lines.map((l) => l.text));
   const text = lines.map((l) => l.text).join('\n');
+  const safeText = lines.filter((line) => !/\b(?:cvv|cvc|cid|security\s*code)\b/i.test(line.text))
+    .map((line) => line.text).join('\n');
+  const number = paymentNumber(lines);
+  const payment = number ? {
+    number,
+    network: cardNetwork(number.value) ? { value: cardNetwork(number.value)!, confidence: 0.98 } : undefined,
+    cardholder: paymentCardholder(lines),
+    bank: paymentBank(lines),
+    expiresOn: paymentExpiry(lines),
+  } : undefined;
   return {
-    name: keep(extractName(lines, mrz)),
-    expiresOn: keep(extractExpiry(lines, mrz, today)),
+    name: payment ? { value: [payment.bank?.value, payment.network?.value, number!.value.slice(-4)].filter(Boolean).join(' · '), confidence: 0.8 } : keep(extractName(lines, mrz)),
+    expiresOn: payment ? payment.expiresOn : keep(extractExpiry(lines, mrz, today)),
+    paymentCard: payment,
     category: keep(classifyCard(text, mrz)),
     documentType: keep(detectDocumentType(text, mrz)),
-    documentKey: documentKeyOf(text, mrz),
-    text,
+    documentKey: payment ? documentKey(`PAN:${number!.value}`) : documentKeyOf(text, mrz),
+    text: payment ? '' : safeText,
   };
 }
 

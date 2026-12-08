@@ -18,6 +18,7 @@ const renderAndReadPdf: ReadPdfPages = async (pdf, onPage, cancelled) => {
 // deleted while it was being read: the user's change wins, nothing is written.
 export async function rereadCard(store: CardStore, card: Card, read: ReadPhoto,
   readPdfPages: ReadPdfPages = renderAndReadPdf, cancelled: () => boolean = () => false): Promise<boolean> {
+  if (card.paymentCard) return false; // payment OCR can contain a CVV or full number
   if (cancelled()) return false;
   let readText;
   if (card.pdf) {
@@ -79,7 +80,7 @@ export async function readUnreadCards(store: CardStore, read: ReadPhoto, readPdf
   onProgress?: (done: number, total: number) => void, cancelled: () => boolean = () => false): Promise<number> {
   let updated = 0;
   const pending = (await store.list()).filter((card) =>
-    card.readText === null || (card.pdf && card.readText.pages?.length !== card.pdf.pageCount));
+    !card.paymentCard && (card.readText === null || (card.pdf && card.readText.pages?.length !== card.pdf.pageCount)));
   if (pending.length > 0) onProgress?.(0, pending.length);
   for (const [index, card] of pending.entries()) {
     if (cancelled()) break;

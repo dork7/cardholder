@@ -8,6 +8,7 @@ import { Card, CardFields } from './types';
 
 export const fieldsOf = (card: Card): CardFields => ({
   name: card.name,
+  ...(card.paymentCard && { paymentCard: card.paymentCard }),
   expiresOn: card.expiresOn,
   remindDaysBefore: card.remindDaysBefore,
   tags: card.tags,

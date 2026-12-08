@@ -38,6 +38,13 @@ export function profileDetails(profile: ProfileDetails): [string, string][] {
 // the reference back to it, so a saved file can always be matched to the card it came from.
 export function cardMarkdown(card: Card, folders: readonly Folder[]): string {
   const details: [string, string][] = card.profile ? profileDetails(card.profile) : [];
+  if (card.paymentCard) {
+    details.push(['Card number', `•••• ${card.paymentCard.number.slice(-4)}`]);
+    if (card.paymentCard.network) details.push(['Network', card.paymentCard.network]);
+    if (card.paymentCard.bank) details.push(['Bank', card.paymentCard.bank]);
+    if (card.paymentCard.currency) details.push(['Currency', card.paymentCard.currency]);
+    if (card.paymentCard.cardholder) details.push(['Cardholder', card.paymentCard.cardholder]);
+  }
   if (card.expiresOn) {
     details.push([s.expires, card.expiresOn]);
     details.push([s.reminders, s.remindValue(card.remindDaysBefore)]);
@@ -50,7 +57,7 @@ export function cardMarkdown(card: Card, folders: readonly Folder[]): string {
 
   const parts = [`# ${displayName(card)}`, details.map(([k, v]) => `- **${k}:** ${v}`).join('\n')];
   // Nothing is read off a profile's picture: Doc Keeper drew it from the details above.
-  if (card.profile) return `${parts.join('\n\n')}\n`;
+  if (card.profile || card.paymentCard) return `${parts.join('\n\n')}\n`;
   if (!card.readText) {
     parts.push(`## ${s.scannedText}\n\n_${s.notRead}_`);
   } else {

@@ -3,11 +3,13 @@ import { DEFAULT_REMIND_DAYS, MAX_REMIND_DAYS, MAX_TAGS, NAME_MAX_LENGTH, READ_T
 import { isValidIsoDate } from '../time/dates';
 import { normalizeTags, withLegacyCategory } from './tags';
 import { CardFields, CardText } from './types';
+import { cleanPaymentCard } from '../analysis/paymentCard';
 
-export type FieldError = 'name-too-long' | 'bad-expiry' | 'bad-reminder' | 'bad-tags';
+export type FieldError = 'name-too-long' | 'bad-expiry' | 'bad-reminder' | 'bad-tags' | 'bad-card-number';
 
 // Unknown-typed so the same check guards both the edit form and untrusted backup files.
 export interface RawCardFields {
+  paymentCard?: unknown;
   name?: unknown;
   category?: unknown; // only in backups from before categories became tags; see withLegacyCategory
   expiresOn?: unknown;
@@ -82,8 +84,10 @@ export function validateCardFields(raw: RawCardFields, limits?: { maxTags: numbe
   if (errors.length > 0 || !tags || remindDaysBefore === null) return { ok: false, errors };
   // Never typed by anyone, so a malformed one (from an edited backup, say) is just dropped.
   const documentKey = typeof raw.documentKey === 'string' && DOCUMENT_KEY.test(raw.documentKey) ? raw.documentKey : null;
+  const paymentCard = cleanPaymentCard(raw.paymentCard);
+  if (raw.paymentCard && !paymentCard) return { ok: false, errors: ['bad-card-number'] };
   return {
     ok: true,
-    value: { ...(raw.spaceId !== undefined && { spaceId: storedSpaceId(raw.spaceId) }), name, expiresOn, remindDaysBefore, tags: withLegacyCategory(tags, raw.category), documentKey, folderId: toFolderId(raw.folderId), personId: toFolderId(raw.personId), readText: toCardText(raw.readText), vertical: raw.vertical === true, blurPreview: raw.blurPreview === true },
+    value: { ...(raw.spaceId !== undefined && { spaceId: storedSpaceId(raw.spaceId) }), ...(paymentCard && { paymentCard }), name, expiresOn, remindDaysBefore, tags: withLegacyCategory(tags, raw.category), documentKey, folderId: toFolderId(raw.folderId), personId: toFolderId(raw.personId), readText: paymentCard ? null : toCardText(raw.readText), vertical: raw.vertical === true, blurPreview: raw.blurPreview === true },
   };
 }
