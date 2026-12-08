@@ -21,7 +21,7 @@ export interface Hash {
 
 export interface CryptoEngine {
   randomBytes(size: number): Uint8Array;
-  createHash(algorithm: 'sha256'): Hash;
+  createHash(algorithm: 'sha256' | 'md5'): Hash;
   createCipheriv(algorithm: 'aes-256-gcm', key: Uint8Array, iv: Uint8Array): Cipher;
   createDecipheriv(algorithm: 'aes-256-gcm', key: Uint8Array, iv: Uint8Array): Decipher;
   pbkdf2(

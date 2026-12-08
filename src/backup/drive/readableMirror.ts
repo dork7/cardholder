@@ -10,7 +10,7 @@ import { Space, spaceFor, SPACES } from '../../spaces/spaces';
 import { strings } from '../../strings';
 import { BackupCard } from '../backupFile';
 import { backupEntry } from '../backupService';
-import { DriveClient, DriveError } from './driveApi';
+import { DriveClient, DriveError, DriveFile } from './driveApi';
 
 // Readable Drive backup (#177): a plain mirror of the app's Spaces, documents and notes inside the
 // "Doc Keeper Backups" folder, beside the encrypted .cardholder path in driveBackup.ts.
@@ -19,7 +19,8 @@ import { DriveClient, DriveError } from './driveApi';
 //   Doc Keeper Backups/<Space>/Notes/<Note title>.md
 //
 // Only Drive ids recorded in the MirrorState are ever changed: later runs replace, rename, move or trash
-// them, and only where the app differs from what was recorded (#181). Nothing is ever deleted for good.
+// them, and only where the app differs from what was recorded (#181) or Drive differs from the app (#182).
+// Nothing is ever deleted for good, and nothing in Drive ever changes the app.
 
 export type DocumentFileRole = 'front' | 'back' | 'pdf' | 'profilePhoto' | 'details';
 
@@ -27,6 +28,9 @@ export interface MirrorFile {
   id: string; // Drive file id
   name: string; // the name it was given in Drive
   fingerprint: string; // sha256 of the bytes last uploaded, so a later run can tell what changed
+  // md5 of the bytes last uploaded, which Drive reports as md5Checksum: a different one means the file
+  // was changed in Drive (#182). Missing in a mirror recorded before #182 until a run reads Drive's.
+  md5?: string;
 }
 
 export interface MirrorDocument {
@@ -156,6 +160,7 @@ export function noteMarkdown(note: Note, space: Space): string {
 // --- The mirror run ---------------------------------------------------------------------------
 
 const fingerprint = (bytes: Uint8Array) => toHex(engine.createHash('sha256').update(bytes).digest());
+const md5 = (bytes: Uint8Array) => toHex(engine.createHash('md5').update(bytes).digest());
 const json = (value: unknown) => utf8.encode(`${JSON.stringify(value, null, 2)}\n`);
 const notFound = (error: unknown) => error instanceof DriveError && error.kind === 'not-found';
 
@@ -168,7 +173,9 @@ interface Source {
 //   - new documents and notes are uploaded; a file whose bytes hash to its recorded fingerprint is left as is;
 //   - renamed documents, notes and Spaces are renamed, and documents and notes in another Space moved;
 //   - a document in Recently deleted is left where it is; once it has left (erased) its folder is trashed;
-//   - a deleted note is trashed; a deleted custom Space's folder is trashed once no recorded item is in it.
+//   - a deleted note is trashed; a deleted custom Space's folder is trashed once no recorded item is in it;
+//   - drift in Drive is put back (#182): a recorded file or folder renamed or moved there gets its name and
+//     place back, a changed file its contents, and one trashed or deleted is made again.
 // `saved` is called after every change to state, so a run that fails partway leaves nothing unrecorded
 // and the next run reuses it.
 export async function mirrorLibrary(drive: DriveClient, rootId: string, state: MirrorState, source: Source, saved: () => Promise<void>) {
@@ -179,35 +186,82 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
     store.list(), source.notes.list(), store.listPeople(), store.listFolders(), store.listRecentlyDeleted(),
   ]);
 
-  // A recorded folder is kept (renamed or moved into place); a missing one is made again.
-  async function folder(recorded: { folderId: string; name: string } | undefined, name: string, parentId: string, moved: boolean) {
-    if (recorded && await drive.folderExists(recorded.folderId)) {
-      if (recorded.name !== name) await drive.rename(recorded.folderId, name);
-      if (moved) await drive.move(recorded.folderId, parentId);
-      return { id: recorded.folderId, fresh: false };
-    }
-    return { id: await drive.createFolder(name, parentId), fresh: true };
+  // Drive's view of the mirror, read as the run goes: one listing per recorded folder, and a lookup only
+  // for a recorded id that isn't in the folder it belongs in. A folder made in this run is known empty.
+  const listings = new Map<string, Promise<Map<string, DriveFile>>>();
+  const lookups = new Map<string, Promise<DriveFile | null>>();
+  const children = (folderId: string) => {
+    if (!listings.has(folderId)) listings.set(folderId, drive.list(folderId).then((found) => new Map(found.map((f) => [f.id, f]))));
+    return listings.get(folderId)!;
+  };
+  // Where a recorded id is: in parentId, somewhere else in Drive (moved there, by the app or the user),
+  // or nowhere (trashed or deleted).
+  async function locate(id: string, parentId: string): Promise<{ file: DriveFile; inPlace: boolean } | null> {
+    const here = (await children(parentId)).get(id);
+    if (here) return { file: here, inPlace: true };
+    if (!lookups.has(id)) lookups.set(id, drive.fileInfo(id));
+    const elsewhere = await lookups.get(id)!;
+    return elsewhere ? { file: elsewhere, inPlace: false } : null;
   }
 
-  // Puts a recorded file into place: its contents are replaced only if `bytes` differ from what was
-  // uploaded, and it's renamed or moved only if needed. A file Drive no longer has is uploaded again
-  // when it's touched. `bytes` null means unchanged (only for a recorded file): the contents are left alone.
-  async function file(recorded: MirrorFile | undefined, parentId: string, name: string, bytes: Uint8Array | null, moved: boolean, record: (file: MirrorFile) => Promise<void>) {
-    const print = bytes && fingerprint(bytes);
-    if (recorded) {
+  // A recorded folder is kept (renamed or moved into place); a trashed or deleted one is made again.
+  async function folder(recorded: { folderId: string; name: string } | undefined, name: string, parentId: string) {
+    const seen = recorded && await locate(recorded.folderId, parentId);
+    if (seen?.file.folder) {
       try {
-        const replaced = bytes !== null && print !== recorded.fingerprint;
+        if (seen.file.name !== name) await drive.rename(seen.file.id, name);
+        if (!seen.inPlace) await drive.move(seen.file.id, parentId);
+        return { id: seen.file.id, fresh: false };
+      } catch (error) {
+        if (!notFound(error)) throw error;
+      }
+    }
+    const id = await drive.createFolder(name, parentId);
+    listings.set(id, Promise.resolve(new Map()));
+    return { id, fresh: true };
+  }
+
+  // Puts a recorded file into place: its contents are replaced if `bytes` differ from what was uploaded
+  // or the file was changed in Drive, and it's renamed or moved back only if needed. A file Drive no longer
+  // has is uploaded again. `bytes` null means unchanged (only for a recorded file Drive hasn't changed:
+  // see `drifted`): the contents are left alone.
+  async function file(recorded: MirrorFile | undefined, parentId: string, name: string, bytes: Uint8Array | null, record: (file: MirrorFile) => Promise<void>) {
+    const print = bytes && fingerprint(bytes);
+    const seen = recorded && await locate(recorded.id, parentId);
+    if (recorded && seen && !seen.file.folder) {
+      try {
+        const drift = edited(recorded, seen.file);
+        if (drift && !bytes) throw new Error('A file changed in Drive needs its bytes');
+        const replaced = bytes !== null && (print !== recorded.fingerprint || drift);
         if (replaced) await drive.replace(recorded.id, bytes);
-        if (recorded.name !== name) await drive.rename(recorded.id, name);
-        if (moved) await drive.move(recorded.id, parentId);
-        if (replaced || recorded.name !== name) await record({ id: recorded.id, name, fingerprint: print ?? recorded.fingerprint });
+        if (seen.file.name !== name) await drive.rename(recorded.id, name);
+        if (!seen.inPlace) await drive.move(recorded.id, parentId);
+        // A mirror from before #182 takes Drive's md5 as the one it uploaded.
+        const next: MirrorFile = { id: recorded.id, name, fingerprint: replaced ? print! : recorded.fingerprint,
+          ...((replaced || recorded.md5 || seen.file.md5Checksum) && { md5: replaced ? md5(bytes) : recorded.md5 ?? seen.file.md5Checksum }) };
+        if (next.name !== recorded.name || next.fingerprint !== recorded.fingerprint || next.md5 !== recorded.md5) await record(next);
         return;
       } catch (error) {
         if (!notFound(error)) throw error;
       }
     }
     if (!bytes) throw new Error('A new Drive file needs its bytes');
-    await record({ id: await drive.upload(parentId, name, bytes), name, fingerprint: print! });
+    await record({ id: await drive.upload(parentId, name, bytes), name, fingerprint: print!, md5: md5(bytes) });
+  }
+
+  // Whether Drive's copy of a recorded file no longer has the bytes the app uploaded.
+  const edited = (recorded: MirrorFile, found: DriveFile) => !!recorded.md5 && !!found.md5Checksum && found.md5Checksum !== recorded.md5;
+
+  // Whether any recorded picture or PDF of an unchanged document needs its bytes to be put back:
+  // changed in Drive, or trashed or deleted there.
+  async function drifted(folderId: string, files: MirrorDocument['files']) {
+    for (const role of ROLES) {
+      const recorded = files[role];
+      if (!recorded) continue;
+      const seen = await locate(recorded.id, folderId);
+      if (!seen || seen.file.folder || edited(recorded, seen.file)) return true;
+    }
+    return false;
   }
 
   // Moves a recorded id to Drive's trash. One already gone needs nothing more.
@@ -238,7 +292,7 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
     gone.filter((id) => keptIn(id).length).map((id) => state.spaces[id].name));
   for (const space of spaces) {
     const recorded = state.spaces[space.id];
-    const made = await folder(recorded, spaceNames.get(space)!, rootId, false);
+    const made = await folder(recorded, spaceNames.get(space)!, rootId);
     const next = { folderId: made.id, name: spaceNames.get(space)!, notesFolderId: made.fresh ? null : recorded?.notesFolderId ?? null };
     if (!recorded || made.fresh || recorded.name !== next.name) {
       state.spaces[space.id] = next;
@@ -307,14 +361,14 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
 
   async function mirrorDocument(card: Card, space: Space, spaceFolder: string, name: string) {
     const recorded = state.documents[card.id];
-    const moved = !!recorded && recorded.spaceId !== space.id;
-    const made = await folder(recorded, name, spaceFolder, moved);
-    // Unchanged since its files were last mirrored, so its pictures and PDF needn't be loaded.
-    const same = !made.fresh && recorded?.updatedAt === card.updatedAt;
+    const made = await folder(recorded, name, spaceFolder);
+    // Unchanged since its files were last mirrored, and as they were in Drive, so its pictures and PDF
+    // needn't be loaded.
+    const same = !made.fresh && recorded?.updatedAt === card.updatedAt && !await drifted(made.id, recorded.files);
     const doc: MirrorDocument = { folderId: made.id, name, spaceId: space.id, files: made.fresh ? {} : { ...recorded?.files },
       ...(same && { updatedAt: card.updatedAt }) };
     state.documents[card.id] = doc;
-    if (!same || moved || recorded.name !== name) await saved();
+    if (!same || recorded.spaceId !== space.id || recorded.name !== name) await saved();
 
     const fileName = (role: Content['role']) => role === 'pdf'
       ? `${safeName(displayName(card), NAME_MAX_LENGTH, strings.card.unnamed)}.pdf`
@@ -332,7 +386,7 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
       const uploads = [...shape.contents.map((item) => ({ ...item, name: fileName(item.role) })),
         { role: 'details' as const, name: 'details.json', bytes: json(details) }];
       for (const item of uploads) {
-        await file(doc.files[item.role], made.id, item.name, item.bytes, false, async (mirrored) => {
+        await file(doc.files[item.role], made.id, item.name, item.bytes, async (mirrored) => {
           doc.files[item.role] = mirrored;
           await saved();
         });
@@ -355,21 +409,18 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
 
   async function mirrorNotes(space: Space, spaceNotes: Note[]) {
     const entry = state.spaces[space.id];
-    const made = await folder(entry.notesFolderId ? { folderId: entry.notesFolderId, name: NOTES_FOLDER } : undefined, NOTES_FOLDER, entry.folderId, false);
+    const made = await folder(entry.notesFolderId ? { folderId: entry.notesFolderId, name: NOTES_FOLDER } : undefined, NOTES_FOLDER, entry.folderId);
     if (entry.notesFolderId !== made.id) {
       entry.notesFolderId = made.id;
       await saved();
     }
     const names = uniqueNames(spaceNotes, (note) => safeName(note.title, NAME_MAX_LENGTH, strings.notes.untitled), NAME_MAX_LENGTH);
     for (const note of spaceNotes) {
-      // A fresh Notes folder means the old one, with this Space's note files, is gone.
-      const recorded = made.fresh && state.notes[note.id]?.spaceId === space.id ? undefined : state.notes[note.id];
-      const moved = !!recorded && recorded.spaceId !== space.id;
-      await file(recorded, made.id, `${names.get(note)}.md`, utf8.encode(noteMarkdown(note, space)), moved, async (mirrored) => {
+      await file(state.notes[note.id], made.id, `${names.get(note)}.md`, utf8.encode(noteMarkdown(note, space)), async (mirrored) => {
         state.notes[note.id] = { ...mirrored, spaceId: space.id };
         await saved();
       });
-      if (moved && state.notes[note.id].spaceId !== space.id) {
+      if (state.notes[note.id].spaceId !== space.id) {
         state.notes[note.id] = { ...state.notes[note.id], spaceId: space.id };
         await saved();
       }
