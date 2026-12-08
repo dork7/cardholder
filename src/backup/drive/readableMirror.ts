@@ -1,6 +1,7 @@
 import { CardStore } from '../../cards/cardStore';
 import { displayName } from '../../cards/display';
-import { Card, CardImage, CardPdf, Person } from '../../cards/types';
+import { convertFolderToTag } from '../../cards/folderMigration';
+import { Card, CardPdf, Person } from '../../cards/types';
 import { FOLDER_NAME_MAX_LENGTH, NAME_MAX_LENGTH } from '../../config';
 import { base64, toHex, utf8 } from '../../crypto/bytes';
 import { engine } from '../../crypto/engine';
@@ -17,7 +18,8 @@ import { DriveClient, DriveError } from './driveApi';
 //   Doc Keeper Backups/<Space>/<Document>/front.jpg, back.jpg, photo.jpg or <Document>.pdf, details.json
 //   Doc Keeper Backups/<Space>/Notes/<Note title>.md
 //
-// Only Drive ids recorded in the MirrorState are ever changed: later runs replace, rename or move them.
+// Only Drive ids recorded in the MirrorState are ever changed: later runs replace, rename, move or trash
+// them, and only where the app differs from what was recorded (#181). Nothing is ever deleted for good.
 
 export type DocumentFileRole = 'front' | 'back' | 'pdf' | 'profilePhoto' | 'details';
 
@@ -27,10 +29,20 @@ export interface MirrorFile {
   fingerprint: string; // sha256 of the bytes last uploaded, so a later run can tell what changed
 }
 
+export interface MirrorDocument {
+  folderId: string;
+  name: string;
+  spaceId: string;
+  files: Partial<Record<DocumentFileRole, MirrorFile>>;
+  // The document's updatedAt when all its files were last mirrored. While it hasn't moved, its pictures
+  // and PDF haven't changed, so a run needn't load them (#181).
+  updatedAt?: number;
+}
+
 // What this setup made in Drive, saved with the Drive backup settings. Keys are app ids.
 export interface MirrorState {
   spaces: Record<string, { folderId: string; name: string; notesFolderId: string | null }>;
-  documents: Record<string, { folderId: string; name: string; spaceId: string; files: Partial<Record<DocumentFileRole, MirrorFile>> }>;
+  documents: Record<string, MirrorDocument>;
   notes: Record<string, MirrorFile & { spaceId: string }>;
 }
 
@@ -118,6 +130,9 @@ const byCreated = <T extends { createdAt: number; id: string }>(a: T, b: T) =>
 
 const NOTES_FOLDER = 'Notes';
 
+// A document's picture and PDF files, in the order details.json lists them.
+const ROLES = ['pdf', 'front', 'back', 'profilePhoto'] as const;
+
 // --- Notes ------------------------------------------------------------------------------------
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -147,13 +162,20 @@ interface Source {
   notes: NoteStore;
 }
 
-// Uploads the whole library into rootId. `saved` is called after every new Drive id is recorded in
-// state, so a run that fails partway leaves nothing unrecorded and the next run reuses it.
+// Brings the mirror in rootId up to date with the library, changing only what differs from `state`:
+//   - new documents and notes are uploaded; a file whose bytes hash to its recorded fingerprint is left as is;
+//   - renamed documents, notes and Spaces are renamed, and documents and notes in another Space moved;
+//   - a document in Recently deleted is left where it is; once it has left (erased) its folder is trashed;
+//   - a deleted note is trashed; a deleted custom Space's folder is trashed once no recorded item is in it.
+// `saved` is called after every change to state, so a run that fails partway leaves nothing unrecorded
+// and the next run reuses it.
 export async function mirrorLibrary(drive: DriveClient, rootId: string, state: MirrorState, source: Source, saved: () => Promise<void>) {
   const { store } = source;
   const custom = await store.spaces.list();
   const spaces: Space[] = [...SPACES, ...custom];
-  const [cards, notes, people, folders] = await Promise.all([store.list(), source.notes.list(), store.listPeople(), store.listFolders()]);
+  const [cards, notes, people, folders, recentlyDeleted] = await Promise.all([
+    store.list(), source.notes.list(), store.listPeople(), store.listFolders(), store.listRecentlyDeleted(),
+  ]);
 
   // A recorded folder is kept (renamed or moved into place); a missing one is made again.
   async function folder(recorded: { folderId: string; name: string } | undefined, name: string, parentId: string, moved: boolean) {
@@ -165,84 +187,166 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
     return { id: await drive.createFolder(name, parentId), fresh: true };
   }
 
-  // Replaces a recorded file's contents (renaming or moving it if needed), or uploads a new one.
-  async function file(recorded: MirrorFile | undefined, parentId: string, name: string, bytes: Uint8Array, moved: boolean, record: (file: MirrorFile) => Promise<void>) {
+  // Puts a recorded file into place: its contents are replaced only if `bytes` differ from what was
+  // uploaded, and it's renamed or moved only if needed. A file Drive no longer has is uploaded again
+  // when it's touched. `bytes` null means unchanged (only for a recorded file): the contents are left alone.
+  async function file(recorded: MirrorFile | undefined, parentId: string, name: string, bytes: Uint8Array | null, moved: boolean, record: (file: MirrorFile) => Promise<void>) {
+    const print = bytes && fingerprint(bytes);
     if (recorded) {
       try {
-        await drive.replace(recorded.id, bytes);
+        const replaced = bytes !== null && print !== recorded.fingerprint;
+        if (replaced) await drive.replace(recorded.id, bytes);
         if (recorded.name !== name) await drive.rename(recorded.id, name);
         if (moved) await drive.move(recorded.id, parentId);
-        await record({ id: recorded.id, name, fingerprint: fingerprint(bytes) });
+        if (replaced || recorded.name !== name) await record({ id: recorded.id, name, fingerprint: print ?? recorded.fingerprint });
         return;
       } catch (error) {
         if (!notFound(error)) throw error;
       }
     }
-    await record({ id: await drive.upload(parentId, name, bytes), name, fingerprint: fingerprint(bytes) });
+    if (!bytes) throw new Error('A new Drive file needs its bytes');
+    await record({ id: await drive.upload(parentId, name, bytes), name, fingerprint: print! });
   }
 
-  const spaceNames = uniqueNames(spaces, (space) => safeName(space.name, FOLDER_NAME_MAX_LENGTH, space.id), FOLDER_NAME_MAX_LENGTH);
+  // Moves a recorded id to Drive's trash. One already gone needs nothing more.
+  const trash = (id: string) => drive.trash(id).catch((error) => { if (!notFound(error)) throw error; });
+
+  // A recorded document in Recently deleted stays where it is, under its recorded name, until it leaves.
+  const current = new Set(cards.map((card) => card.id));
+  const kept = new Set(recentlyDeleted.map((card) => card.id).filter((id) => state.documents[id]));
+  for (const [id, doc] of Object.entries(state.documents)) {
+    if (current.has(id) || kept.has(id)) continue;
+    await trash(doc.folderId);
+    delete state.documents[id];
+    await saved();
+  }
+  const keptIn = (spaceId: string) => [...kept].map((id) => state.documents[id]).filter((doc) => doc.spaceId === spaceId);
+
+  const liveNotes = new Set(notes.map((note) => note.id));
+  for (const [id, note] of Object.entries(state.notes)) {
+    if (liveNotes.has(id)) continue;
+    await trash(note.id);
+    delete state.notes[id];
+    await saved();
+  }
+
+  // A deleted custom Space's folder keeps its name while it still holds a deleted document.
+  const gone = Object.keys(state.spaces).filter((id) => !spaces.some((space) => space.id === id));
+  const spaceNames = uniqueNames(spaces, (space) => safeName(space.name, FOLDER_NAME_MAX_LENGTH, space.id), FOLDER_NAME_MAX_LENGTH,
+    gone.filter((id) => keptIn(id).length).map((id) => state.spaces[id].name));
   for (const space of spaces) {
     const recorded = state.spaces[space.id];
     const made = await folder(recorded, spaceNames.get(space)!, rootId, false);
-    state.spaces[space.id] = { folderId: made.id, name: spaceNames.get(space)!, notesFolderId: made.fresh ? null : recorded?.notesFolderId ?? null };
-    await saved();
+    const next = { folderId: made.id, name: spaceNames.get(space)!, notesFolderId: made.fresh ? null : recorded?.notesFolderId ?? null };
+    if (!recorded || made.fresh || recorded.name !== next.name) {
+      state.spaces[space.id] = next;
+      await saved();
+    }
   }
 
   for (const space of spaces) {
     const spaceFolder = state.spaces[space.id].folderId;
     const inSpace = cards.filter((card) => spaceFor(card.spaceId, custom).id === space.id).sort(byCreated);
-    const names = uniqueNames(inSpace, (card) => safeName(displayName(card), NAME_MAX_LENGTH, strings.card.unnamed), NAME_MAX_LENGTH, [NOTES_FOLDER]);
+    const names = uniqueNames(inSpace, (card) => safeName(displayName(card), NAME_MAX_LENGTH, strings.card.unnamed), NAME_MAX_LENGTH,
+      [NOTES_FOLDER, ...keptIn(space.id).map((doc) => doc.name)]);
     for (const card of inSpace) await mirrorDocument(card, space, spaceFolder, names.get(card)!);
 
     const spaceNotes = notes.filter((note) => spaceFor(note.spaceId, custom).id === space.id).sort(byCreated);
     if (spaceNotes.length) await mirrorNotes(space, spaceNotes);
   }
 
-  async function mirrorDocument(card: Card, space: Space, spaceFolder: string, name: string) {
-    const entry: BackupCard = await backupEntry(store, card, folders);
-    const recorded = state.documents[card.id];
-    const moved = !!recorded && recorded.spaceId !== space.id;
-    const made = await folder(recorded, name, spaceFolder, moved);
-    const doc = { folderId: made.id, name, spaceId: space.id, files: made.fresh ? {} : { ...recorded?.files } };
-    state.documents[card.id] = doc;
+  // Once nothing recorded is left in a deleted custom Space's folder, it goes to the trash.
+  for (const id of gone) {
+    if (Object.values(state.documents).some((doc) => doc.spaceId === id) || Object.values(state.notes).some((note) => note.spaceId === id)) continue;
+    await trash(state.spaces[id].folderId);
+    delete state.spaces[id];
     await saved();
+  }
 
-    const { images } = entry;
-    const contents: { role: Exclude<DocumentFileRole, 'details'>; name: string; base64: string }[] = images.pdf
-      ? [{ role: 'pdf', name: `${safeName(displayName(card), NAME_MAX_LENGTH, strings.card.unnamed)}.pdf`, base64: images.pdf.pdfBase64 }]
-      : [{ role: 'front', name: 'front.jpg', base64: images.front.jpegBase64 },
-        ...(images.back ? [{ role: 'back' as const, name: 'back.jpg', base64: images.back.jpegBase64 }] : [])];
-    if (images.profilePhoto) contents.push({ role: 'profilePhoto', name: 'photo.jpg', base64: images.profilePhoto.jpegBase64 });
+  type Content = { role: Exclude<DocumentFileRole, 'details'>; bytes: Uint8Array | null };
+  interface Shape { card: Card; images: DocumentDetails['images']; contents: Content[] }
 
-    const aspect = (image: CardImage | null | undefined) => image ? { aspect: image.aspect } : null;
-    const details: DocumentDetails = {
-      version: 1,
-      card: entry.card,
+  // The document as the backup format has it, with its pictures and PDF loaded.
+  async function loaded(card: Card): Promise<Shape> {
+    const { card: converted, images } = await backupEntry(store, card, folders);
+    const bytes = (value: string) => base64.decode(value);
+    const contents: Content[] = images.pdf
+      ? [{ role: 'pdf', bytes: bytes(images.pdf.pdfBase64) }]
+      : [{ role: 'front', bytes: bytes(images.front.jpegBase64) }, ...(images.back ? [{ role: 'back' as const, bytes: bytes(images.back.jpegBase64) }] : [])];
+    if (images.profilePhoto) contents.push({ role: 'profilePhoto', bytes: bytes(images.profilePhoto.jpegBase64) });
+    return {
+      card: converted,
       images: {
         front: { aspect: images.front.aspect },
-        back: aspect(images.back),
+        back: images.back ? { aspect: images.back.aspect } : null,
         pdf: images.pdf ? { pageCount: images.pdf.pageCount, coverPage: images.pdf.coverPage } : null,
         ...(images.profilePhoto && { profilePhoto: { aspect: images.profilePhoto.aspect } }),
       },
-      files: Object.fromEntries(contents.map((item) => [item.role, item.name])),
-      person: people.find((person) => person.id === entry.card.personId) ?? null,
-      space,
+      contents,
     };
-    const uploads = [...contents.map((item) => ({ ...item, bytes: base64.decode(item.base64) })),
-      { role: 'details' as const, name: 'details.json', bytes: json(details) }];
+  }
 
-    for (const item of uploads) {
-      await file(doc.files[item.role], made.id, item.name, item.bytes, false, async (mirrored) => {
-        doc.files[item.role] = mirrored;
+  // The same, for a document unchanged since its files were mirrored: what backupEntry found then is
+  // what the recorded files say, so nothing needs loading. Must match `loaded` exactly.
+  function unchanged(card: Card, files: MirrorDocument['files']): Shape {
+    const has = (role: DocumentFileRole) => !!files[role];
+    const back = has('back') && card.backAspect ? { aspect: card.backAspect } : null;
+    return {
+      card: convertFolderToTag({ ...card, hasBack: back !== null, backAspect: back ? card.backAspect : null, pdf: has('pdf') ? card.pdf : null }, folders),
+      images: {
+        front: { aspect: card.frontAspect },
+        back,
+        pdf: has('pdf') && card.pdf ? { pageCount: card.pdf.pageCount, coverPage: card.pdf.coverPage } : null,
+        ...(has('profilePhoto') && { profilePhoto: { aspect: 1 } }),
+      },
+      contents: ROLES.filter(has).map((role) => ({ role, bytes: null })),
+    };
+  }
+
+  async function mirrorDocument(card: Card, space: Space, spaceFolder: string, name: string) {
+    const recorded = state.documents[card.id];
+    const moved = !!recorded && recorded.spaceId !== space.id;
+    const made = await folder(recorded, name, spaceFolder, moved);
+    // Unchanged since its files were last mirrored, so its pictures and PDF needn't be loaded.
+    const same = !made.fresh && recorded?.updatedAt === card.updatedAt;
+    const doc: MirrorDocument = { folderId: made.id, name, spaceId: space.id, files: made.fresh ? {} : { ...recorded?.files },
+      ...(same && { updatedAt: card.updatedAt }) };
+    state.documents[card.id] = doc;
+    if (!same || moved || recorded.name !== name) await saved();
+
+    const fileName = (role: Content['role']) => role === 'pdf'
+      ? `${safeName(displayName(card), NAME_MAX_LENGTH, strings.card.unnamed)}.pdf`
+      : { front: 'front.jpg', back: 'back.jpg', profilePhoto: 'photo.jpg' }[role];
+
+    const put = async (shape: Shape) => {
+      const details: DocumentDetails = {
+        version: 1,
+        card: shape.card,
+        images: shape.images,
+        files: Object.fromEntries(shape.contents.map((item) => [item.role, fileName(item.role)])),
+        person: people.find((person) => person.id === shape.card.personId) ?? null,
+        space,
+      };
+      const uploads = [...shape.contents.map((item) => ({ ...item, name: fileName(item.role) })),
+        { role: 'details' as const, name: 'details.json', bytes: json(details) }];
+      for (const item of uploads) {
+        await file(doc.files[item.role], made.id, item.name, item.bytes, false, async (mirrored) => {
+          doc.files[item.role] = mirrored;
+          await saved();
+        });
+      }
+      // A file the document no longer has (a removed back, a PDF turned photo) goes to Drive's trash.
+      for (const role of Object.keys(doc.files) as DocumentFileRole[]) {
+        if (uploads.some((item) => item.role === role)) continue;
+        await trash(doc.files[role]!.id);
+        delete doc.files[role];
         await saved();
-      });
-    }
-    // A file the document no longer has (a removed back, a PDF turned photo) goes to Drive's trash.
-    for (const role of Object.keys(doc.files) as DocumentFileRole[]) {
-      if (uploads.some((item) => item.role === role)) continue;
-      await drive.trash(doc.files[role]!.id).catch((error) => { if (!notFound(error)) throw error; });
-      delete doc.files[role];
+      }
+    };
+
+    await put(same ? unchanged(card, doc.files) : await loaded(card));
+    if (!same) {
+      doc.updatedAt = card.updatedAt;
       await saved();
     }
   }
@@ -250,17 +354,23 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
   async function mirrorNotes(space: Space, spaceNotes: Note[]) {
     const entry = state.spaces[space.id];
     const made = await folder(entry.notesFolderId ? { folderId: entry.notesFolderId, name: NOTES_FOLDER } : undefined, NOTES_FOLDER, entry.folderId, false);
-    entry.notesFolderId = made.id;
-    await saved();
+    if (entry.notesFolderId !== made.id) {
+      entry.notesFolderId = made.id;
+      await saved();
+    }
     const names = uniqueNames(spaceNotes, (note) => safeName(note.title, NAME_MAX_LENGTH, strings.notes.untitled), NAME_MAX_LENGTH);
     for (const note of spaceNotes) {
       // A fresh Notes folder means the old one, with this Space's note files, is gone.
       const recorded = made.fresh && state.notes[note.id]?.spaceId === space.id ? undefined : state.notes[note.id];
-      await file(recorded, made.id, `${names.get(note)}.md`, utf8.encode(noteMarkdown(note)), !!recorded && recorded.spaceId !== space.id,
-        async (mirrored) => {
-          state.notes[note.id] = { ...mirrored, spaceId: space.id };
-          await saved();
-        });
+      const moved = !!recorded && recorded.spaceId !== space.id;
+      await file(recorded, made.id, `${names.get(note)}.md`, utf8.encode(noteMarkdown(note)), moved, async (mirrored) => {
+        state.notes[note.id] = { ...mirrored, spaceId: space.id };
+        await saved();
+      });
+      if (moved && state.notes[note.id].spaceId !== space.id) {
+        state.notes[note.id] = { ...state.notes[note.id], spaceId: space.id };
+        await saved();
+      }
     }
   }
 }

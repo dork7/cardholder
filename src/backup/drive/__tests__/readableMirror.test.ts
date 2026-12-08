@@ -247,6 +247,10 @@ test('problems are recorded with what to do, and the warning resets after a succ
   const t = await setup();
   await library(t);
   await t.enable();
+  // A run replaces only what changed (#181), so each run below has a note edit to replace.
+  let edits = 0;
+  const edit = () => t.notes.save('note-a', { title: 'Visa checklist', body: `Edit ${++edits}`, spaceId: 'travel' });
+  await edit();
   t.advance(1);
   t.drive.failures.replace = new DriveError('auth');
   expect(await t.backup.run()).toBe('failed');
