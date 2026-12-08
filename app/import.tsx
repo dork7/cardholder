@@ -111,7 +111,8 @@ export default function ImportScreen() {
       setStep({ kind: 'drive', files: await drive.current.listBackups() });
     } catch (e) {
       setStep({ kind: 'pick' });
-      if (!(e instanceof DriveError && e.kind === 'cancelled')) setError(strings.driveBackup.restoreFailed);
+      if (e instanceof DriveError && e.kind === 'cancelled') return;
+      setError(driveFailure(e));
     }
   };
 
@@ -123,8 +124,8 @@ export default function ImportScreen() {
         const bytes = await source.download(file.id);
         setPassphrase('');
         setStep({ kind: 'unlock', fileName: driveLabel(file), bytes });
-      } catch {
-        setError(strings.driveBackup.restoreFailed);
+      } catch (e) {
+        setError(driveFailure(e));
       }
     });
   };
@@ -256,6 +257,10 @@ export default function ImportScreen() {
     </Screen>
   );
 }
+
+// Auth refusals ask the user to allow access; everything else blames the connection.
+const driveFailure = (e: unknown) =>
+  e instanceof DriveError && e.kind === 'auth' ? strings.driveBackup.restoreAuthFailed : strings.driveBackup.restoreFailed;
 
 const driveLabel = (file: DriveFile) =>
   strings.driveBackup.restoreItem(formatDate(Date.parse(file.createdTime)), `${Math.max(0.1, file.size / 1_048_576).toFixed(1)} MB`);
