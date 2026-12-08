@@ -167,6 +167,7 @@ test('notes are Markdown with front matter; an untitled note uses the app\'s wor
     'tags: ["visa"]',
     `documentId: "${lease.id}"`,
     'pinned: false',
+    'space: {"id":"travel","name":"Travel"}',
     `createdAt: "${new Date(note.createdAt).toISOString()}"`,
     `updatedAt: "${new Date(note.updatedAt).toISOString()}"`,
     '---',
