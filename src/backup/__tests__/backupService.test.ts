@@ -237,6 +237,19 @@ test('a PDF card travels with its whole PDF and cover page', async () => {
   expect(text(await phoneB.store.loadPdf('card1'))).toBe('%PDF-1.7 policy');
 });
 
+test('a version-1 backup made before page text restores its PDF and cover text', async () => {
+  const snapshot = backupSnapshot();
+  const entry = snapshot.cards[0];
+  const pdfBase64 = base64.encode(utf8.encode('%PDF-1.7 legacy'));
+  entry.card.pdf = { pageCount: 3, coverPage: 0 };
+  entry.images.pdf = { ...entry.card.pdf, pdfBase64 };
+  const bytes = await encodeBackup(snapshot, 'travel pass', { iterations: 1_000 });
+  const { store } = await makeStore();
+  await applySnapshot(store, await decodeBackup(bytes, 'travel pass'), 'replace');
+  expect(await store.loadPdf(entry.card.id)).toBe(pdfBase64);
+  expect((await store.get(entry.card.id))?.readText).toEqual({ front: 'UNITED ARAB EMIRATES', back: '' });
+});
+
 test('a PDF card whose PDF is missing exports as a photo card of its cover', async () => {
   const phoneA = await makeStore();
   const pdfBase64 = base64.encode(utf8.encode('%PDF-1.7 policy'));

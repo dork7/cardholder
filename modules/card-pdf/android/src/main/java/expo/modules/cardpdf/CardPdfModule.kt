@@ -5,7 +5,12 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
+import android.graphics.pdf.PdfRendererPreV
+import android.graphics.pdf.content.PdfPageTextContent
 import android.net.Uri
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.ext.SdkExtensions
 import expo.modules.crashlog.NativeLog
 import expo.modules.crashlog.NativeLogEvent
 import expo.modules.kotlin.exception.CodedException
@@ -26,24 +31,53 @@ class CardPdfModule : Module() {
   private val context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  // The renderer takes ownership of the descriptor once it opens successfully.
+  private fun <T> openPdf(uri: String, open: (ParcelFileDescriptor) -> T): T {
+    val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+      ?: throw PdfException("Could not open the PDF")
+    return try {
+      open(descriptor)
+    } catch (e: SecurityException) {
+      descriptor.close()
+      throw PdfLockedException(e)
+    } catch (e: Exception) {
+      descriptor.close()
+      NativeLog.record(NativeLogEvent.PDF_RENDERER_OPEN_FAILED)
+      throw PdfException("Could not open the PDF", e)
+    }
+  }
+
+  private fun pageText(contents: List<PdfPageTextContent>, maxLength: Int): String = buildString {
+    for (content in contents) {
+      if (content.text.isBlank()) continue
+      if (isNotEmpty()) append('\n')
+      append(content.text.take(maxLength - length))
+      if (length >= maxLength) break
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("CardPdf")
 
+    // Android 15+ and some Android 12–14 devices expose the text layer. Null or empty text
+    // sends that page through the same on-device OCR path as a scanned page.
+    AsyncFunction("readPageText") { uri: String, page: Int, maxLength: Int ->
+      when {
+        Build.VERSION.SDK_INT >= 35 ->
+          openPdf(uri, ::PdfRenderer).use { pdf ->
+            pdf.openPage(page).use { pageText(it.textContents, maxLength) }
+          }
+        Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13 ->
+          openPdf(uri, ::PdfRendererPreV).use { pdf ->
+            pdf.openPage(page).use { pageText(it.textContents, maxLength) }
+          }
+        else -> null
+      }
+    }
+
     // `page` is zero-based and clamped to the last page.
     AsyncFunction("renderPage") { uri: String, page: Int, maxEdge: Double ->
-      val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
-        ?: throw PdfException("Could not open the PDF")
-      val renderer = try {
-        PdfRenderer(descriptor)
-      } catch (e: SecurityException) {
-        descriptor.close()
-        throw PdfLockedException(e)
-      } catch (e: Exception) {
-        descriptor.close()
-        NativeLog.record(NativeLogEvent.PDF_RENDERER_OPEN_FAILED)
-        throw PdfException("Could not open the PDF", e)
-      }
-      renderer.use {
+      openPdf(uri, ::PdfRenderer).use {
         if (it.pageCount == 0) throw PdfException("The PDF has no pages")
         val bitmap = it.openPage(page.coerceIn(0, it.pageCount - 1)).use { pdfPage ->
           val scale = maxEdge / max(pdfPage.width, pdfPage.height)

@@ -14,7 +14,7 @@ import { queueLibraryWrite } from '../storage/libraryWrites';
 import { cleanPaymentCard } from '../analysis/paymentCard';
 import { personName, samePersonName } from '../people/names';
 import { toProfile } from '../profiles/profile';
-import { Card, CardFields, CardPdf, DeletedCard, Folder, ImageChanges, ImageSide, looksVertical, NewCardImages, PdfDocument, Person } from './types';
+import { Card, CardFields, CardPdf, CardText, DeletedCard, Folder, ImageChanges, ImageSide, looksVertical, NewCardImages, PdfDocument, Person } from './types';
 
 export class FolderNotFoundError extends Error {
   constructor(id: string) {
@@ -67,6 +67,8 @@ export interface CardStore {
   loadPdf(id: string): Promise<string | null>; // base64
   create(fields: CardFields, images: NewCardImages): Promise<Card>;
   update(id: string, fields: CardFields, changes?: ImageChanges): Promise<Card>;
+  isCurrent(card: Pick<Card, 'id' | 'updatedAt'>): Promise<boolean>;
+  saveReadTextIfCurrent(card: Pick<Card, 'id' | 'updatedAt'>, readText: CardText, cancelled: () => boolean): Promise<boolean>;
   setSpace(id: string, spaceId: SpaceId): Promise<void>;
   // Every delete moves the document to Recently deleted; it stays sealed, photos and all, until it is
   // restored or erased. Only current documents are listed, counted or fetched by `get`.
@@ -355,11 +357,19 @@ export function createCardStore({
 
       const backChanged = changes.back !== undefined;
       const { spaceId, ...updates } = fields;
+      const pages = current.pdf && changes.pdf === undefined ? current.readText?.pages : undefined;
+      const readText = changes.pdf !== undefined && fields.readText?.pages ? null : fields.readText;
       const next: Card = {
         ...current,
         ...updates,
         paymentCard: cleanPaymentCard(fields.paymentCard),
-        readText: fields.paymentCard ? null : fields.readText,
+        // An editor may have opened before indexing finished. Keep the current pages unless
+        // the actual PDF is being written, when even a same-length PDF needs a fresh read.
+        readText: fields.paymentCard ? null : pages ? {
+          front: pages[current.pdf?.coverPage ?? 0] ?? '',
+          back: (backChanged ? changes.back !== null : current.hasBack) ? pages[1] ?? '' : '',
+          pages,
+        } : readText,
         expiresOn: (updates.profile ?? current.profile) ? null : updates.expiresOn,
         ...(spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, spaceId) }),
         frontAspect: changes.front?.aspect ?? current.frontAspect,
@@ -377,6 +387,21 @@ export function createCardStore({
         id,
       ]);
       return next;
+    }),
+
+    isCurrent: async ({ id, updatedAt }) => !!await db.getFirstAsync(
+      `SELECT id FROM cards WHERE id = ? AND updated_at = ? AND ${CURRENT}`, [id, updatedAt],
+    ),
+
+    saveReadTextIfCurrent: ({ id, updatedAt }, readText, cancelled) => queueLibraryWrite(db, async () => {
+      const row = await getRow(id);
+      if (cancelled() || !row || row.updated_at !== updatedAt) return false;
+      const current = toCard(row);
+      if (current.paymentCard) return false;
+      await db.runAsync('UPDATE cards SET payload = ?, updated_at = ? WHERE id = ?', [
+        seal({ ...current, readText }), Math.max(now(), current.updatedAt + 1), id,
+      ]);
+      return true;
     }),
 
     setSpace: (id, requested) => queueLibraryWrite(db, async () => {

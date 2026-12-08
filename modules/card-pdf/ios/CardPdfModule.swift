@@ -8,6 +8,18 @@ public class CardPdfModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CardPdf")
 
+    // An empty text layer is read by OCR by the caller.
+    AsyncFunction("readPageText") { (uri: String, page: Int, maxLength: Int, promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        guard let url = URL(string: uri), let document = PDFDocument(url: url),
+              !document.isLocked, let pdfPage = document.page(at: page) else {
+          promise.resolve(nil)
+          return
+        }
+        promise.resolve(pdfPage.string.map { String($0.prefix(maxLength)) })
+      }
+    }
+
     // `page` is zero-based and clamped to the last page.
     AsyncFunction("renderPage") { (uri: String, page: Int, maxEdge: Double, promise: Promise) in
       DispatchQueue.global(qos: .userInitiated).async {

@@ -12,7 +12,7 @@ export interface CardFields {
   documentKey: string | null; // hash of the document's own number, for spotting duplicates (src/analysis/documentKey.ts)
   folderId: string | null; // null when the card isn't in a folder
   personId: string | null; // whose document this is, independent of folder and tags
-  readText: CardText | null; // what was read off the photos, for search; null until the card has been read
+  readText: CardText | null; // what was read from the document, for search; null until read
   blurPreview: boolean; // blur pictures in home previews; the opened document stays readable
   vertical: boolean; // an upright card: shown turned on its side in the landscape slots of the home screen
   // Present only on a profile: the Person's details, drawn as the document's front picture. A profile
@@ -24,8 +24,8 @@ export interface CardFields {
 // Also the default for cards and backups saved before the setting.
 export const looksVertical = (aspect: number): boolean => aspect < 1;
 
-// The text on each side of a card, as card reading found it ('' when nothing was read). Sealed with the
-// rest of the card and searched, never shown.
+// Text read from a document ('' when nothing was read). Sealed with the document, then
+// decrypted in memory for search and Details.
 export interface CardText {
   front: string;
   back: string;

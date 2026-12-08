@@ -1,7 +1,8 @@
 import { fields, images, makeStore } from '../../../test/fixtures';
 import { base64, utf8 } from '../../crypto/bytes';
-import { indexPdfAfterSave, readUnreadCards, rereadCard, rereadCards } from '../readBackfill';
+import { indexPdfAfterSave, readUnreadCards, ReadPdfPages, rereadCard, rereadCards } from '../readBackfill';
 import { cardMarkdown } from '../cardMarkdown';
+import { searchDocumentDetails } from '../documentSearch';
 
 // The fixtures' "JPEGs" are markers like JPEG:a; the fake reader returns the marker as the card's text.
 const fakeRead = async (jpegBase64: string) => utf8.decode(base64.decode(jpegBase64)).replace('JPEG:', 'TEXT ');
@@ -61,27 +62,28 @@ test('an older PDF with only cover text is backfilled once and an edit cancels s
   const pdfBase64 = base64.encode(utf8.encode('%PDF-1.7 test'));
   const card = await store.create(fields({ name: 'Policy', readText: { front: 'COVER', back: '' } }),
     { ...images('cover'), pdf: { pdfBase64, pageCount: 3, coverPage: 0 } });
+  const photo = await store.create(fields({ readText: { front: 'PHOTO', back: '' } }), images('photo'));
+  const read = jest.fn(async (jpeg: string) => jpeg);
   let pagesRead = 0;
-  const readPdfPages = async (_pdf: unknown, onPage: (index: number, jpeg: string) => Promise<void>, cancelled?: () => boolean) => {
+  const readPdfPages: ReadPdfPages = async (_pdf, _read, onPage, cancelled) => {
     for (const [index, text] of ['COVER', 'TERMS', 'Z8Q4'].entries()) {
-      if (cancelled?.()) break;
+      if (cancelled()) break;
       pagesRead++;
       await onPage(index, text);
     }
   };
-  expect(await readUnreadCards(store, async (jpeg) => jpeg, readPdfPages)).toBe(1);
+  expect(await readUnreadCards(store, read, readPdfPages)).toBe(1);
   expect((await store.get(card.id))?.readText?.pages?.[2]).toBe('Z8Q4');
-  expect(await readUnreadCards(store, async (jpeg) => jpeg, readPdfPages)).toBe(0);
+  expect(await readUnreadCards(store, read, readPdfPages)).toBe(0);
   expect(pagesRead).toBe(3);
+  expect(read).not.toHaveBeenCalled();
+  expect((await store.get(photo.id))?.readText).toEqual({ front: 'PHOTO', back: '' });
 
   const fresh = (await store.get(card.id))!;
-  const staleRead = async (_pdf: unknown, onPage: (index: number, jpeg: string) => Promise<void>, cancelled?: () => boolean) => {
+  const staleRead: ReadPdfPages = async (_pdf, _read, onPage, cancelled) => {
+    await store.update(card.id, fields({ name: 'Edited' }));
     await onPage(0, 'OLD');
-    if (!cancelled?.()) await onPage(1, 'SHOULD NOT READ');
-  };
-  const read = async (jpeg: string) => {
-    if (jpeg === 'OLD') await store.update(card.id, fields({ name: 'Edited' }));
-    return jpeg;
+    expect(cancelled()).toBe(true);
   };
   expect(await rereadCard(store, fresh, read, staleRead)).toBe(false);
   expect((await store.get(card.id))?.name).toBe('Edited');
@@ -95,11 +97,11 @@ test('background backfill reports progress and stops before reading another PDF 
   const progress: string[] = [];
   let stopped = false;
   let rendered = 0;
-  const readPdfPages = async (_pdf: unknown, onPage: (index: number, jpeg: string) => Promise<void>, cancelled?: () => boolean) => {
+  const readPdfPages: ReadPdfPages = async (_pdf, read, onPage, cancelled) => {
     for (let index = 0; index < 3; index++) {
-      if (cancelled?.()) break;
+      if (cancelled()) break;
       rendered++;
-      await onPage(index, `PAGE ${index}`);
+      await onPage(index, await read(`PAGE ${index}`));
     }
   };
   const updated = await readUnreadCards(store, async (jpeg) => {
@@ -118,13 +120,14 @@ describe('Recreate .md', () => {
     const pdfBase64 = base64.encode(utf8.encode('%PDF-1.7 test'));
     const card = await store.create(fields({ name: 'Policy', readText: { front: 'OLD', back: '' } }),
       { ...images('cover', true), pdf: { pdfBase64, pageCount: 3, coverPage: 0 } });
-    const readPdfPages = jest.fn(async (_pdf: unknown, onPage: (index: number, jpeg: string) => Promise<void>) => {
+    const readPdfPages: ReadPdfPages = async (_pdf, _read, onPage) => {
       for (const [index, text] of ['COVER', 'TERMS', 'Renewal code Z8Q4'].entries()) await onPage(index, text);
-    });
+    };
     expect(await rereadCard(store, card, async (jpeg) => jpeg, readPdfPages)).toBe(true);
     const updated = (await store.get(card.id))!;
     expect(updated.readText?.pages).toEqual(['COVER', 'TERMS', 'Renewal code Z8Q4']);
     expect(cardMarkdown(updated, [])).toContain('Renewal code Z8Q4');
+    expect(await searchDocumentDetails([updated], [], 'Z8Q4', new Set())).toEqual([updated]);
   });
 
   test('reads a document again even if it was read before, replacing its text', async () => {
@@ -172,9 +175,46 @@ test('a newly saved PDF gains searchable text from its later pages without anoth
     { ...images('cover', true), pdf: { pdfBase64, pageCount: 3, coverPage: 0 } });
   const refresh = jest.fn(async () => {});
   await indexPdfAfterSave(store, card, async (jpeg) => jpeg, refresh,
-    async (_pdf, onPage) => {
+    async (_pdf, _read, onPage) => {
       for (const [i, text] of ['COVER', 'TERMS', 'Z8Q4'].entries()) await onPage(i, text);
     });
   expect((await store.get(card.id))?.readText?.pages?.[2]).toBe('Z8Q4');
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test('a same-length replacement invalidates the old page text while metadata edits retain freshly indexed pages', async () => {
+  const { store } = await makeStore();
+  const pdf = (name: string) => ({
+    pdfBase64: base64.encode(utf8.encode(`%PDF-1.7 ${name}`)), pageCount: 3, coverPage: 0,
+  });
+  const first = await store.create(fields({ name: 'Policy' }), { ...images('cover'), pdf: pdf('old') });
+  const readPages: ReadPdfPages = async (source, _read, onPage) => {
+    const data = utf8.decode(base64.decode(source.pdfBase64));
+    for (const [index, text] of ['Cover', 'Terms', data.endsWith('old') ? 'ORIGINAL' : 'REPLACEMENT'].entries()) {
+      await onPage(index, text);
+    }
+  };
+  await indexPdfAfterSave(store, first, fakeRead, async () => {}, readPages);
+  const renamed = await store.update(first.id, fields({ name: 'Renamed' }));
+  expect(renamed.readText?.pages?.[2]).toBe('ORIGINAL');
+
+  const replacement = await store.update(first.id, fields({ name: renamed.name, readText: renamed.readText }), { pdf: pdf('new') });
+  expect(replacement.readText?.pages).toBeUndefined();
+  expect(await searchDocumentDetails([replacement], [], 'ORIGINAL', new Set())).toEqual([]);
+  await indexPdfAfterSave(store, replacement, fakeRead, async () => {}, readPages);
+  const fresh = (await store.get(first.id))!;
+  expect(fresh.readText?.pages?.[2]).toBe('REPLACEMENT');
+  expect(cardMarkdown(fresh, [])).not.toContain('ORIGINAL');
+});
+
+test('overlapping PDF reads share the same indexing work', async () => {
+  const { store } = await makeStore();
+  const pdf = { pdfBase64: base64.encode(utf8.encode('%PDF-1.7 test')), pageCount: 1, coverPage: 0 };
+  const card = await store.create(fields(), { ...images('cover'), pdf });
+  const read: ReadPdfPages = jest.fn(async (_pdf, _read, onPage) => { await onPage(0, 'COVER'); });
+  expect(await Promise.all([
+    readUnreadCards(store, fakeRead, read),
+    rereadCard(store, card, fakeRead, read),
+  ])).toEqual([1, true]);
+  expect(read).toHaveBeenCalledTimes(1);
 });
