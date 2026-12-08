@@ -317,9 +317,12 @@ export default function CardView() {
                 </LiveText>
               )}
               <View style={styles.staffControls} testID="staff-action-buttons">
-                <Button icon="rotate" variant="secondary" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
-                <Button icon="brightness" variant="secondary" label={fullBrightness ? strings.card.fullBrightnessOff : strings.card.fullBrightnessOn}
-                  onPress={() => setFullBrightness((value) => !value)} testID="brightness-staff" />
+                <View style={styles.staffToggles}>
+                  <IconButton compact icon="rotate" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
+                  <IconButton compact icon="brightness" selected={fullBrightness}
+                    label={fullBrightness ? strings.card.fullBrightnessOff : strings.card.fullBrightnessOn}
+                    onPress={() => setFullBrightness((value) => !value)} testID="brightness-staff" />
+                </View>
                 {!card.pdf && card.hasBack && (
                   <Button
                     variant="secondary"
@@ -604,6 +607,7 @@ function StaffWindow({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   staff: { flex: 1, padding: 0, overflow: 'hidden' },
   staffControls: { width: '100%', gap: 8 },
+  staffToggles: { flexDirection: 'row', gap: 8 },
   staffOverlay: { position: 'absolute', alignItems: 'stretch', gap: 8 },
   staffLandscape: { flexDirection: 'row' },
   fill: { flex: 1 },

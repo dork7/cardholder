@@ -557,6 +557,7 @@ describe('show to staff', () => {
     expect(StyleSheet.flatten(screen.getByTestId('staff-picture').props.style)).toMatchObject({ width: 600, height: 300, transform: [{ rotate: '90deg' }] });
     await fireEvent.press(screen.getByTestId('brightness-staff'));
     expect(screen.getByRole('button', { name: strings.card.fullBrightnessOn })).toBeTruthy();
+    expect(screen.getByTestId('brightness-staff').props.accessibilityState).toMatchObject({ selected: false });
     expect(StyleSheet.flatten(screen.getByTestId('staff-action-buttons').props.style).width).toBe('100%');
     expect(screen.queryByTestId('close-staff')).toBeNull();
   });
