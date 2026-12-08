@@ -32,6 +32,17 @@ test('does not join a nearby security code to the card number', () => {
   expect(result.text).toBe('');
 });
 
+test('does not keep a labelled security code in ordinary OCR text', () => {
+  expect(analyzeText({ lines: lines('MEMBERSHIP', 'CVV 123', 'JOHN SMITH') }, '2026-12-07').text)
+    .toBe('MEMBERSHIP\nJOHN SMITH');
+});
+
+test('accepts a Luhn-valid 19-digit number printed in groups', () => {
+  const result = analyzeText({ lines: lines('6200 0000 0000 0000 000') }, '2026-12-07');
+  expect(result.paymentCard?.number.value).toBe('6200000000000000000');
+  expect(result.paymentCard?.network?.value).toBe('UnionPay');
+});
+
 test.each([
   ['4111111111111111', 'Visa'], ['5555555555554444', 'Mastercard'],
   ['2221000000000000', 'Mastercard'], ['2720000000000000', 'Mastercard'],

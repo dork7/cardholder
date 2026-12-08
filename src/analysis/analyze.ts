@@ -30,6 +30,8 @@ export function analyzeText(result: OcrResult, today: string): CardAnalysis {
     .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
   const mrz = findMrz(lines.map((l) => l.text));
   const text = lines.map((l) => l.text).join('\n');
+  const safeText = lines.filter((line) => !/\b(?:cvv|cvc|cid|security\s*code)\b/i.test(line.text))
+    .map((line) => line.text).join('\n');
   const number = paymentNumber(lines);
   const payment = number ? {
     number,
@@ -45,7 +47,7 @@ export function analyzeText(result: OcrResult, today: string): CardAnalysis {
     category: keep(classifyCard(text, mrz)),
     documentType: keep(detectDocumentType(text, mrz)),
     documentKey: payment ? documentKey(`PAN:${number!.value}`) : documentKeyOf(text, mrz),
-    text: payment ? '' : text,
+    text: payment ? '' : safeText,
   };
 }
 

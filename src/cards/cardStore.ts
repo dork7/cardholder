@@ -11,6 +11,7 @@ import { normalizeTags, sameTag, withLegacyCategory } from './tags';
 import { CustomSpace, isCustomSpaceId, SpaceId, storedSpaceId } from '../spaces/spaces';
 import { createSpaceStore, currentSpaceId, importSpaces, SpaceStore } from '../spaces/spaceStore';
 import { queueLibraryWrite } from '../storage/libraryWrites';
+import { cleanPaymentCard } from '../analysis/paymentCard';
 import { personName, samePersonName } from '../people/names';
 import { toProfile } from '../profiles/profile';
 import { Card, CardFields, CardPdf, DeletedCard, Folder, ImageChanges, ImageSide, looksVertical, NewCardImages, PdfDocument, Person } from './types';
@@ -157,7 +158,7 @@ export function createCardStore({
   const seal = (card: Card): Uint8Array => {
     const payload: Payload = {
       name: card.name,
-      ...(card.paymentCard && { paymentCard: card.paymentCard }),
+      ...(cleanPaymentCard(card.paymentCard) && { paymentCard: cleanPaymentCard(card.paymentCard) }),
       ...(card.spaceId !== undefined && { spaceId: storedSpaceId(card.spaceId) }),
       expiresOn: card.expiresOn,
       remindDaysBefore: card.remindDaysBefore,
@@ -182,7 +183,7 @@ export function createCardStore({
     // from before categories became tags, which is read as the card's first tag.
     return {
       name: payload.name,
-      ...(payload.paymentCard && { paymentCard: payload.paymentCard }),
+      ...(cleanPaymentCard(payload.paymentCard) && { paymentCard: cleanPaymentCard(payload.paymentCard) }),
       ...(payload.spaceId !== undefined && { spaceId: storedSpaceId(payload.spaceId) }),
       expiresOn: profile ? null : payload.expiresOn,
       remindDaysBefore: parseRemindDays(payload.remindDaysBefore) ?? DEFAULT_REMIND_DAYS, // cards saved before the setting
@@ -318,6 +319,7 @@ export function createCardStore({
       await writeImages(id, images);
       const card: Card = {
         ...fields,
+        paymentCard: cleanPaymentCard(fields.paymentCard),
         readText: fields.paymentCard ? null : fields.readText,
         ...(fields.spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, fields.spaceId) }),
         expiresOn: fields.profile ? null : fields.expiresOn,
@@ -356,7 +358,7 @@ export function createCardStore({
       const next: Card = {
         ...current,
         ...updates,
-        paymentCard: fields.paymentCard,
+        paymentCard: cleanPaymentCard(fields.paymentCard),
         readText: fields.paymentCard ? null : fields.readText,
         expiresOn: (updates.profile ?? current.profile) ? null : updates.expiresOn,
         ...(spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, spaceId) }),

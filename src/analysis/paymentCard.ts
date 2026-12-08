@@ -8,6 +8,16 @@ export interface PaymentCardDetails {
   currency: string;
 }
 
+// Build an allowlisted record at every storage boundary; an imported object cannot add a CVV.
+export function cleanPaymentCard(value: unknown): PaymentCardDetails | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const input = value as Record<string, unknown>;
+  const number = typeof input.number === 'string' ? digitsOnly(input.number) : '';
+  if (!luhnValid(number)) return undefined;
+  const field = (key: string, max: number) => typeof input[key] === 'string' ? input[key].trim().slice(0, max) : '';
+  return { number, network: cardNetwork(number) ?? '', cardholder: field('cardholder', 60), bank: field('bank', 60), currency: field('currency', 12) };
+}
+
 export const digitsOnly = (value: string) => value.replace(/[\s-]/g, '');
 
 export function luhnValid(number: string): boolean {
@@ -50,9 +60,10 @@ export function paymentNumber(lines: readonly OcrLine[]): Guess<string> | undefi
         (groups.length === 5 && groups.slice(0, 4).every((g) => g.length === 4) && groups[4].length >= 1 && groups[4].length <= 3);
       if (!grouped) continue;
       // When OCR puts a 3-digit security code after four groups, test the card groups first.
-      // Never inspect or return the security code itself.
+      // A genuine 19-digit number can use the same grouping, so accept it only if the first
+      // sixteen fail Luhn and the line has no security-code label.
       const candidates = groups.length === 5 && groups.slice(0, 4).every((g) => g.length === 4) && groups[4].length === 3
-        ? [groups.slice(0, 4).join('')]
+        ? [groups.slice(0, 4).join(''), ...(!/\b(?:cvv|cvc|cid|security\s*code)\b/i.test(line.text) ? [groups.join('')] : [])]
         : [groups.join('')];
       for (const number of candidates) {
         if (luhnValid(number)) return { value: number, confidence: 0.98 };
