@@ -317,8 +317,8 @@ export default function CardView() {
                 </LiveText>
               )}
               <View style={styles.staffControls} testID="staff-action-buttons">
-                <Button variant="secondary" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
-                <Button variant="secondary" label={fullBrightness ? strings.card.fullBrightnessOff : strings.card.fullBrightnessOn}
+                <Button icon="rotate" variant="secondary" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
+                <Button icon="brightness" variant="secondary" label={fullBrightness ? strings.card.fullBrightnessOff : strings.card.fullBrightnessOn}
                   onPress={() => setFullBrightness((value) => !value)} testID="brightness-staff" />
                 {!card.pdf && card.hasBack && (
                   <Button
