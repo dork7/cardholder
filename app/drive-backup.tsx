@@ -25,6 +25,7 @@ export default function DriveBackupScreen() {
   const [loaded, setLoaded] = useState(false);
   const [frequency, setFrequency] = useState<BackupFrequency>('daily');
   const [allowMobileData, setAllowMobileData] = useState(false);
+  const [mode, setMode] = useState<DriveBackupConfig['mode']>('encrypted');
   const [passphrase, setPassphrase] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string>();
@@ -65,6 +66,19 @@ export default function DriveBackupScreen() {
   const cancelled = (e: unknown) => e instanceof DriveError && e.kind === 'cancelled';
 
   const enable = () => {
+    if (mode === 'readable') {
+      act(async () => {
+        try {
+          await services.noteEditors.flushAll();
+          const result = await androidDriveBackup(services).enable({ frequency, allowMobileData, mode });
+          if (result === 'cancelled') return;
+          Alert.alert(strings.driveBackup.savedReadable);
+        } catch {
+          setError(strings.driveBackup.failed);
+        }
+      });
+      return;
+    }
     if (!isStrongEnough(passphrase)) {
       setError(strings.driveBackup.tooShort(MIN_DRIVE_PASSPHRASE_LENGTH));
       return;
@@ -76,7 +90,7 @@ export default function DriveBackupScreen() {
     act(async () => {
       try {
         await services.noteEditors.flushAll();
-        const result = await androidDriveBackup(services).enable({ frequency, allowMobileData, passphrase });
+        const result = await androidDriveBackup(services).enable({ frequency, allowMobileData, mode, passphrase });
         if (result === 'cancelled') return;
         setPassphrase('');
         setConfirmation('');
@@ -122,6 +136,7 @@ export default function DriveBackupScreen() {
             <Text style={body} testID="drive-status">{config
               ? strings.driveBackup.on(strings.autoBackup[config.frequency].toLowerCase(), config.email)
               : strings.driveBackup.off}</Text>
+            {config && <Text style={muted} testID="drive-mode">{strings.driveBackup.modeOn[config.mode]}</Text>}
             {config && <Text style={muted}>{config.lastRun
               ? strings.driveBackup.last(formatAgo(config.lastRun, Date.now()))
               : strings.driveBackup.never}</Text>}
@@ -142,15 +157,31 @@ export default function DriveBackupScreen() {
               <Switch value={allowMobileData} onValueChange={setAllowMobileData} disabled={busy}
                 accessibilityLabel={strings.driveBackup.mobileData} testID="drive-mobile-data" />
             </View>
-            <Text style={muted}>{strings.driveBackup.password(MIN_DRIVE_PASSPHRASE_LENGTH)}</Text>
-            <Field label={strings.export.passphrase}>
-              <TextInput value={passphrase} onChangeText={setPassphrase} secureTextEntry autoCapitalize="none" autoCorrect={false}
-                editable={!busy} accessibilityLabel={strings.export.passphrase} style={inputStyle} testID="drive-passphrase" />
-            </Field>
-            <Field label={strings.export.confirm}>
-              <TextInput value={confirmation} onChangeText={setConfirmation} secureTextEntry autoCapitalize="none" autoCorrect={false}
-                editable={!busy} accessibilityLabel={strings.export.confirm} style={inputStyle} testID="drive-confirm" />
-            </Field>
+          </Panel>}
+
+          {loaded && !config && <Panel style={styles.group}>
+            <Text style={[body, styles.label]} accessibilityRole="header">{strings.driveBackup.mode}</Text>
+            <View style={styles.group}>
+              {(['encrypted', 'readable'] as const).map((value) => {
+                const label = `${value === 'encrypted' ? strings.driveBackup.modeEncrypted : strings.driveBackup.modeReadable}${mode === value ? strings.autoBackup.selected : ''}`;
+                return <Button key={value} label={label} accessibilityLabel={label} variant="secondary"
+                  onPress={() => setMode(value)} disabled={busy} testID={`drive-mode-${value}`} />;
+              })}
+            </View>
+            {mode === 'readable'
+              ? <Text style={body}>{strings.driveBackup.readableWarning}</Text>
+              : <>
+                <Text style={muted}>{strings.driveBackup.encryptedHint}</Text>
+                <Text style={muted}>{strings.driveBackup.password(MIN_DRIVE_PASSPHRASE_LENGTH)}</Text>
+                <Field label={strings.export.passphrase}>
+                  <TextInput value={passphrase} onChangeText={setPassphrase} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                    editable={!busy} accessibilityLabel={strings.export.passphrase} style={inputStyle} testID="drive-passphrase" />
+                </Field>
+                <Field label={strings.export.confirm}>
+                  <TextInput value={confirmation} onChangeText={setConfirmation} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                    editable={!busy} accessibilityLabel={strings.export.confirm} style={inputStyle} testID="drive-confirm" />
+                </Field>
+              </>}
           </Panel>}
 
           {config && <Panel style={styles.group}>
@@ -184,4 +215,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1 },
   body: { fontSize: TYPE.body },
+  label: { fontWeight: '600' },
 });

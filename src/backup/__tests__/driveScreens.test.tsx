@@ -63,9 +63,40 @@ describe('Drive backup screen', () => {
     await act(async () => fireEvent(screen.getByTestId('drive-mobile-data'), 'valueChange', true));
     await fill('correct horse battery');
     await act(async () => fireEvent.press(screen.getByTestId('drive-enable')));
-    expect(mockController.enable).toHaveBeenCalledWith({ frequency: 'daily', allowMobileData: true, passphrase: 'correct horse battery' });
+    expect(mockController.enable).toHaveBeenCalledWith({ frequency: 'daily', allowMobileData: true, mode: 'encrypted', passphrase: 'correct horse battery' });
     expect(alert).toHaveBeenCalledWith(strings.driveBackup.saved);
     expect(screen.getByTestId('drive-status')).toHaveTextContent(strings.driveBackup.on('daily', 'someone@example.com'));
+  });
+
+  test('offers an encrypted file or readable folders, encrypted first with its passphrase', async () => {
+    await render(<DriveBackupScreen />);
+    expect(await screen.findByTestId('drive-mode-encrypted')).toHaveTextContent(`${strings.driveBackup.modeEncrypted}${strings.autoBackup.selected}`);
+    expect(screen.getByTestId('drive-mode-readable')).toHaveTextContent(strings.driveBackup.modeReadable);
+    expect(screen.getByText(strings.driveBackup.encryptedHint)).toBeTruthy();
+    expect(screen.queryByText(strings.driveBackup.readableWarning)).toBeNull();
+    expect(screen.getByTestId('drive-passphrase')).toBeTruthy();
+  });
+
+  test('readable folders shows the warning, asks for no passphrase and turns on readable mode', async () => {
+    mockController.enable.mockImplementation(async () => { mockSettings.set('driveBackup', enabledConfig({ mode: 'readable', files: [] })); return 'enabled'; });
+    await render(<DriveBackupScreen />);
+    await act(async () => fireEvent.press(await screen.findByTestId('drive-mode-readable')));
+    expect(screen.getByTestId('drive-mode-readable')).toHaveTextContent(`${strings.driveBackup.modeReadable}${strings.autoBackup.selected}`);
+    expect(screen.getByText(strings.driveBackup.readableWarning)).toBeTruthy();
+    expect(screen.queryByText(strings.driveBackup.encryptedHint)).toBeNull();
+    expect(screen.queryByTestId('drive-passphrase')).toBeNull();
+    expect(screen.queryByTestId('drive-confirm')).toBeNull();
+    await act(async () => fireEvent.press(screen.getByTestId('drive-enable')));
+    expect(mockController.enable).toHaveBeenCalledWith({ frequency: 'daily', allowMobileData: false, mode: 'readable' });
+    expect(alert).toHaveBeenCalledWith(strings.driveBackup.savedReadable);
+    expect(screen.getByTestId('drive-mode')).toHaveTextContent(strings.driveBackup.modeOn.readable);
+  });
+
+  test('an existing setup says which kind of backup it makes', async () => {
+    mockSettings.set('driveBackup', enabledConfig());
+    await render(<DriveBackupScreen />);
+    expect(await screen.findByTestId('drive-mode')).toHaveTextContent(strings.driveBackup.modeOn.encrypted);
+    expect(screen.queryByTestId('drive-mode-readable')).toBeNull();
   });
 
   test('closing the account chooser changes nothing', async () => {

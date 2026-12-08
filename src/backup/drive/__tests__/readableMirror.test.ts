@@ -14,6 +14,12 @@ const DAY = 86_400_000;
 const text = (bytes: Uint8Array) => utf8.decode(bytes);
 const pdfBase64 = base64.encode(utf8.encode('%PDF-1.7 lease'));
 
+// Like the real client: every call needs a token first, so a closed account chooser stops it.
+function withToken<T extends object>(client: T, token: (fresh: boolean) => Promise<string>): T {
+  return Object.fromEntries(Object.entries(client).map(([name, fn]) =>
+    [name, async (...args: unknown[]) => { await token(false); return (fn as (...a: unknown[]) => unknown)(...args); }])) as T;
+}
+
 async function setup() {
   const made = await makeStore();
   const settings = createSettings(made.db);
@@ -24,9 +30,7 @@ async function setup() {
   const notifyOverdue = jest.fn(async () => {});
   const backup = createDriveBackup({
     store: made.store, notes: made.notes, settings, auth, notifyOverdue, schedule: jest.fn(async () => {}),
-    // Like the real client: every call needs a token first.
-    connect: (token) => Object.fromEntries(Object.entries(drive.client).map(([name, fn]) =>
-      [name, async (...args: unknown[]) => { await token(false); return (fn as (...a: unknown[]) => unknown)(...args); }])) as typeof drive.client,
+    connect: (token) => withToken(drive.client, token),
     secret: { get: async () => secret, set: async (value) => { secret = value; } },
     now: () => now,
   });
