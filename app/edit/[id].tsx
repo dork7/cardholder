@@ -6,8 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EASE_OUT } from '../../src/ui/motion';
 import { useApp } from '../../src/app/AppProvider';
 import { analyzeImage } from '../../src/analysis/analyze';
-import { documentKey } from '../../src/analysis/documentKey';
-import { cardNetwork, digitsOnly, luhnValid, paymentTitle } from '../../src/analysis/paymentCard';
 import { readPhotoText } from '../../src/analysis/readPhoto';
 import { indexPdfAfterSave } from '../../src/cards/readBackfill';
 import { displayName } from '../../src/cards/display';
@@ -21,6 +19,7 @@ import {
   applyReadText,
   removeReadSide,
   editField,
+  editPaymentField,
   EditDraft,
   firstErrorPanel,
   formFor,
@@ -123,16 +122,8 @@ export default function EditCard() {
   const existingPdf = useCardPdf(existing?.pdf && !draft.removePdf ? existing : undefined);
 
   const update = (patch: Partial<EditDraft>) => setForm((f) => editField(f, patch));
-  const updatePayment = (patch: Partial<NonNullable<EditDraft['paymentCard']>>) => setForm((f) => {
-    const current = f.draft.paymentCard ?? { number: '', network: '', cardholder: '', bank: '', currency: '' };
-    const paymentCard = { ...current, ...patch };
-    const number = digitsOnly(paymentCard.number);
-    if (patch.number !== undefined) paymentCard.network = cardNetwork(number) ?? '';
-    const oldTitle = paymentTitle(current);
-    const name = !f.draft.name || f.draft.name === oldTitle ? paymentTitle(paymentCard) : f.draft.name;
-    const next = editField(f, { paymentCard, documentKey: luhnValid(number) ? documentKey(`PAN:${number}`) : null, readText: null });
-    return { ...next, draft: { ...next.draft, name } };
-  });
+  const updatePayment = (patch: Partial<NonNullable<EditDraft['paymentCard']>>) =>
+    setForm((f) => editPaymentField(f, patch));
   const suggestedHint = (field: keyof typeof form.suggested) =>
     form.suggested[field] !== undefined ? strings.edit.suggested : undefined;
   const errorText = (e: SaveError) => (errors.includes(e) ? strings.edit.errors[e] : undefined);

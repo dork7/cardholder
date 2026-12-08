@@ -1,4 +1,5 @@
-import { cardNetwork, paymentTitle, PaymentCardDetails } from '../analysis/paymentCard';
+import { cardNetwork, digitsOnly, luhnValid, paymentTitle, PaymentCardDetails } from '../analysis/paymentCard';
+import { documentKey } from '../analysis/documentKey';
 import { DEFAULT_REMIND_DAYS, MAX_TAGS, READ_TEXT_MAX_LENGTH, TAG_MAX_LENGTH } from '../config';
 import { storedSpaceId } from '../spaces/spaces';
 import { Card, CardFields, CardImage, CardText, FrontImage, ImageChanges, NewCardImages, PdfDocument } from './types';
@@ -129,6 +130,8 @@ type Touchable = Suggestable;
 export interface FormState {
   draft: EditDraft;
   paymentSuggested?: boolean;
+  paymentTouched?: (keyof PaymentCardDetails)[]; // payment fields explicitly edited in this form
+  savedPhotoSides?: ('front' | 'back')[];
   suggested: Partial<Record<Suggestable, number>>; // field → confidence of the suggestion it holds
   touched: Touchable[]; // fields the user set; suggestions leave them alone
   suggestedFrom?: Partial<Record<Suggestable, keyof CardText>>; // the picture each suggestion was read from
@@ -138,7 +141,8 @@ const BLANK: { [F in Suggestable]: EditDraft[F] } = { name: '', tags: [], expire
 
 export function formFor(card: Card | null): FormState {
   const touched: Touchable[] = card ? ['tags'] : [];
-  return { draft: draftFor(card), suggested: {}, touched };
+  return { draft: draftFor(card), suggested: {}, touched,
+    savedPhotoSides: card ? (card.hasBack ? ['front', 'back'] : ['front']) : [] };
 }
 
 const isSuggestable = (key: string): key is Suggestable => (SUGGESTABLE as readonly string[]).includes(key);
@@ -152,6 +156,24 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
   let draft = { ...state.draft, ...patch };
   // A replaced or removed picture takes back what it suggested; the new one is read afresh (#92).
   const suggestedFrom = { ...state.suggestedFrom };
+  const replacingPaymentPhoto = !!state.draft.paymentCard && (['front', 'back'] as const).some((side) =>
+    side in patch && (state.savedPhotoSides?.includes(side) || !!state.draft[side]));
+  if (replacingPaymentPhoto && draft.paymentCard) {
+    const previous = draft.paymentCard;
+    const paymentCard = { ...previous };
+    for (const field of ['number', 'network', 'cardholder', 'bank'] as const) {
+      if (!state.paymentTouched?.includes(field)) paymentCard[field] = '';
+    }
+    const number = digitsOnly(paymentCard.number);
+    draft = { ...draft, paymentCard,
+      documentKey: luhnValid(number) ? documentKey(`PAN:${number}`) : null,
+      name: !state.touched.includes('name') && draft.name === paymentTitle(previous) ? '' : draft.name,
+      expiresOn: state.touched.includes('expiresOn') ? draft.expiresOn : null };
+    if (!state.touched.includes('expiresOn')) {
+      delete suggested.expiresOn;
+      delete suggestedFrom.expiresOn;
+    }
+  }
   for (const side of ['front', 'back'] as const) {
     if (!(side in patch)) continue;
     for (const field of SUGGESTABLE) {
@@ -170,11 +192,24 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
   return {
     ...state,
     draft,
-    ...('paymentCard' in patch && { paymentSuggested: false }),
+    ...(('paymentCard' in patch || replacingPaymentPhoto) && { paymentSuggested: false }),
+    ...('paymentCard' in patch && patch.paymentCard === undefined && { paymentTouched: [] }),
     suggested,
     touched,
     suggestedFrom,
   };
+}
+
+export function editPaymentField(state: FormState, patch: Partial<PaymentCardDetails>): FormState {
+  const current = state.draft.paymentCard ?? { number: '', network: '', cardholder: '', bank: '', currency: '' };
+  const paymentCard = { ...current, ...patch };
+  const number = digitsOnly(paymentCard.number);
+  if (patch.number !== undefined) paymentCard.network = cardNetwork(number) ?? '';
+  const name = !state.draft.name || state.draft.name === paymentTitle(current) ? paymentTitle(paymentCard) : state.draft.name;
+  const next = editField(state, { paymentCard, documentKey: luhnValid(number) ? documentKey(`PAN:${number}`) : null, readText: null });
+  const touched = Object.keys(patch) as (keyof PaymentCardDetails)[];
+  if (patch.number !== undefined) touched.push('network');
+  return { ...next, draft: { ...next.draft, name }, paymentTouched: [...new Set([...(state.paymentTouched ?? []), ...touched])] };
 }
 
 export function applyAnalysis(
@@ -185,13 +220,18 @@ export function applyAnalysis(
   let { draft, suggested } = state;
   let suggestedFrom = state.suggestedFrom ?? {};
   // Not a field anyone sees or edits: the newest photo that names its document wins.
-  if (analysis.documentKey && !draft.paymentCard?.number) draft = { ...draft, documentKey: analysis.documentKey };
+  if (analysis.documentKey && !analysis.paymentCard && !draft.paymentCard) draft = { ...draft, documentKey: analysis.documentKey };
   if (analysis.paymentCard) {
     const p = analysis.paymentCard;
     const old = draft.paymentCard;
-    const paymentCard = { number: old?.number || p.number.value, network: old?.network || p.network?.value || cardNetwork(p.number.value) || '',
-      cardholder: old?.cardholder || p.cardholder?.value || '', bank: old?.bank || p.bank?.value || '', currency: old?.currency || '' };
-    draft = { ...draft, paymentCard, name: state.touched.includes('name') ? draft.name : paymentTitle(paymentCard), readText: null };
+    const touched = state.paymentTouched ?? [];
+    const number = touched.includes('number') ? old?.number ?? '' : p.number.value;
+    const paymentCard = { number, network: cardNetwork(digitsOnly(number)) ?? '',
+      cardholder: touched.includes('cardholder') ? old?.cardholder ?? '' : p.cardholder?.value ?? old?.cardholder ?? '',
+      bank: touched.includes('bank') ? old?.bank ?? '' : p.bank?.value ?? old?.bank ?? '', currency: old?.currency ?? '' };
+    const normalized = digitsOnly(number);
+    draft = { ...draft, paymentCard, documentKey: luhnValid(normalized) ? documentKey(`PAN:${normalized}`) : null,
+      name: state.touched.includes('name') ? draft.name : paymentTitle(paymentCard), readText: null };
   }
   for (const field of SUGGESTABLE) {
     const guess = analysis[field];

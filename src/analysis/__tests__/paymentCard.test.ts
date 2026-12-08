@@ -4,8 +4,8 @@ import { OcrLine } from '../types';
 import { documentKey } from '../documentKey';
 import { findDuplicate } from '../../cards/duplicates';
 import { filterCards } from '../../cards/listing';
-import { fields, makeCard } from '../../../test/fixtures';
-import { applyAnalysis, applyReadText, formFor } from '../../cards/editForm';
+import { fields, frontImage, makeCard } from '../../../test/fixtures';
+import { applyAnalysis, applyReadText, editField, editPaymentField, formFor } from '../../cards/editForm';
 import { validateCardFields } from '../../cards/validate';
 
 const lines = (...texts: string[]): OcrLine[] => texts.map((text, i) => ({ text, confidence: 0.99, box: { x: 0, y: i * .1, width: .8, height: .05 } }));
@@ -75,4 +75,46 @@ test('the payment suggestion fills the form and drops scanned CVV text', () => {
   expect(form.draft.expiresOn).toBe('2032-02-29');
   expect(form.draft.readText).toBeNull();
   expect(validateCardFields({ ...form.draft, paymentCard: { ...form.draft.paymentCard!, number: '4042000000000610' } }).ok).toBe(false);
+});
+
+test('replacing a payment photo replaces its suggested number and duplicate key', () => {
+  const oldRead = analyzeText({ lines: lines('HSBC', '4042 0000 0000 0614', 'VALID THRU 02/32') }, '2026-12-07');
+  const newRead = analyzeText({ lines: lines('ADCB', '4111 1111 1111 1111', 'VALID THRU 03/31') }, '2026-12-07');
+  let form = editField(formFor(null), { front: frontImage('old') });
+  form = applyAnalysis(form, oldRead, 'front');
+  const oldKey = form.draft.documentKey;
+  form = editField(form, { front: frontImage('new') });
+  expect(form.draft.paymentCard?.number).toBe('');
+  expect(form.draft.documentKey).toBeNull();
+  form = applyAnalysis(form, newRead, 'front');
+  expect(form.draft.paymentCard).toMatchObject({ number: '4111111111111111', network: 'Visa', bank: 'ADCB' });
+  expect(form.draft.expiresOn).toBe('2031-03-31');
+  expect(form.draft.documentKey).toBe(documentKey('PAN:4111111111111111'));
+  expect(form.draft.documentKey).not.toBe(oldKey);
+  const oldCard = makeCard({ id: 'old', name: 'HSBC · Visa · 0614', documentKey: oldKey });
+  expect(findDuplicate(fields({ name: form.draft.name, documentKey: form.draft.documentKey }), [oldCard])).toBeNull();
+});
+
+test('replacing a saved payment photo does not retain the saved card number or hash', () => {
+  const saved = makeCard({ name: 'HSBC · Visa · 0614', paymentCard: {
+    number: '4042000000000614', network: 'Visa', bank: 'HSBC', cardholder: '', currency: '',
+  }, documentKey: documentKey('PAN:4042000000000614') });
+  const replacement = analyzeText({ lines: lines('ADCB', '4111 1111 1111 1111') }, '2026-12-07');
+  let form = editField(formFor(saved), { front: frontImage('new') });
+  expect(form.draft.documentKey).toBeNull();
+  form = applyAnalysis(form, replacement, 'front');
+  expect(form.draft.paymentCard?.number).toBe('4111111111111111');
+  expect(form.draft.documentKey).toBe(documentKey('PAN:4111111111111111'));
+});
+
+test('replacing a photo preserves payment fields explicitly edited by the user', () => {
+  const read = analyzeText({ lines: lines('HSBC', '4042 0000 0000 0614') }, '2026-12-07');
+  const replacement = analyzeText({ lines: lines('ADCB', '4111 1111 1111 1111') }, '2026-12-07');
+  let form = editField(formFor(null), { front: frontImage('old') });
+  form = applyAnalysis(form, read, 'front');
+  form = editPaymentField(form, { number: '5555555555554444', bank: 'My Bank', currency: 'EUR' });
+  form = editField(form, { front: frontImage('new') });
+  form = applyAnalysis(form, replacement, 'front');
+  expect(form.draft.paymentCard).toMatchObject({ number: '5555555555554444', network: 'Mastercard', bank: 'My Bank', currency: 'EUR' });
+  expect(form.draft.documentKey).toBe(documentKey('PAN:5555555555554444'));
 });
