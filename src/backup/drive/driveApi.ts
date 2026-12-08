@@ -30,6 +30,8 @@ export interface DriveFile {
   size: number;
   createdTime: string; // RFC 3339
   folder: boolean;
+  // The hex md5 of a binary file's contents, as Drive computed it. Folders have none.
+  md5Checksum?: string;
 }
 
 export interface DriveClient {
@@ -41,6 +43,8 @@ export interface DriveClient {
   // move the file or folder into parentId (change its parent).
   move(id: string, parentId: string): Promise<void>;
   folderExists(id: string): Promise<boolean>;
+  // A file or folder's metadata, wherever it is; null once it's trashed or deleted.
+  fileInfo(id: string): Promise<DriveFile | null>;
   upload(folderId: string, name: string, bytes: Uint8Array): Promise<string>;
   // Replace an existing file's contents with bytes, keeping its id.
   replace(id: string, bytes: Uint8Array): Promise<string>;
@@ -78,6 +82,13 @@ async function errorFor(response: Response): Promise<DriveError> {
   if (status === 403 && /rateLimit/i.test(reason)) return new DriveError('network', reason);
   return new DriveError('other', `Drive ${status} ${reason}`.trim());
 }
+
+type RawFile = { id: string; name: string; size?: string; createdTime: string; mimeType: string; md5Checksum?: string };
+const FILE_FIELDS = 'id,name,size,createdTime,mimeType,md5Checksum';
+const driveFile = (f: RawFile): DriveFile => ({
+  id: f.id, name: f.name, size: Number(f.size ?? 0), createdTime: f.createdTime, folder: f.mimeType === FOLDER_MIME,
+  ...(f.md5Checksum !== undefined && { md5Checksum: f.md5Checksum }),
+});
 
 const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
@@ -180,6 +191,15 @@ export function createDriveClient(transport: Transport): DriveClient {
         throw error;
       }
     },
+    async fileInfo(id) {
+      try {
+        const body = await json<RawFile & { trashed?: boolean }>(`${API}/files/${encodeURIComponent(id)}?fields=${FILE_FIELDS},trashed`);
+        return body.trashed ? null : driveFile(body);
+      } catch (error) {
+        if (error instanceof DriveError && error.kind === 'not-found') return null;
+        throw error;
+      }
+    },
     async upload(folderId, name, bytes) {
       const total = bytes.byteLength;
       const start = await request(`${UPLOAD}?uploadType=resumable&fields=id`, {
@@ -216,11 +236,9 @@ export function createDriveClient(transport: Transport): DriveClient {
       const out: DriveFile[] = [];
       let pageToken = '';
       do {
-        const url = `${API}/files?q=${encodeURIComponent(q)}&spaces=drive&fields=files(id,name,size,createdTime,mimeType),nextPageToken&orderBy=createdTime desc&pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
-        const body = await json<{ files: { id: string; name: string; size?: string; createdTime: string; mimeType: string }[]; nextPageToken?: string }>(url);
-        for (const f of body.files) {
-          out.push({ id: f.id, name: f.name, size: Number(f.size ?? 0), createdTime: f.createdTime, folder: f.mimeType === FOLDER_MIME });
-        }
+        const url = `${API}/files?q=${encodeURIComponent(q)}&spaces=drive&fields=files(${FILE_FIELDS}),nextPageToken&orderBy=createdTime desc&pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+        const body = await json<{ files: RawFile[]; nextPageToken?: string }>(url);
+        for (const f of body.files) out.push(driveFile(f));
         pageToken = body.nextPageToken ?? '';
       } while (pageToken);
       return out;
