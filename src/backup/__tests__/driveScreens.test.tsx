@@ -126,4 +126,13 @@ describe('restore from Google Drive', () => {
     await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
     expect(screen.getByTestId('import-error')).toHaveTextContent(strings.driveBackup.restoreFailed);
   });
+
+  test('an auth failure says Google refused access; a network failure blames the connection', async () => {
+    mockRestore.listBackups.mockRejectedValueOnce(new DriveError('auth')).mockRejectedValueOnce(new DriveError('network'));
+    await render(<ImportScreen />);
+    await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
+    expect(screen.getByTestId('import-error')).toHaveTextContent(strings.driveBackup.restoreAuthFailed);
+    await act(async () => fireEvent.press(screen.getByTestId('import-drive')));
+    expect(screen.getByTestId('import-error')).toHaveTextContent(strings.driveBackup.restoreFailed);
+  });
 });
