@@ -685,7 +685,19 @@ export const strings = {
     disableBody: 'Your backups already in Drive can stay there, or Doc Keeper can delete them.',
     keep: 'Keep backups in Drive',
     remove: 'Delete them from Drive',
+    disableBodyReadable: 'Your folders already in Drive can stay there, or Doc Keeper can move the ones it made to Drive\'s trash.',
     disableFailed: "Couldn't turn off Google Drive backup. Check your connection and try again.",
+    switchTo: { readable: 'Switch to readable folders', encrypted: 'Switch to an encrypted file' },
+    switchBody: {
+      readable: 'Doc Keeper copies everything into the folders first. Once that\'s done, it deletes its encrypted backups from Drive and forgets your passphrase.',
+      encrypted: 'Doc Keeper uploads an encrypted backup first. Once that\'s done, it moves the readable folders it made to Drive\'s trash.',
+    },
+    switching: 'Switching… your current backup stays until the new one is in Drive.',
+    switched: {
+      readable: 'Drive backup now makes readable folders. Your encrypted backups are deleted from Drive.',
+      encrypted: 'Drive backup now makes an encrypted file. The readable folders are in Drive\'s trash.',
+    },
+    switchFailed: "Couldn't switch the kind of backup, so your backup in Drive hasn't changed. Check your connection and try again.",
     problem: {
       reconnect: 'Doc Keeper no longer has access to your Google Drive. Reconnect to keep backing up.',
       full: 'Your Google Drive is full, so the last backup failed. Free up space in Drive.',

@@ -22,7 +22,7 @@ const mockServices = {
 jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, refresh: async () => {} }) }));
 
 const mockController = {
-  enable: jest.fn(), runNow: jest.fn(), reconnect: jest.fn(), setAllowMobileData: jest.fn(), disable: jest.fn(),
+  enable: jest.fn(), runNow: jest.fn(), reconnect: jest.fn(), setAllowMobileData: jest.fn(), disable: jest.fn(), switchMode: jest.fn(),
 };
 jest.mock('../androidAutoBackup', () => ({
   canDriveBackup: () => true,
@@ -135,6 +135,93 @@ describe('Drive backup screen', () => {
     const buttons = alert.mock.calls[0][2]!;
     await act(async () => buttons.find((b) => b.text === strings.driveBackup.keep)!.onPress!());
     expect(mockController.disable).toHaveBeenCalledWith(false);
+  });
+
+  describe('switching the kind of backup', () => {
+    test('an encrypted setup offers readable folders, and nothing changes until it is chosen', async () => {
+      mockSettings.set('driveBackup', enabledConfig());
+      await render(<DriveBackupScreen />);
+      expect(await screen.findByTestId('drive-switch')).toHaveTextContent(strings.driveBackup.switchTo.readable);
+      expect(screen.queryByText(strings.driveBackup.readableWarning)).toBeNull();
+      expect(screen.queryByTestId('drive-switch-confirm')).toBeNull();
+      expect(mockController.switchMode).not.toHaveBeenCalled();
+    });
+
+    test('to readable shows the warning first, then switches', async () => {
+      mockSettings.set('driveBackup', enabledConfig());
+      mockController.switchMode.mockImplementation(async () => { mockSettings.set('driveBackup', enabledConfig({ mode: 'readable', files: [] })); return 'switched'; });
+      await render(<DriveBackupScreen />);
+      await act(async () => fireEvent.press(await screen.findByTestId('drive-switch')));
+      expect(screen.getByText(strings.driveBackup.readableWarning)).toBeTruthy();
+      expect(screen.getByText(strings.driveBackup.switchBody.readable)).toBeTruthy();
+      expect(screen.queryByTestId('drive-switch-passphrase')).toBeNull();
+      expect(mockController.switchMode).not.toHaveBeenCalled();
+      await act(async () => fireEvent.press(screen.getByTestId('drive-switch-confirm')));
+      expect(mockController.switchMode).toHaveBeenCalledWith({ mode: 'readable' });
+      expect(alert).toHaveBeenCalledWith(strings.driveBackup.switched.readable);
+      expect(screen.getByTestId('drive-mode')).toHaveTextContent(strings.driveBackup.modeOn.readable);
+      expect(screen.getByTestId('drive-switch')).toHaveTextContent(strings.driveBackup.switchTo.encrypted);
+    });
+
+    test('backing out of the switch changes nothing', async () => {
+      mockSettings.set('driveBackup', enabledConfig());
+      await render(<DriveBackupScreen />);
+      await act(async () => fireEvent.press(await screen.findByTestId('drive-switch')));
+      await act(async () => fireEvent.press(screen.getByTestId('drive-switch-cancel')));
+      expect(screen.queryByText(strings.driveBackup.readableWarning)).toBeNull();
+      expect(screen.getByTestId('drive-switch')).toBeTruthy();
+      expect(mockController.switchMode).not.toHaveBeenCalled();
+    });
+
+    test('to encrypted asks for a passphrase and its confirmation', async () => {
+      mockSettings.set('driveBackup', enabledConfig({ mode: 'readable', files: [] }));
+      mockController.switchMode.mockImplementation(async () => { mockSettings.set('driveBackup', enabledConfig()); return 'switched'; });
+      await render(<DriveBackupScreen />);
+      await act(async () => fireEvent.press(await screen.findByTestId('drive-switch')));
+      expect(screen.getByText(strings.driveBackup.password(12))).toBeTruthy();
+      expect(screen.getByText(strings.driveBackup.switchBody.encrypted)).toBeTruthy();
+      const passphrase = screen.getByTestId('drive-switch-passphrase');
+      const confirmation = screen.getByTestId('drive-switch-confirmation');
+
+      await fireEvent.changeText(passphrase, 'too short');
+      await fireEvent.changeText(confirmation, 'too short');
+      await act(async () => fireEvent.press(screen.getByTestId('drive-switch-confirm')));
+      expect(screen.getByText(strings.driveBackup.tooShort(12))).toBeTruthy();
+
+      await fireEvent.changeText(passphrase, 'correct horse battery');
+      await fireEvent.changeText(confirmation, 'correct horse batteries');
+      await act(async () => fireEvent.press(screen.getByTestId('drive-switch-confirm')));
+      expect(screen.getByText(strings.export.mismatch)).toBeTruthy();
+      expect(mockController.switchMode).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(confirmation, 'correct horse battery');
+      await act(async () => fireEvent.press(screen.getByTestId('drive-switch-confirm')));
+      expect(mockController.switchMode).toHaveBeenCalledWith({ mode: 'encrypted', passphrase: 'correct horse battery' });
+      expect(alert).toHaveBeenCalledWith(strings.driveBackup.switched.encrypted);
+      expect(screen.getByTestId('drive-mode')).toHaveTextContent(strings.driveBackup.modeOn.encrypted);
+      expect(screen.queryByTestId('drive-switch-passphrase')).toBeNull();
+    });
+
+    test('a failed switch says the backup is unchanged', async () => {
+      mockSettings.set('driveBackup', enabledConfig());
+      mockController.switchMode.mockRejectedValue(new DriveError('network'));
+      await render(<DriveBackupScreen />);
+      await act(async () => fireEvent.press(await screen.findByTestId('drive-switch')));
+      await act(async () => fireEvent.press(screen.getByTestId('drive-switch-confirm')));
+      expect(screen.getByText(strings.driveBackup.switchFailed)).toBeTruthy();
+      expect(screen.getByTestId('drive-mode')).toHaveTextContent(strings.driveBackup.modeOn.encrypted);
+      expect(alert).not.toHaveBeenCalled();
+    });
+
+    test('turning off readable backup says the folders go to Drive\'s trash', async () => {
+      mockSettings.set('driveBackup', enabledConfig({ mode: 'readable', files: [] }));
+      await render(<DriveBackupScreen />);
+      await act(async () => fireEvent.press(await screen.findByTestId('drive-disable')));
+      expect(alert.mock.calls[0][1]).toBe(strings.driveBackup.disableBodyReadable);
+      const buttons = alert.mock.calls[0][2]!;
+      await act(async () => buttons.find((b) => b.text === strings.driveBackup.remove)!.onPress!());
+      expect(mockController.disable).toHaveBeenCalledWith(true);
+    });
   });
 });
 

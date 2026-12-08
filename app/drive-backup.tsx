@@ -31,6 +31,10 @@ export default function DriveBackupScreen() {
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // Switching an enabled setup to the other kind of backup: the prompt is open, and its passphrase.
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const [switchPassphrase, setSwitchPassphrase] = useState('');
+  const [switchConfirmation, setSwitchConfirmation] = useState('');
   const running = useRef(false);
 
   const reload = useCallback(async () => {
@@ -119,7 +123,38 @@ export default function DriveBackupScreen() {
       if (!cancelled(e)) setError(strings.driveBackup.disableFailed);
     }
   });
-  const confirmDisable = () => Alert.alert(strings.driveBackup.disableTitle, strings.driveBackup.disableBody, [
+  const closeSwitch = () => {
+    setSwitchOpen(false);
+    setSwitchPassphrase('');
+    setSwitchConfirmation('');
+  };
+  const switchMode = () => {
+    if (!config) return;
+    const target = config.mode === 'encrypted' ? 'readable' : 'encrypted';
+    if (target === 'encrypted') {
+      if (!isStrongEnough(switchPassphrase)) {
+        setError(strings.driveBackup.tooShort(MIN_DRIVE_PASSPHRASE_LENGTH));
+        return;
+      }
+      if (switchPassphrase !== switchConfirmation) {
+        setError(strings.export.mismatch);
+        return;
+      }
+    }
+    act(async () => {
+      try {
+        await services.noteEditors.flushAll();
+        await androidDriveBackup(services).switchMode(target === 'encrypted'
+          ? { mode: target, passphrase: switchPassphrase } : { mode: target });
+        closeSwitch();
+        Alert.alert(strings.driveBackup.switched[target]);
+      } catch (e) {
+        if (!cancelled(e)) setError(strings.driveBackup.switchFailed);
+      }
+    });
+  };
+  const confirmDisable = () => Alert.alert(strings.driveBackup.disableTitle,
+    config?.mode === 'readable' ? strings.driveBackup.disableBodyReadable : strings.driveBackup.disableBody, [
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.driveBackup.remove, style: 'destructive', onPress: () => disable(true) },
     { text: strings.driveBackup.keep, onPress: () => disable(false) },
@@ -191,6 +226,36 @@ export default function DriveBackupScreen() {
                 accessibilityLabel={strings.driveBackup.mobileData} testID="drive-mobile-data" />
             </View>
             <Text style={muted}>{config.allowMobileData ? strings.driveBackup.mobileDataOn : strings.driveBackup.mobileDataOff}</Text>
+          </Panel>}
+
+          {config && <Panel style={styles.group}>
+            <Text style={[body, styles.label]} accessibilityRole="header">{strings.driveBackup.mode}</Text>
+            {!switchOpen
+              ? <Button variant="secondary" label={strings.driveBackup.switchTo[config.mode === 'encrypted' ? 'readable' : 'encrypted']}
+                onPress={() => { setError(undefined); setNotice(undefined); setSwitchOpen(true); }} disabled={busy} testID="drive-switch" />
+              : <>
+                {config.mode === 'encrypted'
+                  ? <Text style={body}>{strings.driveBackup.readableWarning}</Text>
+                  : <>
+                    <Text style={muted}>{strings.driveBackup.encryptedHint}</Text>
+                    <Text style={muted}>{strings.driveBackup.password(MIN_DRIVE_PASSPHRASE_LENGTH)}</Text>
+                  </>}
+                <Text style={muted}>{strings.driveBackup.switchBody[config.mode === 'encrypted' ? 'readable' : 'encrypted']}</Text>
+                {config.mode === 'readable' && <>
+                  <Field label={strings.export.passphrase}>
+                    <TextInput value={switchPassphrase} onChangeText={setSwitchPassphrase} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                      editable={!busy} accessibilityLabel={strings.export.passphrase} style={inputStyle} testID="drive-switch-passphrase" />
+                  </Field>
+                  <Field label={strings.export.confirm}>
+                    <TextInput value={switchConfirmation} onChangeText={setSwitchConfirmation} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                      editable={!busy} accessibilityLabel={strings.export.confirm} style={inputStyle} testID="drive-switch-confirmation" />
+                  </Field>
+                </>}
+                {busy && <LiveText style={muted}>{strings.driveBackup.switching}</LiveText>}
+                <Button label={strings.driveBackup.switchTo[config.mode === 'encrypted' ? 'readable' : 'encrypted']}
+                  onPress={switchMode} disabled={busy} testID="drive-switch-confirm" />
+                <Button variant="secondary" label={strings.common.cancel} onPress={closeSwitch} disabled={busy} testID="drive-switch-cancel" />
+              </>}
           </Panel>}
 
           {error && <LiveText style={[styles.body, { color: theme.danger }]}>{error}</LiveText>}
