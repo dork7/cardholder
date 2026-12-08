@@ -11,7 +11,7 @@ export function fakeDrive() {
   const dropped = new Map<string, DriveFile & { parent: string | null; bytes: Uint8Array; trashed: boolean; granted: boolean }>();
   let next = 1;
   let created = 0;
-  const failures: { upload?: DriveError } = {};
+  const failures: { upload?: DriveError; replace?: DriveError } = {};
   const client: DriveClient = {
     userEmail: jest.fn(async () => 'someone@example.com'),
     findFolder: jest.fn(async (name: string) => [...folders].find(([, f]) => f.name === name && !f.trashed)?.[0] ?? null),
@@ -38,6 +38,7 @@ export function fakeDrive() {
       return id;
     }),
     replace: jest.fn(async (id: string, bytes: Uint8Array) => {
+      if (failures.replace) throw failures.replace;
       const target = files.get(id) ?? dropped.get(id);
       if (!target) throw new DriveError('not-found');
       target.bytes = bytes;

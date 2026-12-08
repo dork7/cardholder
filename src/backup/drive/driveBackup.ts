@@ -8,6 +8,7 @@ import { buildSnapshot } from '../backupService';
 import { recordExport } from '../lastExport';
 import { DriveClient, DriveError, DriveFile } from './driveApi';
 import { GoogleAuth } from './googleAuth';
+import { emptyMirror, isMirrorState, mirrorLibrary, MirrorState } from './readableMirror';
 
 // Automatic backup to the user's own Google Drive (ADR-0010). The same passphrase-encrypted file as
 // the folder backup, uploaded to a visible "Doc Keeper Backups" folder. Runs on the shared background
@@ -23,14 +24,18 @@ export interface DriveBackupConfig {
   email: string;
   folderId: string;
   // 'encrypted' (default) uploads the passphrase-encrypted .cardholder file. 'readable' mirrors the
-  // app's tree of folders and files in Drive — not implemented yet; a stored setting without a mode
-  // loads as 'encrypted'.
+  // app's Spaces, documents and notes as plain folders and files (readableMirror.ts). A stored
+  // setting without a mode loads as 'encrypted'.
   mode: 'encrypted' | 'readable';
   files: string[]; // Drive ids of the backups this setup uploaded, oldest first. Only these are ever deleted.
+  mirror?: MirrorState; // readable mode: the Drive ids of the tree this setup made. Only these are ever changed.
   lastRun: number; // start of the last successful backup
   problem: DriveProblem | null;
   warnedAt: number | null; // the overdue notification for the current streak, so it is shown once
 }
+
+export type DriveSetup = { frequency: BackupFrequency; allowMobileData: boolean } &
+  ({ mode?: 'encrypted'; passphrase: string } | { mode: 'readable' });
 
 export type RunResult = 'done' | 'not-due' | 'waiting-for-wifi' | 'failed' | 'off';
 
@@ -62,6 +67,10 @@ export async function loadDriveBackup(settings: Settings): Promise<DriveBackupCo
     throw new Error('Invalid Drive backup settings');
   }
   if (!config.mode) config.mode = 'encrypted';
+  if (config.mode === 'readable') {
+    if (config.mirror === undefined) config.mirror = emptyMirror();
+    else if (!isMirrorState(config.mirror)) throw new Error('Invalid Drive backup settings');
+  }
   return config;
 }
 
@@ -99,18 +108,25 @@ export function createDriveBackup(deps: Dependencies) {
   const folderFor = async (drive: DriveClient) =>
     (await drive.findFolder(DRIVE_FOLDER_NAME)) ?? drive.createFolder(DRIVE_FOLDER_NAME);
 
-  // Uploads one backup and prunes this setup's older ones. Ownership is saved before pruning, so a
-  // failed delete is retried after the next upload.
-  async function upload(drive: DriveClient, config: DriveBackupConfig, passphrase: string) {
+  // One backup run: the encrypted file (pruning this setup's older ones), or the readable mirror.
+  // Ownership is saved before pruning, so a failed delete is retried after the next upload.
+  async function upload(drive: DriveClient, config: DriveBackupConfig, passphrase: string | null) {
     if (!(await drive.folderExists(config.folderId))) {
       // The user deleted or trashed the folder: its backups went with it.
       config.folderId = await folderFor(drive);
       config.files = [];
+      if (config.mode === 'readable') config.mirror = emptyMirror();
     }
     const at = now(); // Snapshot start, so edits made during the upload still count as new changes.
-    const bytes = await encodeBackup(await buildSnapshot(deps.store, at, deps.notes), passphrase);
-    const id = await drive.upload(config.folderId, `DocKeeper-${new Date(at).toISOString().slice(0, 10)}-${at}.cardholder`, bytes);
-    config.files.push(id);
+    if (config.mode === 'readable') {
+      const mirror = config.mirror ??= emptyMirror();
+      await mirrorLibrary(drive, config.folderId, mirror, deps, () => persist(config));
+    } else {
+      if (!passphrase) throw new Error('Drive backup passphrase unavailable');
+      const bytes = await encodeBackup(await buildSnapshot(deps.store, at, deps.notes), passphrase);
+      const id = await drive.upload(config.folderId, `DocKeeper-${new Date(at).toISOString().slice(0, 10)}-${at}.cardholder`, bytes);
+      config.files.push(id);
+    }
     config.lastRun = at;
     config.problem = null;
     config.warnedAt = null;
@@ -140,8 +156,7 @@ export function createDriveBackup(deps: Dependencies) {
       return 'waiting-for-wifi';
     }
     try {
-      const passphrase = await secret.get();
-      if (!passphrase) throw new Error('Drive backup passphrase unavailable');
+      const passphrase = config.mode === 'encrypted' ? await secret.get() : null;
       await upload(deps.connect(tokens(interactive)), config, passphrase);
       return 'done';
     } catch (error) {
@@ -156,22 +171,27 @@ export function createDriveBackup(deps: Dependencies) {
   return {
     // Shows Google's account chooser, then saves the first backup before reporting success.
     // Resolves 'cancelled' when the user backs out of the chooser; nothing is switched on then.
-    enable: (setup: { frequency: BackupFrequency; allowMobileData: boolean; passphrase: string }) => exclusive(async () => {
-      if (!isStrongEnough(setup.passphrase)) throw new Error('Drive backup passphrase too short');
+    // Readable mode needs no passphrase: it builds the folder tree instead.
+    enable: (setup: DriveSetup) => exclusive(async () => {
+      const passphrase = setup.mode === 'readable' ? null : setup.passphrase;
+      if (passphrase !== null && !isStrongEnough(passphrase)) throw new Error('Drive backup passphrase too short');
       if (await loadDriveBackup(settings)) throw new Error('Turn off Drive backup before changing setup');
       const drive = deps.connect(tokens(true));
+      let config: DriveBackupConfig | null = null;
       try {
         const email = await drive.userEmail();
-        const config: DriveBackupConfig = {
+        config = {
           frequency: setup.frequency, allowMobileData: setup.allowMobileData, email,
           folderId: await folderFor(drive), files: [], lastRun: 0, problem: null, warnedAt: null,
-          mode: 'encrypted',
+          ...(passphrase === null ? { mode: 'readable' as const, mirror: emptyMirror() } : { mode: 'encrypted' as const }),
         };
-        await secret.set(setup.passphrase);
-        await upload(drive, config, setup.passphrase);
+        if (passphrase !== null) await secret.set(passphrase);
+        await upload(drive, config, passphrase);
         await deps.schedule();
         return 'enabled' as const;
       } catch (error) {
+        // A readable setup that failed partway: what it made goes to Drive's trash (best effort).
+        for (const space of Object.values(config?.mirror?.spaces ?? {})) await drive.trash(space.folderId).catch(() => {});
         await settings.remove(KEY);
         await secret.set(null);
         if (error instanceof DriveError && error.kind === 'cancelled') return 'cancelled' as const;
