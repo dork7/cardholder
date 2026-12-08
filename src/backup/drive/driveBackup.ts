@@ -22,6 +22,10 @@ export interface DriveBackupConfig {
   allowMobileData: boolean;
   email: string;
   folderId: string;
+  // 'encrypted' (default) uploads the passphrase-encrypted .cardholder file. 'readable' mirrors the
+  // app's tree of folders and files in Drive — not implemented yet; a stored setting without a mode
+  // loads as 'encrypted'.
+  mode: 'encrypted' | 'readable';
   files: string[]; // Drive ids of the backups this setup uploaded, oldest first. Only these are ever deleted.
   lastRun: number; // start of the last successful backup
   problem: DriveProblem | null;
@@ -54,6 +58,10 @@ export async function loadDriveBackup(settings: Settings): Promise<DriveBackupCo
       !Number.isFinite(config.lastRun) || !Array.isArray(config.files) || config.files.some((id) => typeof id !== 'string')) {
     throw new Error('Invalid Drive backup settings');
   }
+  if (config.mode !== undefined && !['encrypted', 'readable'].includes(config.mode)) {
+    throw new Error('Invalid Drive backup settings');
+  }
+  if (!config.mode) config.mode = 'encrypted';
   return config;
 }
 
@@ -157,6 +165,7 @@ export function createDriveBackup(deps: Dependencies) {
         const config: DriveBackupConfig = {
           frequency: setup.frequency, allowMobileData: setup.allowMobileData, email,
           folderId: await folderFor(drive), files: [], lastRun: 0, problem: null, warnedAt: null,
+          mode: 'encrypted',
         };
         await secret.set(setup.passphrase);
         await upload(drive, config, setup.passphrase);
