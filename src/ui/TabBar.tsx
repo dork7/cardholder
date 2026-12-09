@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
 import { AppearanceToggle } from './AppearanceToggle';
+import { Fab, FabProps } from './Fab';
 import { Text } from './Text';
-import { RADIUS, TYPE, useTheme } from './theme';
-import { GlassSurface } from './Surface';
+import { TYPE, useTheme } from './theme';
 import { RetroIcon, RetroIconName } from './RetroIcon';
 
 export type TabKey = 'home' | 'documents' | 'notes' | 'spaces';
@@ -21,9 +23,14 @@ const ALL_TABS: Tab[] = [
 ];
 const TABS = ALL_TABS.filter((tab) => NOTES_ENABLED || tab.key !== 'notes');
 
-// Height of the bar itself, and the gap kept under and above it; the + button floats above all that.
+// Height of the pill, and the gap kept under and above it.
 const TAB_BAR_HEIGHT = 68;
 const GAP = 12;
+const PAD = 6;
+const TAB_GAP = 4;
+
+// Each tab screen mounts its own bar, so the chip remembers where it last was and slides from there.
+let lastTab: TabKey | undefined;
 
 function useTabBarHeight(): number {
   const { fontScale } = useWindowDimensions();
@@ -38,23 +45,48 @@ export function useTabBarClearance(): number {
 
 interface Props {
   active: TabKey;
+  // The screen's main add action, shown as a round button beside the pill.
+  action?: FabProps;
 }
 
-// The four root destinations as a floating glass bar. In normal layout flow, so a screen's content
-// above it is never covered. The current tab is announced as selected; replacing (not pushing)
-// keeps the stack at one root screen, so Back never walks between tabs.
-export function TabBar({ active }: Props) {
+// The root destinations as a floating dark pill, with the screen's add button beside it. In normal
+// layout flow, so a screen's content above it is never covered. The current tab is announced as
+// selected; replacing (not pushing) keeps the stack at one root screen, so Back never walks between tabs.
+export function TabBar({ active, action }: Props) {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const height = useTabBarHeight();
+  const reduceMotion = useReducedMotion();
+  const [rowWidth, setRowWidth] = useState(0);
+  const tabWidth = rowWidth ? (rowWidth - TAB_GAP * (TABS.length - 1)) / TABS.length : 0;
+  const offset = (key: TabKey | undefined) => Math.max(0, TABS.findIndex((tab) => tab.key === key)) * (tabWidth + TAB_GAP);
+  const chipX = useSharedValue(0);
+  const chipStyle = useAnimatedStyle(() => ({ transform: [{ translateX: chipX.value }] }));
+
+  useEffect(() => {
+    if (!tabWidth) return;
+    const from = lastTab ?? active;
+    lastTab = active;
+    if (reduceMotion || from === active) { chipX.value = offset(active); return; }
+    chipX.value = offset(from);
+    chipX.value = withTiming(offset(active), { duration: 260 });
+    // offset depends only on tabWidth, already listed.
+  }, [active, tabWidth, reduceMotion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onRowLayout = (e: LayoutChangeEvent) => setRowWidth(e.nativeEvent.layout.width);
+  const { dock } = theme;
   return (
     <View style={[styles.dock, { paddingBottom: insets.bottom + GAP, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }]}>
-      <GlassSurface testID="tab-bar" style={[styles.bar, { height }]} strong>
-        <View accessibilityRole="tablist" style={styles.tabs}>
+      <View testID="tab-bar" style={[styles.bar, { height, backgroundColor: dock.bar, borderColor: dock.edge }]}>
+        <View accessibilityRole="tablist" style={styles.tabs} onLayout={onRowLayout}>
+          {tabWidth > 0 && (
+            <Animated.View testID="tab-chip" pointerEvents="none"
+              style={[styles.chip, { width: tabWidth, backgroundColor: dock.chip }, chipStyle]} />
+          )}
           {TABS.map((tab) => {
             const selected = tab.key === active;
-            const color = selected ? theme.accent : theme.muted;
+            const color = selected ? dock.selected : dock.idle;
             return (
               <Pressable
                 key={tab.key}
@@ -63,27 +95,35 @@ export function TabBar({ active }: Props) {
                 accessibilityLabel={tab.label}
                 accessibilityState={{ selected }}
                 onPress={() => { if (!selected) router.replace(tab.href); }}
-                style={({ pressed }) => [styles.tab, {
-                  backgroundColor: selected ? theme.bannerBg : 'transparent',
-                  opacity: pressed ? 0.65 : 1,
-                }]}
+                style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
               >
                 <RetroIcon name={tab.icon} size={24} color={color} />
-                <Text numberOfLines={2} style={[styles.caption, { color }]}>{tab.label}</Text>
+                <Text numberOfLines={2} style={[styles.caption, { color, fontWeight: selected ? '700' : '500' }]}>{tab.label}</Text>
               </Pressable>
             );
           })}
         </View>
         <AppearanceToggle placement="tabBar" />
-      </GlassSurface>
+      </View>
+      {action && <Fab {...action} size={height} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: { paddingTop: GAP },
-  bar: { borderRadius: RADIUS.lg, padding: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tabs: { alignSelf: 'stretch', flexDirection: 'row', gap: 4, flex: 1 },
-  tab: { flex: 1, minHeight: 48, borderRadius: RADIUS.md + 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  caption: { fontSize: TYPE.caption, fontWeight: '600', textAlign: 'center' },
+  dock: { paddingTop: GAP, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bar: {
+    flex: 1,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: PAD,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8,
+  },
+  tabs: { alignSelf: 'stretch', flexDirection: 'row', gap: TAB_GAP, flex: 1 },
+  chip: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 999 },
+  tab: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  caption: { fontSize: TYPE.caption, textAlign: 'center' },
 });

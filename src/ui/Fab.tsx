@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SHADOW, useTheme } from './theme';
+import { useTheme } from './theme';
 import { useTooltip } from './Tooltip';
 import { RetroIcon } from './RetroIcon';
-import { useTabBarClearance } from './TabBar';
 
 export interface FabProps {
   label: string;
@@ -10,42 +9,45 @@ export interface FabProps {
   testID?: string;
 }
 
-// Round blue "+" floating above the tab bar at the bottom right, as in the prototype: an inset
-// 1 px top highlight stands in for the prototype's inner shadow.
-export function Fab({ label, onPress, testID }: FabProps) {
+// The round coral "+" that sits beside the tab bar's pill, as tall as the pill, with a short coral
+// glow underneath. The tab bar places it; screens pass it in as the bar's action.
+export function Fab({ label, onPress, testID, size = 64 }: FabProps & { size?: number }) {
   const theme = useTheme();
-  const bottom = useTabBarClearance();
   const { ref, onLongPress, tooltip } = useTooltip(label);
   return (
-    <Pressable
-      ref={ref}
-      onLongPress={onLongPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      testID={testID}
-      hitSlop={8}
-      style={({ pressed }) => [styles.base, { bottom, backgroundColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}
-    >
-      <View pointerEvents="none" style={styles.highlight} />
-      <RetroIcon name="plus" size={28} color={theme.onAccent} />
-      {tooltip}
-    </Pressable>
+    <View style={{ width: size, height: size }}>
+      <View pointerEvents="none" style={[styles.glow, { backgroundColor: theme.dock.action }]} />
+      <Pressable
+        ref={ref}
+        onLongPress={onLongPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        testID={testID}
+        style={({ pressed }) => [styles.base, {
+          borderRadius: size / 2,
+          backgroundColor: theme.dock.action,
+          shadowColor: theme.dock.action,
+          opacity: pressed ? 0.8 : 1,
+        }]}
+      >
+        <RetroIcon name="plus" size={28} color={theme.dock.onAction} />
+        {tooltip}
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    position: 'absolute',
-    end: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 20,
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    ...SHADOW.heavy,
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
-  // Clipped to the circle by the parent's radius isn't possible without overflow hidden (which
-  // would clip the tooltip), so the highlight is a thin arc-width strip inset from the edges.
-  highlight: { position: 'absolute', top: 1, start: 14, end: 14, height: 1, borderRadius: 1, backgroundColor: 'rgba(255, 255, 255, 0.35)' },
+  // The reference's coral underline: a soft bar just below the circle.
+  glow: { position: 'absolute', bottom: -6, left: '25%', right: '25%', height: 5, borderRadius: 3, opacity: 0.45 },
 });

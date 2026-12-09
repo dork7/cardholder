@@ -15,7 +15,6 @@ import { NOTES_ENABLED } from '../src/config';
 import { strings } from '../src/strings';
 import { formatActivityAgo } from '../src/time/dates';
 import { Button } from '../src/ui/Button';
-import { Fab } from '../src/ui/Fab';
 import { RetroIcon } from '../src/ui/RetroIcon';
 import { Screen } from '../src/ui/Surface';
 import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
@@ -67,7 +66,7 @@ export default function Home() {
       <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </View>
-    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: clearance + 72 }]} testID="showcase-home">
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 }]} testID="showcase-home">
       {pdfBackfill && <View style={styles.panel}>
         <Text style={{ color: theme.text }}>{strings.home.backfillProgress(pdfBackfill.done, pdfBackfill.total)}</Text>
         <Button variant="secondary" label={strings.common.cancel} onPress={stopPdfBackfill} testID="backfill-cancel" />
@@ -91,8 +90,7 @@ export default function Home() {
       </View>
     </ScrollView>
     <View pointerEvents="box-none" style={[styles.undo, { bottom: clearance }]}><UndoBar undo={undo} /></View>
-    <Fab label={strings.home.addCard} onPress={() => router.push('/edit/new')} testID="showcase-add-button" />
-    <TabBar active="home" />
+    <TabBar active="home" action={{ label: strings.home.addCard, onPress: () => router.push('/edit/new'), testID: 'showcase-add-button' }} />
   </Screen>;
 }
 
