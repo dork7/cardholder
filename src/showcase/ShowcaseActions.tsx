@@ -5,7 +5,6 @@ import { useApp } from '../app/AppProvider';
 import { SpaceId } from '../spaces/spaces';
 import { strings } from '../strings';
 import { ActionSheet } from '../ui/ActionSheet';
-import { Fab } from '../ui/Fab';
 import { RetroIcon, RetroIconName } from '../ui/RetroIcon';
 import { Text } from '../ui/Text';
 import { RADIUS, TYPE, useTheme } from '../ui/theme';
@@ -23,11 +22,6 @@ export function useShowcaseAdd(spaceId?: SpaceId) {
         { key: 'profile', icon: 'profile', label: strings.profiles.add, onPress: () => router.push(`/profile/new${suffix}`), testID: 'showcase-add-profile' },
       ]} />,
   };
-}
-
-export function ShowcaseAdd({ spaceId }: { spaceId?: SpaceId }) {
-  const add = useShowcaseAdd(spaceId);
-  return <><Fab label={strings.home.addCard} onPress={add.open} testID="showcase-add-button" />{add.sheet}</>;
 }
 
 export function ShowcaseIcon({ icon, label, onPress, testID }: {

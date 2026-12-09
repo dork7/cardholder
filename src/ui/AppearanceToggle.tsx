@@ -26,16 +26,19 @@ export function AppearanceToggle({ placement = 'header' }: { placement?: 'header
       accessibilityValue={{ text: strings.home.appearances[appearance] }}
       accessibilityHint={strings.home.appearanceHint}
       testID={inTabBar ? 'tab-bar-appearance-toggle' : 'appearance-toggle'}
-      style={({ pressed }) => [styles.button, inTabBar && styles.tabBarButton, { backgroundColor: theme.glassStrong, borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.button, inTabBar
+        ? styles.tabBarButton
+        : { backgroundColor: theme.glassStrong, borderColor: theme.border }, { opacity: pressed ? 0.6 : 1 }]}
     >
-      <RetroIcon name="appearance" size={24} appearance={appearance} />
+      <RetroIcon name="appearance" size={24} appearance={appearance} color={inTabBar ? theme.dock.idle : undefined} />
       {tooltip}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  tabBarButton: { width: 48, height: 48 },
+  // Inside the dark pill: no tile of its own, round like the tabs beside it.
+  tabBarButton: { width: 48, height: 48, borderRadius: 24, borderWidth: 0 },
   button: {
     width: 44,
     height: 44,

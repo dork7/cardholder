@@ -22,7 +22,6 @@ import { rereadCards } from '../src/cards/readBackfill';
 import { AppearanceToggle } from '../src/ui/AppearanceToggle';
 import { TagChips } from '../src/ui/TagChips';
 import { ChipRow } from '../src/ui/ChipRow';
-import { Fab } from '../src/ui/Fab';
 import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
 import { PinnedPanels, DocumentRows, SectionHeading, metaLine } from '../src/ui/DocumentList';
 import { UndoBar } from '../src/ui/UndoBar';
@@ -255,7 +254,7 @@ export default function Documents() {
         <ScrollView
           style={styles.fill}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: selecting ? 16 : 84 }]}
+          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: 16 }]}
           testID="document-list"
         >
           <View style={styles.section}>
@@ -301,7 +300,7 @@ export default function Documents() {
         <ScrollView
           style={styles.fill}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: selecting ? 16 : 84 }]}
+          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: 16 }]}
           testID="document-list"
         >
           {!selecting && (pinned.length > 0 || rest.length > 0) && tips.showing('documents') && (
@@ -424,13 +423,12 @@ export default function Documents() {
         </View>
       ) : (
         <>
-          {/* Floats just above the tab bar, beside the + button, while a removal can be undone. */}
+          {/* Floats just above the tab bar, while a removal can be undone. */}
           <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}>
             <UndoBar undo={undo} />
           </View>
-          <Fab label={strings.home.addCard} onPress={add.open} testID="add-card" />
           {add.sheet}
-          <TabBar active="documents" />
+          <TabBar active="documents" action={{ label: strings.home.addCard, onPress: add.open, testID: 'add-card' }} />
         </>
       )}
     </Screen>

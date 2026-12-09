@@ -22,6 +22,8 @@ export interface Theme {
   photoDim: string;
   counterBg: string;
   blurTint: 'light' | 'dark';
+  // The floating bottom bar: a dark pill in both themes, its selected-tab chip, and the round add button.
+  dock: { bar: string; chip: string; idle: string; selected: string; edge: string; action: string; onAction: string };
   spaceColors: Record<SpaceColor, string>;
   showcase: { start: string; end: string; ink: string; spaces: Record<'personal' | 'family' | 'home' | 'travel', string> };
 }
@@ -30,6 +32,7 @@ const light: Theme = {
   spaceColors: { lavender: '#E9E4FA', sage: '#E2EEEA', sand: '#F1E7D4', blue: '#DCE3FA', rose: '#F6E1E7', graphite: '#E2E2E9' },
   showcase: { start: '#515BE9', end: '#303FE5', ink: '#FFFFFF', spaces: { personal: '#E9E4FA', family: '#E2EEEA', home: '#F1E7D4', travel: '#DCE3FA' } },
   counterBg: '#000000',
+  dock: { bar: '#1B1B1E', chip: '#3A3A40', idle: '#A2A2AB', selected: '#FFFFFF', edge: 'transparent', action: '#E8553A', onAction: '#FFFFFF' },
   bg: '#F1F3F9', surface: '#FFFFFF',
   glass: 'rgba(255, 255, 255, 0.64)', glassStrong: 'rgba(255, 255, 255, 0.82)',
   text: '#1C2433', muted: '#596273', accent: '#3442E6', onAccent: '#FFFFFF',
@@ -44,6 +47,7 @@ const dark: Theme = {
   spaceColors: { lavender: '#2F2B44', sage: '#223532', sand: '#38301F', blue: '#252F4A', rose: '#482D39', graphite: '#34343D' },
   showcase: { start: '#41479F', end: '#2C3178', ink: '#FFFFFF', spaces: { personal: '#2F2B44', family: '#223532', home: '#38301F', travel: '#252F4A' } },
   counterBg: '#000000',
+  dock: { bar: '#26262B', chip: '#43434A', idle: '#A7A7B2', selected: '#FFFFFF', edge: 'rgba(255, 255, 255, 0.10)', action: '#E8553A', onAction: '#FFFFFF' },
   bg: '#121214', surface: '#1C1C20',
   glass: 'rgba(44, 44, 51, 0.66)', glassStrong: 'rgba(44, 44, 51, 0.84)',
   text: '#E8E8ED', muted: '#A7A7B2', accent: '#AAB3F2', onAccent: '#14152B',

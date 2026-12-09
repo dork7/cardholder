@@ -55,3 +55,14 @@ test('the + button is labelled and presses through', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Add image' }));
   expect(onPress).toHaveBeenCalled();
 });
+
+test('the screen\'s add action sits in the bar beside the tabs, and only when given', async () => {
+  const onPress = jest.fn();
+  await render(<TabBar active="home" action={{ label: 'Add document', onPress, testID: 'add' }} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Add document' }));
+  expect(onPress).toHaveBeenCalled();
+  expect(mockReplace).not.toHaveBeenCalled();
+
+  await render(<TabBar active="spaces" />);
+  expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
+});

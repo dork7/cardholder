@@ -20,7 +20,6 @@ import { strings } from '../src/strings';
 import { Button } from '../src/ui/Button';
 import { useInputStyle } from '../src/ui/Field';
 import { Screen } from '../src/ui/Surface';
-import { Fab } from '../src/ui/Fab';
 import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
 import { LiveText } from '../src/ui/LiveText';
@@ -164,8 +163,7 @@ export default function NotesScreen() {
         remove={() => void runSelection(() => deleteNotesWithUndo(services.notes, undo, picked.notes.map(({ id }) => id), reload))}
         testID="note-selection" deleteID="delete-selected-notes" /> : <>
         <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
-        <Fab label={strings.notes.add} onPress={() => router.push('/note/new')} testID="add-note" />
-        <TabBar active="notes" />
+        <TabBar active="notes" action={{ label: strings.notes.add, onPress: () => router.push('/note/new'), testID: 'add-note' }} />
       </>}
       {tagging && <TagSheet visible title={strings.tags.add} existing={presentTags} onClose={() => setTagging(false)}
         onApply={(tags) => { setTagging(false); void runSelection(() => addSelectionTags(services, picked, tags)); }} />}
@@ -181,7 +179,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: TYPE.section, fontWeight: '700', paddingTop: 12, paddingBottom: 6 },
   noteLink: { flex: 1, minHeight: 48, justifyContent: 'center' },
   noteHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  list: { paddingHorizontal: 16, paddingBottom: 88, flexGrow: 1 }, // clear of the + button
+  list: { paddingHorizontal: 16, paddingBottom: 16, flexGrow: 1 },
   row: { paddingVertical: 16, minHeight: 64, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   body: { fontSize: TYPE.body },
