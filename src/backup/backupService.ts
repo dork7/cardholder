@@ -1,5 +1,6 @@
 import { NoteStore } from '../notes/noteStore';
 import { CardStore } from '../cards/cardStore';
+import { Card, Folder } from '../cards/types';
 import { convertFolderToTag } from '../cards/folderMigration';
 import { samePersonName } from '../people/names';
 import { strings } from '../strings';
@@ -34,27 +35,30 @@ export async function verifyBackup(bytes: Uint8Array, passphrase: string): Promi
   return { exportedAt: snapshot.exportedAt, documents: snapshot.cards.length, notes: snapshot.notes?.length ?? 0 };
 }
 
+// One document as the backup format stores it (the restore parser's shape), with its pictures and PDF.
+export async function backupEntry(store: CardStore, card: Card, folders: Folder[]): Promise<BackupCard> {
+  const front = await store.loadImage(card.id, 'front');
+  if (!front) throw new Error(`Card ${card.id} has no front image`);
+  const thumb = (await store.loadImage(card.id, 'thumb')) ?? front;
+  const back = card.hasBack && card.backAspect ? await store.loadImage(card.id, 'back') : null;
+  // A PDF whose file has gone is kept as a photo card of its cover page.
+  const pdf = card.pdf ? await store.loadPdf(card.id) : null;
+  const profilePhoto = card.profile ? await store.loadImage(card.id, 'profilePhoto') : null;
+  return {
+    card: convertFolderToTag({ ...card, hasBack: back !== null, backAspect: back ? card.backAspect : null, pdf: pdf ? card.pdf : null }, folders),
+    images: {
+      front: { jpegBase64: front, aspect: card.frontAspect, thumbJpegBase64: thumb },
+      back: back && card.backAspect ? { jpegBase64: back, aspect: card.backAspect } : null,
+      ...(profilePhoto && { profilePhoto: { jpegBase64: profilePhoto, aspect: 1 } }),
+      pdf: pdf && card.pdf ? { ...card.pdf, pdfBase64: pdf } : null,
+    },
+  };
+}
+
 export async function buildSnapshot(store: CardStore, now: number, notes?: NoteStore): Promise<BackupSnapshot> {
   const cards: BackupCard[] = [];
   const folders = await store.listFolders();
-  for (const card of await store.list()) {
-    const front = await store.loadImage(card.id, 'front');
-    if (!front) throw new Error(`Card ${card.id} has no front image`);
-    const thumb = (await store.loadImage(card.id, 'thumb')) ?? front;
-    const back = card.hasBack && card.backAspect ? await store.loadImage(card.id, 'back') : null;
-    // A PDF whose file has gone is kept as a photo card of its cover page.
-    const pdf = card.pdf ? await store.loadPdf(card.id) : null;
-    const profilePhoto = card.profile ? await store.loadImage(card.id, 'profilePhoto') : null;
-    cards.push({
-      card: convertFolderToTag({ ...card, hasBack: back !== null, backAspect: back ? card.backAspect : null, pdf: pdf ? card.pdf : null }, folders),
-      images: {
-        front: { jpegBase64: front, aspect: card.frontAspect, thumbJpegBase64: thumb },
-        back: back && card.backAspect ? { jpegBase64: back, aspect: card.backAspect } : null,
-        ...(profilePhoto && { profilePhoto: { jpegBase64: profilePhoto, aspect: 1 } }),
-        pdf: pdf && card.pdf ? { ...card.pdf, pdfBase64: pdf } : null,
-      },
-    });
-  }
+  for (const card of await store.list()) cards.push(await backupEntry(store, card, folders));
   const spaces = await store.spaces.list();
   return { formatVersion: 1, exportedAt: now, cards, folders: [], people: await store.listPeople(), notes: notes ? await notes.list() : [], ...(spaces.length > 0 && { spaces }) };
 }

@@ -193,3 +193,27 @@ test('trash marks a file trashed instead of deleting it', async () => {
   await expect(drive.trash('trash-me')).resolves.toBeUndefined();
   expect(JSON.parse(calls[0].init.body as string)).toEqual({ trashed: true });
 });
+
+test('list reports each file\'s md5Checksum, so contents can be compared without downloading', async () => {
+  const { drive, calls } = client(() => res(200, {
+    files: [{ id: 'a', name: 'a.jpg', size: '3', createdTime: 't1', mimeType: 'application/octet-stream', md5Checksum: 'abc' }],
+  }));
+  expect(await drive.list('folder')).toEqual([{ id: 'a', name: 'a.jpg', size: 3, createdTime: 't1', folder: false, md5Checksum: 'abc' }]);
+  expect(decodeURIComponent(calls[0].url)).toContain('fields=files(id,name,size,createdTime,mimeType,md5Checksum)');
+});
+
+test('fileInfo gives a file\'s metadata, and null once it is trashed or deleted', async () => {
+  const { drive, calls } = client((url) => {
+    if (url.includes('/files/here?')) return res(200, { id: 'here', name: 'front.jpg', size: '3', createdTime: 't', mimeType: 'application/octet-stream', md5Checksum: 'm', trashed: false });
+    if (url.includes('/files/dir?')) return res(200, { id: 'dir', name: 'Travel', createdTime: 't', mimeType: 'application/vnd.google-apps.folder' });
+    if (url.includes('/files/binned?')) return res(200, { id: 'binned', name: 'x', createdTime: 't', mimeType: 'text/plain', trashed: true });
+    if (url.includes('/files/broken?')) return res(400);
+    return res(404);
+  });
+  expect(await drive.fileInfo('here')).toEqual({ id: 'here', name: 'front.jpg', size: 3, createdTime: 't', folder: false, md5Checksum: 'm' });
+  expect(await drive.fileInfo('dir')).toEqual({ id: 'dir', name: 'Travel', size: 0, createdTime: 't', folder: true });
+  expect(await drive.fileInfo('binned')).toBeNull();
+  expect(await drive.fileInfo('gone')).toBeNull();
+  await expect(drive.fileInfo('broken')).rejects.toMatchObject({ kind: 'other' });
+  expect(decodeURIComponent(calls[0].url)).toContain('fields=id,name,size,createdTime,mimeType,md5Checksum,trashed');
+});

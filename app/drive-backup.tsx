@@ -25,11 +25,16 @@ export default function DriveBackupScreen() {
   const [loaded, setLoaded] = useState(false);
   const [frequency, setFrequency] = useState<BackupFrequency>('daily');
   const [allowMobileData, setAllowMobileData] = useState(false);
+  const [mode, setMode] = useState<DriveBackupConfig['mode']>('encrypted');
   const [passphrase, setPassphrase] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // Switching an enabled setup to the other kind of backup: the prompt is open, and its passphrase.
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const [switchPassphrase, setSwitchPassphrase] = useState('');
+  const [switchConfirmation, setSwitchConfirmation] = useState('');
   const running = useRef(false);
 
   const reload = useCallback(async () => {
@@ -65,6 +70,19 @@ export default function DriveBackupScreen() {
   const cancelled = (e: unknown) => e instanceof DriveError && e.kind === 'cancelled';
 
   const enable = () => {
+    if (mode === 'readable') {
+      act(async () => {
+        try {
+          await services.noteEditors.flushAll();
+          const result = await androidDriveBackup(services).enable({ frequency, allowMobileData, mode });
+          if (result === 'cancelled') return;
+          Alert.alert(strings.driveBackup.savedReadable);
+        } catch {
+          setError(strings.driveBackup.failed);
+        }
+      });
+      return;
+    }
     if (!isStrongEnough(passphrase)) {
       setError(strings.driveBackup.tooShort(MIN_DRIVE_PASSPHRASE_LENGTH));
       return;
@@ -76,7 +94,7 @@ export default function DriveBackupScreen() {
     act(async () => {
       try {
         await services.noteEditors.flushAll();
-        const result = await androidDriveBackup(services).enable({ frequency, allowMobileData, passphrase });
+        const result = await androidDriveBackup(services).enable({ frequency, allowMobileData, mode, passphrase });
         if (result === 'cancelled') return;
         setPassphrase('');
         setConfirmation('');
@@ -105,7 +123,38 @@ export default function DriveBackupScreen() {
       if (!cancelled(e)) setError(strings.driveBackup.disableFailed);
     }
   });
-  const confirmDisable = () => Alert.alert(strings.driveBackup.disableTitle, strings.driveBackup.disableBody, [
+  const closeSwitch = () => {
+    setSwitchOpen(false);
+    setSwitchPassphrase('');
+    setSwitchConfirmation('');
+  };
+  const switchMode = () => {
+    if (!config) return;
+    const target = config.mode === 'encrypted' ? 'readable' : 'encrypted';
+    if (target === 'encrypted') {
+      if (!isStrongEnough(switchPassphrase)) {
+        setError(strings.driveBackup.tooShort(MIN_DRIVE_PASSPHRASE_LENGTH));
+        return;
+      }
+      if (switchPassphrase !== switchConfirmation) {
+        setError(strings.export.mismatch);
+        return;
+      }
+    }
+    act(async () => {
+      try {
+        await services.noteEditors.flushAll();
+        await androidDriveBackup(services).switchMode(target === 'encrypted'
+          ? { mode: target, passphrase: switchPassphrase } : { mode: target });
+        closeSwitch();
+        Alert.alert(strings.driveBackup.switched[target]);
+      } catch (e) {
+        if (!cancelled(e)) setError(strings.driveBackup.switchFailed);
+      }
+    });
+  };
+  const confirmDisable = () => Alert.alert(strings.driveBackup.disableTitle,
+    config?.mode === 'readable' ? strings.driveBackup.disableBodyReadable : strings.driveBackup.disableBody, [
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.driveBackup.remove, style: 'destructive', onPress: () => disable(true) },
     { text: strings.driveBackup.keep, onPress: () => disable(false) },
@@ -122,6 +171,7 @@ export default function DriveBackupScreen() {
             <Text style={body} testID="drive-status">{config
               ? strings.driveBackup.on(strings.autoBackup[config.frequency].toLowerCase(), config.email)
               : strings.driveBackup.off}</Text>
+            {config && <Text style={muted} testID="drive-mode">{strings.driveBackup.modeOn[config.mode]}</Text>}
             {config && <Text style={muted}>{config.lastRun
               ? strings.driveBackup.last(formatAgo(config.lastRun, Date.now()))
               : strings.driveBackup.never}</Text>}
@@ -142,15 +192,31 @@ export default function DriveBackupScreen() {
               <Switch value={allowMobileData} onValueChange={setAllowMobileData} disabled={busy}
                 accessibilityLabel={strings.driveBackup.mobileData} testID="drive-mobile-data" />
             </View>
-            <Text style={muted}>{strings.driveBackup.password(MIN_DRIVE_PASSPHRASE_LENGTH)}</Text>
-            <Field label={strings.export.passphrase}>
-              <TextInput value={passphrase} onChangeText={setPassphrase} secureTextEntry autoCapitalize="none" autoCorrect={false}
-                editable={!busy} accessibilityLabel={strings.export.passphrase} style={inputStyle} testID="drive-passphrase" />
-            </Field>
-            <Field label={strings.export.confirm}>
-              <TextInput value={confirmation} onChangeText={setConfirmation} secureTextEntry autoCapitalize="none" autoCorrect={false}
-                editable={!busy} accessibilityLabel={strings.export.confirm} style={inputStyle} testID="drive-confirm" />
-            </Field>
+          </Panel>}
+
+          {loaded && !config && <Panel style={styles.group}>
+            <Text style={[body, styles.label]} accessibilityRole="header">{strings.driveBackup.mode}</Text>
+            <View style={styles.group}>
+              {(['encrypted', 'readable'] as const).map((value) => {
+                const label = `${value === 'encrypted' ? strings.driveBackup.modeEncrypted : strings.driveBackup.modeReadable}${mode === value ? strings.autoBackup.selected : ''}`;
+                return <Button key={value} label={label} accessibilityLabel={label} variant="secondary"
+                  onPress={() => setMode(value)} disabled={busy} testID={`drive-mode-${value}`} />;
+              })}
+            </View>
+            {mode === 'readable'
+              ? <Text style={body}>{strings.driveBackup.readableWarning}</Text>
+              : <>
+                <Text style={muted}>{strings.driveBackup.encryptedHint}</Text>
+                <Text style={muted}>{strings.driveBackup.password(MIN_DRIVE_PASSPHRASE_LENGTH)}</Text>
+                <Field label={strings.export.passphrase}>
+                  <TextInput value={passphrase} onChangeText={setPassphrase} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                    editable={!busy} accessibilityLabel={strings.export.passphrase} style={inputStyle} testID="drive-passphrase" />
+                </Field>
+                <Field label={strings.export.confirm}>
+                  <TextInput value={confirmation} onChangeText={setConfirmation} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                    editable={!busy} accessibilityLabel={strings.export.confirm} style={inputStyle} testID="drive-confirm" />
+                </Field>
+              </>}
           </Panel>}
 
           {config && <Panel style={styles.group}>
@@ -160,6 +226,36 @@ export default function DriveBackupScreen() {
                 accessibilityLabel={strings.driveBackup.mobileData} testID="drive-mobile-data" />
             </View>
             <Text style={muted}>{config.allowMobileData ? strings.driveBackup.mobileDataOn : strings.driveBackup.mobileDataOff}</Text>
+          </Panel>}
+
+          {config && <Panel style={styles.group}>
+            <Text style={[body, styles.label]} accessibilityRole="header">{strings.driveBackup.mode}</Text>
+            {!switchOpen
+              ? <Button variant="secondary" label={strings.driveBackup.switchTo[config.mode === 'encrypted' ? 'readable' : 'encrypted']}
+                onPress={() => { setError(undefined); setNotice(undefined); setSwitchOpen(true); }} disabled={busy} testID="drive-switch" />
+              : <>
+                {config.mode === 'encrypted'
+                  ? <Text style={body}>{strings.driveBackup.readableWarning}</Text>
+                  : <>
+                    <Text style={muted}>{strings.driveBackup.encryptedHint}</Text>
+                    <Text style={muted}>{strings.driveBackup.password(MIN_DRIVE_PASSPHRASE_LENGTH)}</Text>
+                  </>}
+                <Text style={muted}>{strings.driveBackup.switchBody[config.mode === 'encrypted' ? 'readable' : 'encrypted']}</Text>
+                {config.mode === 'readable' && <>
+                  <Field label={strings.export.passphrase}>
+                    <TextInput value={switchPassphrase} onChangeText={setSwitchPassphrase} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                      editable={!busy} accessibilityLabel={strings.export.passphrase} style={inputStyle} testID="drive-switch-passphrase" />
+                  </Field>
+                  <Field label={strings.export.confirm}>
+                    <TextInput value={switchConfirmation} onChangeText={setSwitchConfirmation} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                      editable={!busy} accessibilityLabel={strings.export.confirm} style={inputStyle} testID="drive-switch-confirmation" />
+                  </Field>
+                </>}
+                {busy && <LiveText style={muted}>{strings.driveBackup.switching}</LiveText>}
+                <Button label={strings.driveBackup.switchTo[config.mode === 'encrypted' ? 'readable' : 'encrypted']}
+                  onPress={switchMode} disabled={busy} testID="drive-switch-confirm" />
+                <Button variant="secondary" label={strings.common.cancel} onPress={closeSwitch} disabled={busy} testID="drive-switch-cancel" />
+              </>}
           </Panel>}
 
           {error && <LiveText style={[styles.body, { color: theme.danger }]}>{error}</LiveText>}
@@ -184,4 +280,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1 },
   body: { fontSize: TYPE.body },
+  label: { fontWeight: '600' },
 });

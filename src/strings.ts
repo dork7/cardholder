@@ -651,7 +651,16 @@ export const strings = {
   },
   driveBackup: {
     title: 'Google Drive backup',
-    intro: 'Back up automatically to a "Doc Keeper Backups" folder in your own Google Drive. Backups are encrypted with your passphrase on this phone before they are uploaded, so Google can\'t read them. Doc Keeper keeps the latest 3 there and can only see the files it creates.',
+    intro: 'Back up automatically to a "Doc Keeper Backups" folder in your own Google Drive. Doc Keeper can only see the files it creates.',
+    mode: 'Kind of backup',
+    modeEncrypted: 'Encrypted file',
+    modeReadable: 'Readable folders',
+    encryptedHint: 'One file, encrypted with your passphrase on this phone before it is uploaded, so Google can\'t read it. Doc Keeper keeps the latest 3.',
+    readableWarning: 'Your documents and notes are copied into folders by Space, as ordinary files you can open in Drive. They are not encrypted: Google, and anyone who can get into your Google account, can open these documents.',
+    modeOn: {
+      encrypted: 'Encrypted file: only your passphrase opens it.',
+      readable: 'Readable folders: Google, and anyone who can get into your Google account, can open these documents.',
+    },
     noPlayServices: 'Google Drive backup needs Google Play services, which this phone doesn\'t have. Use automatic backup to a folder instead.',
     off: 'Google Drive backup is off.',
     on: (frequency: string, email: string) => `Backing up ${frequency} to Google Drive (${email}).`,
@@ -665,6 +674,7 @@ export const strings = {
     enable: 'Choose Google account and turn on',
     working: 'Uploading your first backup…',
     saved: 'Google Drive backup is on. Your first backup is in Drive.',
+    savedReadable: 'Google Drive backup is on. Your documents and notes are in Drive.',
     failed: "Google Drive backup couldn't be set up. Check your connection and try again.",
     backUpNow: 'Back up now',
     backedUp: 'Backed up to Google Drive.',
@@ -675,7 +685,19 @@ export const strings = {
     disableBody: 'Your backups already in Drive can stay there, or Doc Keeper can delete them.',
     keep: 'Keep backups in Drive',
     remove: 'Delete them from Drive',
+    disableBodyReadable: 'Your folders already in Drive can stay there, or Doc Keeper can move the ones it made to Drive\'s trash.',
     disableFailed: "Couldn't turn off Google Drive backup. Check your connection and try again.",
+    switchTo: { readable: 'Switch to readable folders', encrypted: 'Switch to an encrypted file' },
+    switchBody: {
+      readable: 'Doc Keeper copies everything into the folders first. Once that\'s done, it deletes its encrypted backups from Drive and forgets your passphrase.',
+      encrypted: 'Doc Keeper uploads an encrypted backup first. Once that\'s done, it moves the readable folders it made to Drive\'s trash.',
+    },
+    switching: 'Switching… your current backup stays until the new one is in Drive.',
+    switched: {
+      readable: 'Drive backup now makes readable folders. Your encrypted backups are deleted from Drive.',
+      encrypted: 'Drive backup now makes an encrypted file. The readable folders are in Drive\'s trash.',
+    },
+    switchFailed: "Couldn't switch the kind of backup, so your backup in Drive hasn't changed. Check your connection and try again.",
     problem: {
       reconnect: 'Doc Keeper no longer has access to your Google Drive. Reconnect to keep backing up.',
       full: 'Your Google Drive is full, so the last backup failed. Free up space in Drive.',
@@ -694,6 +716,12 @@ export const strings = {
     restoreFailed: "Couldn't reach your Google Drive. Check your connection and try again.",
     restoreAuthFailed: "Google didn't give Doc Keeper access to Drive. Try again and allow access.",
     restoreItem: (date: string, size: string) => `${date} · ${size}`,
+    restoreReadable: (documents: number) => `Readable folders (${documents} ${plural(documents, 'document', 'documents')})`,
+    // Names are joined with ", " by the caller.
+    restoreSkipped: (documents: number, documentNames: string, notes: number, noteNames: string) => [
+      ...(documents ? [`Couldn't restore ${documents} ${plural(documents, 'document', 'documents')}: ${documentNames}.`] : []),
+      ...(notes ? [`Couldn't restore ${notes} ${plural(notes, 'note', 'notes')}: ${noteNames}.`] : []),
+    ].join(' '),
   },
   export: {
     title: 'Export backup',
