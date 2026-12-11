@@ -79,7 +79,7 @@ function RootNavigator() {
          <Stack.Screen name="emergency-info" options={{ title: strings.emergency.title }} />
          <Stack.Screen name="search" options={{ title: strings.librarySearch.title }} />
          <Stack.Screen name="drive-backup" options={{ title: strings.driveBackup.title }} />
-         <Stack.Screen name="settings" options={{ title: strings.settings.title }} />
+         <Stack.Screen name="settings" options={{ title: strings.settings.title, headerShown: false }} />
          <Stack.Screen name="feedback" options={{ title: strings.feedback.title }} />
          <Stack.Screen name="tip" options={{ title: strings.tip.title, presentation: 'modal' }} />
          <Stack.Screen name="tags" options={{ title: strings.tagsScreen.title }} />

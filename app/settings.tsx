@@ -2,6 +2,7 @@ import * as Application from 'expo-application';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { backupIsStale } from '../src/backup/autoBackup';
 import { DriveProblem, loadDriveBackup } from '../src/backup/drive/driveBackup';
 import { googleAuth } from '../src/backup/drive/googleAuth';
@@ -25,6 +26,8 @@ import {
   useUpdateState,
 } from '../src/update/updateStore';
 import { Button } from '../src/ui/Button';
+import { AppearanceToggle } from '../src/ui/AppearanceToggle';
+import { TabBar } from '../src/ui/TabBar';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
 import { TRACKING, TYPE, useTheme } from '../src/ui/theme';
@@ -44,6 +47,7 @@ export default function SettingsScreen() {
   } = useApp();
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [lastExportAt, setLastExportAt] = useState<number | null>(null);
 
   const [notesChangedAt, setNotesChangedAt] = useState<number | null>(null);
@@ -90,8 +94,15 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen>
+    <Screen style={{ paddingTop: insets.top }}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.screenTitle, { color: theme.text }]} accessibilityRole="header">{strings.settings.title}</Text>
+        <Section icon="appearance" title={strings.home.appearance}>
+          <View style={styles.row}>
+            <Text style={[styles.body, styles.rowText, { color: theme.muted }]}>{strings.home.appearanceHint}</Text>
+            <AppearanceToggle />
+          </View>
+        </Section>
         <Section title={strings.tip.title}>
           <Text style={[styles.body, { color: theme.text }]}>{strings.tip.body}</Text>
           <Button variant="secondary" label={strings.tip.title}
@@ -182,6 +193,7 @@ export default function SettingsScreen() {
           </Text>
         </Section>
       </ScrollView>
+      <TabBar active="settings" />
     </Screen>
   );
 }
@@ -317,6 +329,7 @@ const styles = StyleSheet.create({
   section: { padding: 16, gap: 12 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
+  screenTitle: { fontSize: TYPE.title, fontWeight: '700', letterSpacing: TRACKING.tight },
   body: { fontSize: TYPE.body },
   caption: { fontSize: TYPE.secondary },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },

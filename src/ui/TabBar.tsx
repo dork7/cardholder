@@ -5,27 +5,27 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
-import { AppearanceToggle } from './AppearanceToggle';
 import { Fab, FabProps } from './Fab';
 import { Text } from './Text';
 import { TYPE, useTheme } from './theme';
 import { RetroIcon, RetroIconName } from './RetroIcon';
 
-export type TabKey = 'home' | 'documents' | 'notes' | 'spaces';
+export type TabKey = 'home' | 'documents' | 'notes' | 'spaces' | 'settings';
 
-type Tab = { key: TabKey; label: string; icon: RetroIconName; href: '/' | '/documents' | '/notes' | '/spaces' };
+type Tab = { key: TabKey; label: string; icon: RetroIconName; href: '/' | '/documents' | '/notes' | '/spaces' | '/settings' };
 
 const ALL_TABS: Tab[] = [
   { key: 'home', label: strings.tabs.home, icon: 'home', href: '/' },
   { key: 'documents', label: strings.tabs.documents, icon: 'folder', href: '/documents' },
   { key: 'notes', label: strings.tabs.notes, icon: 'note', href: '/notes' },
   { key: 'spaces', label: strings.tabs.spaces, icon: 'spaces', href: '/spaces' },
+  { key: 'settings', label: strings.settings.title, icon: 'settings', href: '/settings' },
 ];
-const TABS = ALL_TABS.filter((tab) => NOTES_ENABLED || tab.key !== 'notes');
+const TABS = ALL_TABS.filter((tab) => NOTES_ENABLED ? tab.key !== 'settings' : tab.key !== 'notes');
 
 // Height of the pill, and the gap kept under and above it.
 const TAB_BAR_HEIGHT = 68;
-const GAP = 12;
+const GAP = 28;
 const PAD = 6;
 const TAB_GAP = 4;
 
@@ -40,7 +40,7 @@ function useTabBarHeight(): number {
 // How far up from the screen's bottom edge a floating control must sit to clear the bar.
 export function useTabBarClearance(): number {
   const { bottom } = useSafeAreaInsets();
-  return bottom + GAP + useTabBarHeight() + GAP;
+  return bottom + GAP + useTabBarHeight() + 12;
 }
 
 interface Props {
@@ -103,15 +103,14 @@ export function TabBar({ active, action }: Props) {
             );
           })}
         </View>
-        <AppearanceToggle placement="tabBar" />
       </View>
-      {action && <Fab {...action} size={height} />}
+      {action && <Fab {...action} size={72} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: { paddingTop: GAP, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dock: { paddingTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   bar: {
     flex: 1,
     borderRadius: 999,
@@ -120,7 +119,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8,
+    shadowOpacity: 0, elevation: 0,
   },
   tabs: { alignSelf: 'stretch', flexDirection: 'row', gap: TAB_GAP, flex: 1 },
   chip: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 999 },
