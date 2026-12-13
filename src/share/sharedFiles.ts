@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { SharedFile } from './sharedIn';
+import { importKind } from './importPolicy';
 
 // Our own copies of shared files, under names we chose. The share library hands over either a copy
 // it made in the cache folder or, for some apps, the path of the user's own file; only the first may
@@ -30,7 +31,8 @@ export async function copyShared(files: readonly SharedFile[]): Promise<SharedFi
       const from = new File(fileUri(f.path));
       const to = new File(dir, `${stamp}-${i}.${extension(f)}`);
       await from.copy(to);
-      copies.push({ ...f, path: to.uri, size: to.size });
+      const size = to.size ?? (importKind(f) === 'pdf' ? (await to.bytes()).byteLength : null);
+      copies.push({ ...f, path: to.uri, size });
     }
     return copies;
   } catch (e) {

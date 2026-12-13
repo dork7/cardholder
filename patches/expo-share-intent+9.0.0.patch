@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-index ff5b100..75714b6 100644
+index ff5b100..b72b4fe 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 @@ -46,33 +46,47 @@ class ExpoShareIntentModule : Module() {
@@ -28,7 +28,7 @@ index ff5b100..75714b6 100644
                  return mapOf(
                      "contentUri" to uri.toString(),
 -                    "filePath" to instance?.getAbsolutePath(uri),
-+                    "filePath" to (instance?.getAbsolutePath(uri) ?: uri.toString()),
++                    "filePath" to (if (uri.scheme == "content") uri.toString() else instance?.getAbsolutePath(uri)),
 +                    "fileName" to uri.lastPathSegment,
 +                    "mimeType" to (intentType ?: "application/octet-stream"),
                  )
@@ -63,7 +63,7 @@ index ff5b100..75714b6 100644
  
              var mediaWidth: String? = null;
              var mediaHeight: String? = null;
-@@ -81,27 +95,39 @@ class ExpoShareIntentModule : Module() {
+@@ -81,27 +95,38 @@ class ExpoShareIntentModule : Module() {
                  val options = BitmapFactory.Options().apply {
                      inJustDecodeBounds = true
                  }
@@ -89,9 +89,8 @@ index ff5b100..75714b6 100644
 -                    mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt().toString() ?: null
 -                    mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt().toString() ?: null
 +                try {
-+                    val path = instance?.getAbsolutePath(uri) ?: uri.toString()
-+                    if (path.startsWith("content://")) instance?.context?.let { retriever.setDataSource(it, uri) }
-+                    else retriever.setDataSource(path)
++                    if (uri.scheme == "content") instance?.context?.let { retriever.setDataSource(it, uri) }
++                    else instance?.getAbsolutePath(uri)?.let { retriever.setDataSource(it) }
 +                    mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
 +                    mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
 +                    // Check orientation and flip size if required
@@ -112,11 +111,11 @@ index ff5b100..75714b6 100644
              return mapOf(
                      "contentUri" to uri.toString(),
 -                    "filePath" to instance?.getAbsolutePath(uri),
-+                    "filePath" to (instance?.getAbsolutePath(uri) ?: uri.toString()),
++                    "filePath" to (if (uri.scheme == "content") uri.toString() else instance?.getAbsolutePath(uri)),
                      "fileName" to fileName,
                      "fileSize" to fileSize,
                      "mimeType" to mimeType,
-@@ -121,8 +147,11 @@ class ExpoShareIntentModule : Module() {
+@@ -121,8 +146,11 @@ class ExpoShareIntentModule : Module() {
                  activity.finish()
                  return
              }
@@ -130,7 +129,7 @@ index ff5b100..75714b6 100644
                  // text / urls
                  if (intent.action == Intent.ACTION_SEND) {
                      notifyShareIntent(mapOf(
-@@ -142,14 +171,14 @@ class ExpoShareIntentModule : Module() {
+@@ -142,14 +170,14 @@ class ExpoShareIntentModule : Module() {
                  if (intent.action == Intent.ACTION_SEND) {
                      val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM);
                      if (uri != null) {
@@ -147,7 +146,7 @@ index ff5b100..75714b6 100644
                      } else {
                          notifyError("empty uris array for file sharing: " + intent.action)
                      }
-@@ -182,8 +211,8 @@ class ExpoShareIntentModule : Module() {
+@@ -182,8 +210,8 @@ class ExpoShareIntentModule : Module() {
          AsyncFunction("getShareIntent") { _: String ->
              // get the Intent from onCreate activity (app not running in background)
              ExpoShareIntentSingleton.isPending = false
@@ -158,7 +157,7 @@ index ff5b100..75714b6 100644
                  ExpoShareIntentSingleton.intent = null
              }
          }
-@@ -267,9 +296,8 @@ class ExpoShareIntentModule : Module() {
+@@ -267,9 +295,8 @@ class ExpoShareIntentModule : Module() {
  
              return uri.path
          } catch (e: Exception) {
@@ -170,7 +169,7 @@ index ff5b100..75714b6 100644
          }
      }
  
-@@ -298,8 +326,8 @@ class ExpoShareIntentModule : Module() {
+@@ -298,8 +325,8 @@ class ExpoShareIntentModule : Module() {
              try {
                  cursor = resolver.query(uri, projection, selection, selectionArgs, null)
                  if (cursor != null && cursor.moveToFirst()) {
@@ -181,7 +180,7 @@ index ff5b100..75714b6 100644
                      Log.i("FileDirectory", "File name: $fileName")
                      val safeName = fileName?.let { File(it).name }.orEmpty()
                      if (safeName.isNotEmpty()) {
-@@ -326,9 +354,10 @@ class ExpoShareIntentModule : Module() {
+@@ -326,9 +353,10 @@ class ExpoShareIntentModule : Module() {
                  targetFile = File(context.cacheDir, "${prefix}_${Date().time}.$type")
              }
  
@@ -194,7 +193,7 @@ index ff5b100..75714b6 100644
                  }
              }
              return targetFile.path
-@@ -341,8 +370,8 @@ class ExpoShareIntentModule : Module() {
+@@ -341,8 +369,8 @@ class ExpoShareIntentModule : Module() {
          try {
              cursor = resolver.query(uri, projection, selection, selectionArgs, null)
              if (cursor != null && cursor.moveToFirst()) {
@@ -232,14 +231,16 @@ index 1ab12c4..e71b774 100644
          else if (Platform.OS === "ios") {
              options.debug &&
 diff --git a/node_modules/expo-share-intent/build/utils.js b/node_modules/expo-share-intent/build/utils.js
-index 3d343c6..78bf443 100644
+index 3d343c6..e8c2695 100644
 --- a/node_modules/expo-share-intent/build/utils.js
 +++ b/node_modules/expo-share-intent/build/utils.js
-@@ -98,7 +98,9 @@ export const parseShareIntent = (value, options) => {
+@@ -97,8 +97,10 @@ export const parseShareIntent = (value, options) => {
+                     return [
                          ...acc,
                          {
-                             path: file.path ||
+-                            path: file.path ||
 -                                (file.filePath ? `file://${file.filePath}` : null) ||
++                            path: file.contentUri || file.path ||
 +                                (file.filePath && !file.filePath.startsWith("content://")
 +                                    ? `file://${file.filePath}`
 +                                    : null) ||
