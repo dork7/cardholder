@@ -9,7 +9,7 @@ import { dataUri } from '../src/hooks/useCardImage';
 import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
 import { readPdf, renderCover } from '../src/images/pdf';
 import { checkPhotoQuality } from '../src/images/photoQuality';
-import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
+import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, pickBatchFiles, pickBatchPhotos, pickDriveFiles, saveBatch } from '../src/share/batchImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
 import { SpaceField } from '../src/spaces/SpaceField';
 import { storedSpaceId } from '../src/spaces/spaces';
@@ -30,7 +30,7 @@ import { RADIUS, TYPE, useTheme } from '../src/ui/theme';
 const s = strings.batchAdd;
 
 export default function BatchAddScreen() {
-  const { space } = useLocalSearchParams<{ space?: string }>();
+  const { space, source } = useLocalSearchParams<{ space?: string; source?: string }>();
   const router = useRouter();
   const { services, people = [], refresh } = useApp();
   const theme = useTheme();
@@ -40,6 +40,7 @@ export default function BatchAddScreen() {
   const owned = useRef(new Set<string>());
   const mounted = useRef(false);
   const working = useRef(false);
+  const driveOpened = useRef(false);
   const [defaults, setDefaults] = useState<BatchDefaults>(() => ({ tags: '', personId: null, spaceId: storedSpaceId(space) }));
   const initialDefaults = useRef(defaults);
   const [items, setItems] = useState<BatchItem[]>([]);
@@ -58,7 +59,8 @@ export default function BatchAddScreen() {
     if (incoming) {
       for (const file of incoming.files) paths.add(file.path);
       setItems(incoming.files.map((file) => batchItem(file, initialDefaults.current)));
-      if (incoming.failed) setMessage(s.unreadable(incoming.failed));
+      const notices = [...incoming.refused, ...(incoming.failed ? [s.unreadable(incoming.failed)] : [])];
+      if (notices.length) setMessage(notices.join('\n'));
     }
     return () => {
       mounted.current = false;
@@ -122,6 +124,18 @@ export default function BatchAddScreen() {
     });
     if (unavailable) setMessage(s.unreadable(unavailable));
   });
+  useEffect(() => {
+    if (source !== 'drive' || driveOpened.current) return;
+    driveOpened.current = true;
+    void run(async () => {
+      const selection = await pickDriveFiles();
+      if (!own(selection.files)) return;
+      setItems(selection.files.map((file) => batchItem(file, defaults)));
+      if (selection.refused.length) setMessage([...new Set(selection.refused)].map((reason) => s.refusal[reason]).join('\n'));
+    });
+    // The route parameter starts the picker once; reopening it uses the Choose button.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source]);
   const replace = (item: BatchItem, camera = false) => run(async () => {
     const path = camera ? await takePhoto() : null;
     const files = camera ? path ? [{ path, mimeType: 'image/jpeg' }] : [] : await pickBatchFiles(false);

@@ -650,6 +650,7 @@ export const strings = {
     disableFailed: 'Could not turn off automatic backup. Try again.',
   },
   driveBackup: {
+    addFromDrive: 'Add from Drive',
     title: 'Google Drive backup',
     intro: 'Back up automatically to a "Doc Keeper Backups" folder in your own Google Drive. Doc Keeper can only see the files it creates.',
     mode: 'Kind of backup',
@@ -821,6 +822,10 @@ export const strings = {
       `Saved ${saved} ${plural(saved, 'document', 'documents')}.${remaining ? ` ${remaining} ${plural(remaining, 'file remains', 'files remain')} in this review.` : ''}`,
     failed: 'Couldn’t use this file. Replace it or try again.',
     unreadable: (count: number) => `Couldn’t open ${count} ${plural(count, 'file', 'files')} from the share.`,
+    refusal: {
+      unsupported: 'Unsupported file type. Choose a PDF, JPG, PNG or HEIC.',
+      'pdf-too-large': 'PDF is over 10 MB. Choose a smaller PDF.',
+    },
     leave: 'Discard this review?',
     leaveBody: 'Files still in this review will be discarded.',
   },

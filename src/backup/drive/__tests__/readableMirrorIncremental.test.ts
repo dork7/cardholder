@@ -1,6 +1,23 @@
 import { fields, image, images } from '../../../../test/fixtures';
 import { DAY_MS, RECENTLY_DELETED_DAYS } from '../../../config';
 import { details, library, setup, text, top, tree } from '../../../../test/readableMirrorHarness';
+import { batchItem, saveBatch } from '../../../share/batchImport';
+
+jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
+
+test('a file imported into a chosen Space is copied into the readable mirror on its next run', async () => {
+  const t = await setup();
+  await t.enable();
+  const item = batchItem({ path: 'file:///cache/shared/lease.pdf', mimeType: 'application/pdf', fileName: 'lease.pdf' },
+    { tags: '', personId: null, spaceId: 'travel' });
+  const result = await saveBatch(t.store, [item], () => {}, async () => ({ ...images('cover'),
+    pdf: { pdfBase64: 'JVBERi0xLjQ=', pageCount: 1, coverPage: 0 } }));
+  expect(result.saved).toHaveLength(1);
+  expect((await t.mirror()).documents[result.saved[0].id]).toBeUndefined();
+  await t.run();
+  expect(top(t.drive)['Travel/']).toMatchObject({ 'lease/': { 'lease.pdf': 'file', 'details.json': 'file' } });
+  expect((await t.mirror()).documents[result.saved[0].id]).toBeDefined();
+});
 
 // #181: readable-mode runs change only what differs from the saved mirror state.
 

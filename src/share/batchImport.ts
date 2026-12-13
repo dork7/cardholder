@@ -13,6 +13,7 @@ import { canPickPdf, PDF_BACK_PAGE, readPdf, renderCover, renderPdfPage } from '
 import { SpaceId } from '../spaces/spaces';
 import { fileKind, SharedFile } from './sharedIn';
 import { copyShared } from './sharedFiles';
+import { importRefusal, ImportRefusal } from './importPolicy';
 
 export type BatchDefaults = { tags: string; personId: string | null; spaceId?: SpaceId };
 export type BatchItem = BatchDefaults & {
@@ -38,6 +39,24 @@ export async function pickBatchFiles(multiple: boolean): Promise<SharedFile[]> {
     discardFile(asset.uri);
     return [];
   });
+}
+
+// Android's document picker includes the Google Drive provider. It copies the chosen files into
+// our cache; the original in Drive is never edited or moved.
+export async function pickDriveFiles(): Promise<{ files: SharedFile[]; refused: ImportRefusal[] }> {
+  const result = await getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
+  if (result.canceled) return { files: [], refused: [] };
+  const files: SharedFile[] = [];
+  const refused: ImportRefusal[] = [];
+  for (const asset of result.assets) {
+    const file = { path: asset.uri, mimeType: asset.mimeType ?? '', fileName: asset.name, size: asset.size };
+    const reason = importRefusal(file);
+    if (reason) {
+      refused.push(reason);
+      discardFile(asset.uri);
+    } else files.push(file);
+  }
+  return { files, refused };
 }
 
 export async function pickBatchPhotos() {

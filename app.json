@@ -86,10 +86,13 @@
           "androidIntentFilters": [
             "text/plain",
             "image/*",
-            "application/pdf"
+            "application/pdf",
+            "*/*"
           ],
           "androidMultiIntentFilters": [
-            "image/*"
+            "image/*",
+            "application/pdf",
+            "*/*"
           ],
           "disableIOS": true
         }

@@ -30,7 +30,7 @@ export async function copyShared(files: readonly SharedFile[]): Promise<SharedFi
       const from = new File(fileUri(f.path));
       const to = new File(dir, `${stamp}-${i}.${extension(f)}`);
       await from.copy(to);
-      copies.push({ ...f, path: to.uri });
+      copies.push({ ...f, path: to.uri, size: to.size });
     }
     return copies;
   } catch (e) {

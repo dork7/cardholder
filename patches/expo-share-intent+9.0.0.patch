@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-index ff5b100..091b914 100644
+index ff5b100..75714b6 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 @@ -46,33 +46,47 @@ class ExpoShareIntentModule : Module() {
@@ -116,23 +116,26 @@ index ff5b100..091b914 100644
                      "fileName" to fileName,
                      "fileSize" to fileSize,
                      "mimeType" to mimeType,
-@@ -121,8 +147,8 @@ class ExpoShareIntentModule : Module() {
+@@ -121,8 +147,11 @@ class ExpoShareIntentModule : Module() {
                  activity.finish()
                  return
              }
 -            if (intent.type == null) return
 -            if (intent.type!!.startsWith("text/plain")) {
 +            val intentType = intent.type ?: return
-+            if (intentType.startsWith("text/plain")) {
++            // A text/plain file may be shared as a stream. Treat it as a file so the app can
++            // explain that this format cannot be imported instead of silently making a note.
++            if (intentType.startsWith("text/plain") && intent.action != Intent.ACTION_SEND_MULTIPLE &&
++                intent.parcelable<Uri>(Intent.EXTRA_STREAM) == null) {
                  // text / urls
                  if (intent.action == Intent.ACTION_SEND) {
                      notifyShareIntent(mapOf(
-@@ -142,14 +168,14 @@ class ExpoShareIntentModule : Module() {
+@@ -142,14 +171,14 @@ class ExpoShareIntentModule : Module() {
                  if (intent.action == Intent.ACTION_SEND) {
                      val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM);
                      if (uri != null) {
 -                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri), "type" to "file")))
-+                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri, intentType), "type" to "file")))
++                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri, intentType)), "type" to "file"))
                      } else {
                          notifyError("empty uri for file sharing: " + intent.action)
                      }
@@ -144,7 +147,7 @@ index ff5b100..091b914 100644
                      } else {
                          notifyError("empty uris array for file sharing: " + intent.action)
                      }
-@@ -182,8 +208,8 @@ class ExpoShareIntentModule : Module() {
+@@ -182,8 +211,8 @@ class ExpoShareIntentModule : Module() {
          AsyncFunction("getShareIntent") { _: String ->
              // get the Intent from onCreate activity (app not running in background)
              ExpoShareIntentSingleton.isPending = false
@@ -155,7 +158,7 @@ index ff5b100..091b914 100644
                  ExpoShareIntentSingleton.intent = null
              }
          }
-@@ -267,9 +293,8 @@ class ExpoShareIntentModule : Module() {
+@@ -267,9 +296,8 @@ class ExpoShareIntentModule : Module() {
  
              return uri.path
          } catch (e: Exception) {
@@ -167,7 +170,7 @@ index ff5b100..091b914 100644
          }
      }
  
-@@ -298,8 +323,8 @@ class ExpoShareIntentModule : Module() {
+@@ -298,8 +326,8 @@ class ExpoShareIntentModule : Module() {
              try {
                  cursor = resolver.query(uri, projection, selection, selectionArgs, null)
                  if (cursor != null && cursor.moveToFirst()) {
@@ -178,7 +181,7 @@ index ff5b100..091b914 100644
                      Log.i("FileDirectory", "File name: $fileName")
                      val safeName = fileName?.let { File(it).name }.orEmpty()
                      if (safeName.isNotEmpty()) {
-@@ -326,9 +351,10 @@ class ExpoShareIntentModule : Module() {
+@@ -326,9 +354,10 @@ class ExpoShareIntentModule : Module() {
                  targetFile = File(context.cacheDir, "${prefix}_${Date().time}.$type")
              }
  
@@ -191,7 +194,7 @@ index ff5b100..091b914 100644
                  }
              }
              return targetFile.path
-@@ -341,8 +367,8 @@ class ExpoShareIntentModule : Module() {
+@@ -341,8 +370,8 @@ class ExpoShareIntentModule : Module() {
          try {
              cursor = resolver.query(uri, projection, selection, selectionArgs, null)
              if (cursor != null && cursor.moveToFirst()) {
@@ -203,7 +206,7 @@ index ff5b100..091b914 100644
          } finally {
              cursor?.close()
 diff --git a/node_modules/expo-share-intent/build/useShareIntent.js b/node_modules/expo-share-intent/build/useShareIntent.js
-index 1ab12c4..39a9750 100644
+index 1ab12c4..e71b774 100644
 --- a/node_modules/expo-share-intent/build/useShareIntent.js
 +++ b/node_modules/expo-share-intent/build/useShareIntent.js
 @@ -26,7 +26,7 @@ export default function useShareIntent(options = SHAREINTENT_OPTIONS_DEFAULT) {
@@ -229,7 +232,7 @@ index 1ab12c4..39a9750 100644
          else if (Platform.OS === "ios") {
              options.debug &&
 diff --git a/node_modules/expo-share-intent/build/utils.js b/node_modules/expo-share-intent/build/utils.js
-index 3d343c6..d2aedc2 100644
+index 3d343c6..78bf443 100644
 --- a/node_modules/expo-share-intent/build/utils.js
 +++ b/node_modules/expo-share-intent/build/utils.js
 @@ -98,7 +98,9 @@ export const parseShareIntent = (value, options) => {

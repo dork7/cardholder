@@ -10,11 +10,13 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 const mockPick = jest.fn();
+const mockPickDrive = jest.fn();
+let mockSource: string | undefined;
 const mockDisablePrevention = jest.fn();
 const mockPreventRemove = jest.fn((_prevent: boolean) => mockDisablePrevention);
 jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ space: 'travel' }),
+  useLocalSearchParams: () => ({ space: 'travel', source: mockSource }),
   useRouter: () => ({ back: mockBack, replace: mockReplace }),
   usePreventRemove: (prevent: boolean) => mockPreventRemove(prevent),
 }));
@@ -24,6 +26,7 @@ jest.mock('../../app/AppProvider', () => ({
 jest.mock('../batchImport', () => ({
   ...jest.requireActual('../batchImport'),
   pickBatchFiles: () => mockPick(),
+  pickDriveFiles: () => mockPickDrive(),
   batchImages: jest.fn(async (item) => mockImages(item.name)),
 }));
 
@@ -34,7 +37,30 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockPhone = await makeStore();
   mockPick.mockResolvedValue([first, second]);
+  mockPickDrive.mockResolvedValue({ files: [first], refused: [] });
+  mockSource = undefined;
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+});
+
+test('Add from Drive opens the native picker and saves its file in the chosen Space', async () => {
+  mockSource = 'drive';
+  await render(<BatchAddScreen />);
+  expect(await screen.findByTestId('batch-name')).toHaveProp('value', 'first');
+  expect(mockPickDrive).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(await mockPhone.store.list()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'first', spaceId: 'travel' }),
+  ]));
+});
+
+test('Drive picker refusals explain unsupported and oversized files', async () => {
+  mockSource = 'drive';
+  mockPickDrive.mockResolvedValue({ files: [], refused: ['unsupported', 'pdf-too-large'] });
+  await render(<BatchAddScreen />);
+  const message = await screen.findByTestId('batch-status');
+  expect(message.props.children).toContain(strings.batchAdd.refusal.unsupported);
+  expect(message.props.children).toContain(strings.batchAdd.refusal['pdf-too-large']);
+  expect(screen.queryByTestId('batch-save')).toBeNull();
 });
 afterEach(() => jest.restoreAllMocks());
 

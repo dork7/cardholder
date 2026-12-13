@@ -6,7 +6,8 @@ import { useAppLocked } from '../security/AppLockGate';
 import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
 import { clearShared, copyShared, discardShared } from './sharedFiles';
-import { fileKind, planShared, setPendingBatch, setPendingShared, setPendingNoteText, SharedFile } from './sharedIn';
+import { setPendingBatch, setPendingNoteText, SharedFile } from './sharedIn';
+import { importRefusal } from './importPolicy';
 
 // Listens for text, photos and PDFs shared to Doc Keeper and opens a new note or document. Draws nothing.
 // With the app lock up, the share waits underneath until the phone's own lock says yes.
@@ -25,7 +26,7 @@ export function ShareInReceiver() {
     const text = shareIntent.text;
     if (!files?.length && text == null) return;
     setReceived({
-      files: (files ?? []).map((f) => ({ path: f.path, mimeType: f.mimeType ?? '', fileName: f.fileName })),
+      files: (files ?? []).map((f) => ({ path: f.path, mimeType: f.mimeType ?? '', fileName: f.fileName, size: f.size })),
       text: text ?? null,
     });
     resetShareIntent();
@@ -49,32 +50,32 @@ export function ShareInReceiver() {
       }
       return;
     }
-    const plan = planShared(received.files);
-    const handedOver = received.files.map((f) => f.path);
-    if (!plan) {
-      discardShared(handedOver);
-      Alert.alert(strings.shareIn.tooMany);
-      return;
+    const accepted: SharedFile[] = [];
+    const refused: string[] = [];
+    for (const file of received.files) {
+      const reason = importRefusal(file);
+      if (reason) {
+        refused.push(strings.batchAdd.refusal[reason]);
+        discardShared([file.path]);
+      } else accepted.push(file);
     }
-    if (plan.kind === 'batch') {
-      discardShared(received.files.filter((file) => !fileKind(file)).map((file) => file.path));
-      void Promise.allSettled(plan.files.map((file) => copyShared([file]))).then((results) => {
+    void Promise.allSettled(accepted.map((file) => copyShared([file])))
+      .then((results) => {
         const copies = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
-        if (!copies.length) {
-          Alert.alert(strings.shareIn.failed);
+        const valid: SharedFile[] = [];
+        for (const file of copies) {
+          const reason = importRefusal(file);
+          if (reason) {
+            refused.push(strings.batchAdd.refusal[reason]);
+            discardShared([file.path]);
+          } else valid.push(file);
+        }
+        if (!valid.length) {
+          Alert.alert(refused.length ? [...new Set(refused)].join('\n') : strings.shareIn.failed);
           return;
         }
-        setPendingBatch(copies, received.files.length - copies.length);
+        setPendingBatch(valid, accepted.length - copies.length, [...new Set(refused)]);
         router.push('/batch-add');
-      });
-      return;
-    }
-    copyShared(received.files)
-      .then((copies) => {
-        const ours = planShared(copies);
-        if (!ours || ours.kind === 'batch') return discardShared(copies.map((c) => c.path));
-        setPendingShared(ours);
-        router.push('/edit/new');
       })
       .catch((e) => {
         console.warn('Opening the shared file failed', e);

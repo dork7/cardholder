@@ -5,6 +5,7 @@ export interface SharedFile {
   path: string;
   mimeType: string;
   fileName?: string;
+  size?: number | null;
 }
 
 export type SharedIn = { kind: 'photos'; paths: string[] } | { kind: 'pdf'; path: string } | { kind: 'batch'; files: SharedFile[] };
@@ -25,7 +26,7 @@ export function planShared(files: readonly SharedFile[]): SharedIn | null {
 
 // Handed from the receiver to the New document screen it opens, which takes it once.
 let pending: Exclude<SharedIn, { kind: 'batch' }> | null = null;
-let pendingBatch: { files: SharedFile[]; failed: number } | null = null;
+let pendingBatch: { files: SharedFile[]; failed: number; refused: string[] } | null = null;
 
 export function setPendingShared(shared: NonNullable<typeof pending>): void {
   pending = shared;
@@ -37,8 +38,8 @@ export function takePendingShared(): typeof pending {
   return shared;
 }
 
-export function setPendingBatch(files: SharedFile[], failed: number): void {
-  pendingBatch = { files, failed };
+export function setPendingBatch(files: SharedFile[], failed: number, refused: string[] = []): void {
+  pendingBatch = { files, failed, refused };
 }
 
 export function takePendingBatch(): typeof pendingBatch {

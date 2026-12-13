@@ -5,7 +5,8 @@ import ImportScreen from '../../../app/import';
 import { strings } from '../../strings';
 import { DriveError } from '../drive/driveApi';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn(), dismissAll: jest.fn(), canDismiss: () => true, replace: jest.fn() }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: mockPush, dismissAll: jest.fn(), canDismiss: () => true, replace: jest.fn() }) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ File: class {} }));
 
@@ -106,6 +107,13 @@ describe('Drive backup screen', () => {
     await render(<DriveBackupScreen />);
     expect(await screen.findByTestId('drive-mode')).toHaveTextContent(strings.driveBackup.modeOn.encrypted);
     expect(screen.queryByTestId('drive-mode-readable')).toBeNull();
+  });
+
+  test('Add from Drive is offered only in readable mode and opens file review', async () => {
+    mockSettings.set('driveBackup', enabledConfig({ mode: 'readable', files: [] }));
+    await render(<DriveBackupScreen />);
+    await fireEvent.press(await screen.findByTestId('add-from-drive'));
+    expect(mockPush).toHaveBeenCalledWith('/batch-add?source=drive');
   });
 
   test('closing the account chooser changes nothing', async () => {

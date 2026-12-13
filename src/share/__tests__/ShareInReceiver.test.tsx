@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { ShareIntent } from 'expo-share-intent';
 import { Alert } from 'react-native';
 import { ShareInReceiver } from '../ShareInReceiver';
-import { takePendingBatch, takePendingShared } from '../sharedIn';
+import { takePendingBatch } from '../sharedIn';
 import { strings } from '../../strings';
 import { AppLockGate } from '../../security/AppLockGate';
 import NoteScreen from '../../../app/note/[id]';
@@ -37,7 +37,6 @@ jest.mock('react-native-screens', () => ({ FullWindowOverlay: ({ children }: { c
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  takePendingShared();
   takePendingBatch();
   mockError = null;
   mockCards = Array(10).fill({ tags: [] });
@@ -46,7 +45,7 @@ beforeEach(async () => {
   mockShareIntent = { files: null, text: '  Selected text\nwith a second line العربية  ', webUrl: null, type: 'text' };
 });
 
-test('one shared image opens the original document editor', async () => {
+test('one shared image opens review so the user can pick a Space', async () => {
   const count = 1;
   mockCards = [];
   mockShareIntent = {
@@ -54,14 +53,11 @@ test('one shared image opens the original document editor', async () => {
     text: null, webUrl: null, type: 'file',
   };
   await render(<ShareInReceiver />);
-  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/edit/new'));
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/batch-add'));
   expect(mockCopyShared).toHaveBeenCalledWith(expect.arrayContaining([
     expect.objectContaining({ path: 'content://media/images/0' }),
   ]));
-  expect(takePendingShared()).toEqual({
-    kind: 'photos',
-    paths: Array.from({ length: count }, (_, i) => `file:///cache/shared/test-${i}.jpg`),
-  });
+  expect(takePendingBatch()).toEqual({ files: [expect.objectContaining({ fileName: '0.jpg' })], failed: 0, refused: [] });
 });
 
 test('a multi-file share opens review and keeps copies that succeeded', async () => {
@@ -76,7 +72,28 @@ test('a multi-file share opens review and keeps copies that succeeded', async ()
   expect(takePendingBatch()).toEqual({
     files: [expect.objectContaining({ fileName: 'good.jpg' })],
     failed: 1,
+    refused: [],
   });
+});
+
+test('a shared oversized PDF is refused with a reason', async () => {
+  mockShareIntent = { files: [{ path: 'content://drive/large', mimeType: 'application/pdf', fileName: 'large.pdf', size: 10 * 1024 * 1024 + 1 } as any],
+    text: null, webUrl: null, type: 'file' };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<ShareInReceiver />);
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(strings.batchAdd.refusal['pdf-too-large']));
+  expect(mockCopyShared).not.toHaveBeenCalled();
+  alert.mockRestore();
+});
+
+test('an unsupported shared file is refused with a reason', async () => {
+  mockShareIntent = { files: [{ path: 'content://drive/text', mimeType: 'text/plain', fileName: 'notes.txt', size: 20 } as any],
+    text: null, webUrl: null, type: 'file' };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<ShareInReceiver />);
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(strings.batchAdd.refusal.unsupported));
+  expect(mockCopyShared).not.toHaveBeenCalled();
+  alert.mockRestore();
 });
 
 test('failed copy shows the share failure alert', async () => {
