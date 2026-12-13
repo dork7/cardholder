@@ -1,7 +1,7 @@
 # Doc Keeper
 
-A private, on-device keeper for the user's personal documents — IDs, licences, certificates,
-contracts. Nothing leaves the phone.
+A keeper for the user's personal documents — IDs, licences, certificates, contracts. The library
+is encrypted on the phone; a user can also choose to back it up to their own Google Drive.
 
 ## Keeping documents
 
@@ -52,6 +52,17 @@ _Avoid_: trash, bin, recycle
 **Space**:
 A place that holds documents and notes together. Every document and note has one space.
 Personal, Family, Home, and Travel are built-in Spaces. A custom Space has a user-selected name and colour. Deleting a custom Space moves its documents and notes to Personal.
+
+## Drive backup
+
+**Encrypted file**:
+A passphrase-protected backup kept as one file in the user's Google Drive.
+
+**Readable folders**:
+A backup choice that keeps ordinary, unencrypted copies of documents and notes in the user's Google Drive, arranged by Space.
+
+**Mirror**:
+The Drive folder tree made by Readable folders. The app's library is its source of truth.
 
 ## Keeping notes
 
