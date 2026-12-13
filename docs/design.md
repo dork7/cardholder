@@ -110,7 +110,7 @@ The **passphrase-encrypted export file** (`.cardholder`) is the **only** backup.
 - **Phones only** (no tablet layout). **iOS 16+**, **Android 10+ (API 29)**.
 - **English only**, with all user-facing strings in one file (`src/strings.ts`).
 - Follows system light/dark theme. Text scales with the system font size. Screen-reader labels on every control and card.
-- No onboarding carousel: the empty state *is* the onboarding — "Add your first card" plus the promise "Your cards stay on this phone. No account, no internet."
+- No onboarding carousel: the empty state *is* the onboarding — "Add your first document" plus "Your library is encrypted on this phone. Google Drive backup is optional."
 
 ## Visual design
 

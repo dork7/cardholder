@@ -4,7 +4,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const strings = {
   appName: 'Doc Keeper',
-  promise: 'Your documents stay on this phone. No account, no internet.',
+  promise: 'Your library is encrypted on this phone. Google Drive backup is optional.',
   common: {
     cancel: 'Cancel',
     save: 'Save',
