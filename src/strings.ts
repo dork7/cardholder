@@ -340,7 +340,8 @@ export const strings = {
     loading: 'Loading…',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    zoomHint: 'Pinch, or double-tap to zoom in and out.',
+    zoomHint: 'Pinch or double-tap to zoom. Drag while zoomed to pan.',
+    fitToScreen: 'Fit to screen',
     // Short captions under the action icons; the full names are the accessibility labels.
     captions: { show: 'Full screen', share: 'Share', pdf: 'PDF', pin: 'Pin', unpin: 'Unpin', edit: 'Edit', delete: 'Delete', more: 'More' },
     more: 'More actions',

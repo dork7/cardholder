@@ -1,5 +1,8 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import '../../../test/setupGestures';
+import { act, fireEvent, render as renderScreen, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { makeCard } from '../../../test/fixtures';
 import CardView from '../../../app/card/[id]';
 import { createUndo, Removal } from '../../app/undo';
@@ -38,12 +41,6 @@ jest.mock('expo-screen-orientation', () => ({
 }));
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-jest.mock('react-native-gesture-handler', () => ({
-  GestureDetector: ({ children }: { children: React.ReactNode }) => children,
-  usePinchGesture: () => ({}),
-  useTapGesture: () => ({}),
-  useSimultaneousGestures: () => ({}),
-}));
 // Draws page n as "page-n"; the real renderer needs the native PDF module.
 jest.mock('../../images/pdf', () => ({
   renderPages: async (
@@ -109,6 +106,7 @@ beforeEach(() => {
 });
 
 const imageUri = (label: string) => screen.getByLabelText(label).props.source?.uri ?? screen.getByLabelText(label).props.source?.[0]?.uri;
+const render = (element: React.ReactElement) => renderScreen(element, { wrapper: GestureHandlerRootView });
 
 test('details shows the current Space and lets you move the document', async () => {
   mockCards = [makeCard({ id: 'card1', spaceId: 'family' })];
@@ -521,6 +519,37 @@ describe('show to staff', () => {
     expect(screen.getByLabelText(strings.card.imageLabel('Gym', strings.card.back))).toBeTruthy();
   });
 
+  test('dragging a zoomed photo leaves Show mode and the selected side in place', async () => {
+    mockCards = [makeCard({ id: 'card1', name: 'Gym', hasBack: true })];
+    await render(<CardView />);
+    await fireEvent.press(screen.getByTestId('show-to-staff'));
+    const front = strings.card.imageLabel('Gym', strings.card.front);
+    const back = strings.card.imageLabel('Gym', strings.card.back);
+    const photo = await screen.findByLabelText(front);
+    await fireEvent(photo, 'load', { nativeEvent: { source: { width: 300, height: 600 } } });
+    await fireEvent(screen.getByTestId('zoomable-image-viewport'), 'layout', {
+      nativeEvent: { layout: { width: 300, height: 600 } },
+    });
+
+    await act(() => fireGestureHandler(getByGestureTestId('image-double-tap'), [{ state: State.ACTIVE }]));
+    const fit = await screen.findByRole('button', { name: strings.card.fitToScreen });
+    expect(within(screen.getByTestId('staff-controls')).getByRole('button', { name: strings.card.fitToScreen })).toBe(fit);
+    await act(() => fireGestureHandler(getByGestureTestId('image-pan'), [
+      { state: State.ACTIVE, x: 150, y: 300, numberOfPointers: 1 },
+      { state: State.ACTIVE, x: 220, y: 380, numberOfPointers: 1 },
+    ]));
+    expect(screen.getByLabelText(front)).toBeTruthy();
+    expect(screen.queryByLabelText(back)).toBeNull();
+    expect(screen.getByTestId('finish-staff')).toBeTruthy();
+    expect(mockScreenOptions.gestureEnabled).toBe(false);
+    expect(mockBack).not.toHaveBeenCalled();
+
+    await fireEvent.press(fit);
+    await waitFor(() => expect(screen.queryByRole('button', { name: strings.card.fitToScreen })).toBeNull());
+    await fireEvent.press(screen.getByRole('button', { name: strings.card.flip }));
+    expect(await screen.findByLabelText(back)).toBeTruthy();
+  });
+
   test('a Show shortcut starts in Show mode and holding finish returns to the document', async () => {
     mockShow = '1';
     await render(<CardView />);
@@ -587,6 +616,20 @@ describe('a PDF card', () => {
     expect(imageUri(page(3))).toBe('data:image/jpeg;base64,page-2');
     expect(screen.getByText(strings.card.page(1, 3))).toBeTruthy();
     expect(screen.queryByLabelText(strings.card.imageLabel('Policy', strings.card.front))).toBeNull();
+  });
+
+  test('a zoomed PDF page keeps horizontal drags for panning until Fit to screen', async () => {
+    mockCards = [pdfCard()];
+    await render(<CardView />);
+    await fireEvent(screen.getByTestId('pdf-pager'), 'layout', { nativeEvent: { layout: { width: 300, height: 500 } } });
+    const page = await screen.findByLabelText(strings.card.imageLabel('Policy', strings.card.page(1, 3)));
+    await fireEvent(page, 'accessibilityAction', { nativeEvent: { actionName: 'zoomIn' } });
+    const fit = await screen.findByRole('button', { name: strings.card.fitToScreen });
+    expect(screen.getByTestId('pdf-pages').props.scrollEnabled).toBe(false);
+    expect(mockScreenOptions.gestureEnabled).toBe(false);
+    await fireEvent.press(fit);
+    await waitFor(() => expect(screen.getByTestId('pdf-pages').props.scrollEnabled).toBe(true));
+    expect(mockScreenOptions.gestureEnabled).toBe(true);
   });
 
   test('staff mode keeps the current PDF page, hides the counter, and preserves it on exit', async () => {

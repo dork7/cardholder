@@ -1,8 +1,9 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
-import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
@@ -67,6 +68,10 @@ export default function CardView() {
   const [fullBrightness, setFullBrightness] = useState(true);
   const [reminderPermissionDenied, setReminderPermissionDenied] = useState(false);
   const [staffSide, setStaffSide] = useState<'front' | 'back'>('front');
+  const [staffZoomed, setStaffZoomed] = useState(false);
+  const staffFit = useRef<(() => void) | null>(null);
+  const [frontZoomed, setFrontZoomed] = useState(false);
+  const [backZoomed, setBackZoomed] = useState(false);
   const [pdfPage, setPdfPage] = useState(0);
   const [holdHint, setHoldHint] = useState(false);
   // The photos, or the card's details and scanned text as the Markdown file it can be saved as.
@@ -296,12 +301,17 @@ export default function CardView() {
             <View style={[rotation % 180 === 0 || !staffSlot ? styles.fill : [styles.turnedStaff, sidewaysBox(staffSlot)],
               { transform: [{ rotate: `${rotation}deg` }] }]} testID="staff-picture">
             {card.pdf ? (
-              <PdfPager pdfBase64={pdf} pageCount={card.pdf.pageCount} name={displayName(card)} initialPage={pdfPage} onPageChange={setPdfPage} showPageNumber={false} />
+              <PdfPager
+                pdfBase64={pdf} pageCount={card.pdf.pageCount} name={displayName(card)} initialPage={pdfPage}
+                onPageChange={setPdfPage} showPageNumber={false} onZoomChange={setStaffZoomed} fitRef={staffFit}
+              />
             ) : (
               <ZoomableImage
                 key={staffSide}
                 uri={staffSide === 'back' ? backUri : frontUri}
                 accessibilityLabel={strings.card.imageLabel(displayName(card), strings.card[staffSide])}
+                onZoomChange={setStaffZoomed}
+                fitRef={staffFit}
               />
             )}
             </View>
@@ -317,6 +327,9 @@ export default function CardView() {
                 </LiveText>
               )}
               <View style={styles.staffControls} testID="staff-action-buttons">
+                {staffZoomed && (
+                  <Button variant="secondary" label={strings.card.fitToScreen} onPress={() => staffFit.current?.()} />
+                )}
                 <View style={styles.staffToggles} testID="staff-toggles">
                   <IconButton compact icon="rotate-arrow" label={strings.card.rotate} onPress={() => setRotation((value) => (value + 90) % 360)} testID="rotate-staff" />
                   <IconButton compact icon="sun" selected={fullBrightness}
@@ -447,19 +460,27 @@ export default function CardView() {
   const media = (
     <View style={[styles.inset, styles.sides, landscape && styles.sidesRow]} testID="card-sides">
           {card.pdf ? (
-            <PdfPager pdfBase64={pdf} pageCount={card.pdf.pageCount} name={displayName(card)} initialPage={pdfPage} onPageChange={setPdfPage} />
+            <PdfPager
+              pdfBase64={pdf} pageCount={card.pdf.pageCount} name={displayName(card)} initialPage={pdfPage}
+              onPageChange={setPdfPage} onZoomChange={setFrontZoomed}
+            />
           ) : card.profile ? (
             // A profile is its drawn card, shown full width; it has no back.
             <View style={styles.side} testID="profile-picture">
               <View style={styles.frame}>
-                <ZoomableImage uri={frontUri} accessibilityLabel={profileSummary(displayName(card), card.profile, now)} />
+                <ZoomableImage
+                  uri={frontUri} accessibilityLabel={profileSummary(displayName(card), card.profile, now)} onZoomChange={setFrontZoomed}
+                />
               </View>
             </View>
-          ) : sides.map((side) => (
+          ) : sides.map((side, index) => (
             <View key={side.label} style={styles.side}>
               <Text style={{ fontSize: 14, color: theme.muted, textAlign: 'center' }}>{side.label}</Text>
               <View style={styles.frame}>
-                <ZoomableImage uri={side.uri} accessibilityLabel={strings.card.imageLabel(displayName(card), side.label)} />
+                <ZoomableImage
+                  uri={side.uri} accessibilityLabel={strings.card.imageLabel(displayName(card), side.label)}
+                  onZoomChange={index === 0 ? setFrontZoomed : setBackZoomed}
+                />
               </View>
             </View>
           ))}
@@ -476,7 +497,7 @@ export default function CardView() {
         gap: landscape ? 8 : 16,
       }}
     >
-      <Stack.Screen options={{ gestureEnabled: true }} />
+      <Stack.Screen options={{ gestureEnabled: !frontZoomed && !backZoomed }} />
       <StatusBar hidden={false} />
       {!landscape && <View style={[styles.inset, styles.screenHeader]}>
         <ShowcaseIcon icon="back" label="Go back" onPress={() => router.back()} />
@@ -529,7 +550,7 @@ export default function CardView() {
         </>
       ) : (
         landscape ? media : (
-          <ScrollView style={styles.flex} contentContainerStyle={styles.documentContent}>
+          <ScrollView style={styles.flex} contentContainerStyle={styles.documentContent} scrollEnabled={!frontZoomed && !backZoomed}>
             <View style={{ height: card.hasBack ? 350 : 235 }}>{media}</View>
             {metadata}
           </ScrollView>
@@ -599,7 +620,7 @@ function StaffWindow({ children }: { children: ReactNode }) {
       navigationBarTranslucent
       onRequestClose={() => { /* iOS has no hardware back button. */ }}
     >
-      {children}
+      <GestureHandlerRootView style={styles.fill}>{children}</GestureHandlerRootView>
     </Modal>
   );
 }
