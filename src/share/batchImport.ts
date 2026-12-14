@@ -20,11 +20,12 @@ export type BatchItem = BatchDefaults & {
   name: string;
   rotation: number;
   cropped: FrontImage | null;
+  imported?: boolean;
 };
 
-export function batchItem(file: SharedFile, defaults: BatchDefaults): BatchItem {
+export function batchItem(file: SharedFile, defaults: BatchDefaults, imported = false): BatchItem {
   const name = (file.fileName ?? '').replace(/\.[^.]+$/, '').trim();
-  return { ...defaults, file, name: [...name].slice(0, NAME_MAX_LENGTH).join(''), rotation: 0, cropped: null };
+  return { ...defaults, file, name: [...name].slice(0, NAME_MAX_LENGTH).join(''), rotation: 0, cropped: null, ...(imported && { imported }) };
 }
 
 export async function pickBatchFiles(multiple: boolean): Promise<SharedFile[]> {

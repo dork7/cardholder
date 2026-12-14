@@ -1,5 +1,5 @@
 // Google Drive REST v3, just what Drive backup needs (ADR-0010). Plain requests with a bearer token:
-// no Drive SDK. With the drive.file scope Drive only shows this app the files and folders it created.
+// no Drive SDK. With the drive.file scope Drive only shows this app the files it created or the user explicitly picked.
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -30,6 +30,7 @@ export interface DriveFile {
   size: number;
   createdTime: string; // RFC 3339
   folder: boolean;
+  mimeType?: string;
   // The hex md5 of a binary file's contents, as Drive computed it. Folders have none.
   md5Checksum?: string;
 }
@@ -87,6 +88,7 @@ type RawFile = { id: string; name: string; size?: string; createdTime: string; m
 const FILE_FIELDS = 'id,name,size,createdTime,mimeType,md5Checksum';
 const driveFile = (f: RawFile): DriveFile => ({
   id: f.id, name: f.name, size: Number(f.size ?? 0), createdTime: f.createdTime, folder: f.mimeType === FOLDER_MIME,
+  mimeType: f.mimeType,
   ...(f.md5Checksum !== undefined && { md5Checksum: f.md5Checksum }),
 });
 

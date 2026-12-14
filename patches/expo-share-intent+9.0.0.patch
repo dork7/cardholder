@@ -1,9 +1,40 @@
 diff --git a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-index ff5b100..091b914 100644
 --- a/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
 +++ b/node_modules/expo-share-intent/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
-@@ -46,33 +46,47 @@ class ExpoShareIntentModule : Module() {
+@@ -7,31 +7,23 @@
+  */
+ package expo.modules.shareintent
+
+-import android.annotation.SuppressLint
+ import android.app.Activity
+ import android.content.ContentResolver
+-import android.content.ContentUris
+ import android.content.Context
+ import android.content.Intent
+-import android.database.Cursor
+ import android.graphics.BitmapFactory
+ import android.media.MediaMetadataRetriever;
+ import android.net.Uri
+ import android.os.Build
+-import android.os.Environment
+ import android.os.Parcelable
+ import android.os.Bundle
+-import android.provider.DocumentsContract
+ import android.provider.OpenableColumns
+-import android.provider.MediaStore
+ import android.util.Log
+-import android.webkit.MimeTypeMap
+ import expo.modules.kotlin.exception.Exceptions
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+ import java.io.File
+ import java.io.FileOutputStream
+-import java.util.Date
+
  
+ class ExpoShareIntentModule : Module() {
+@@ -46,33 +38,47 @@
+
          private fun notifyShareIntent(value: Any) {
              notifyState("pending")
 -            instance!!.sendEvent("onChange", mapOf("value" to value))
@@ -15,11 +46,13 @@ index ff5b100..091b914 100644
          }
          private fun notifyError(message: String) {
 -            instance!!.sendEvent("onError", mapOf("value" to message))
-+            instance?.sendEvent("onError", mapOf("value" to message))
-         }
- 
+-        }
+-
 -        @SuppressLint("Range")
 -        private fun getFileInfo(uri: Uri): Map<String, String?> {
++            instance?.sendEvent("onError", mapOf("value" to message))
++        }
++
 +        private fun getFileInfo(uri: Uri, intentType: String?): Map<String, String?> {
              val resolver: ContentResolver? = instance?.currentActivity?.contentResolver
                      ?: instance?.context?.contentResolver
@@ -28,7 +61,7 @@ index ff5b100..091b914 100644
                  return mapOf(
                      "contentUri" to uri.toString(),
 -                    "filePath" to instance?.getAbsolutePath(uri),
-+                    "filePath" to (instance?.getAbsolutePath(uri) ?: uri.toString()),
++                    "filePath" to null,
 +                    "fileName" to uri.lastPathSegment,
 +                    "mimeType" to (intentType ?: "application/octet-stream"),
                  )
@@ -60,10 +93,10 @@ index ff5b100..091b914 100644
 +            } catch (e: Exception) {
 +                intentType ?: "application/octet-stream"
 +            }
- 
+
              var mediaWidth: String? = null;
              var mediaHeight: String? = null;
-@@ -81,27 +95,39 @@ class ExpoShareIntentModule : Module() {
+@@ -81,27 +87,37 @@
                  val options = BitmapFactory.Options().apply {
                      inJustDecodeBounds = true
                  }
@@ -88,10 +121,10 @@ index ff5b100..091b914 100644
 -                if (metaRotation == 90 || metaRotation == 270) {
 -                    mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt().toString() ?: null
 -                    mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt().toString() ?: null
+-                }
+-                mediaDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toInt().toString() ?: null
 +                try {
-+                    val path = instance?.getAbsolutePath(uri) ?: uri.toString()
-+                    if (path.startsWith("content://")) instance?.context?.let { retriever.setDataSource(it, uri) }
-+                    else retriever.setDataSource(path)
++                    instance?.context?.let { retriever.setDataSource(it, uri) }
 +                    mediaWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
 +                    mediaHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
 +                    // Check orientation and flip size if required
@@ -105,18 +138,17 @@ index ff5b100..091b914 100644
 +                    Log.w("ExpoShareIntent", "Cannot read shared video metadata", e)
 +                } finally {
 +                    retriever.release()
-                 }
--                mediaDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toInt().toString() ?: null
++                }
              }
- 
+
              return mapOf(
                      "contentUri" to uri.toString(),
 -                    "filePath" to instance?.getAbsolutePath(uri),
-+                    "filePath" to (instance?.getAbsolutePath(uri) ?: uri.toString()),
++                    "filePath" to instance?.cacheSharedUri(uri, resolver),
                      "fileName" to fileName,
                      "fileSize" to fileSize,
                      "mimeType" to mimeType,
-@@ -121,8 +147,8 @@ class ExpoShareIntentModule : Module() {
+@@ -121,8 +137,8 @@
                  activity.finish()
                  return
              }
@@ -127,12 +159,12 @@ index ff5b100..091b914 100644
                  // text / urls
                  if (intent.action == Intent.ACTION_SEND) {
                      notifyShareIntent(mapOf(
-@@ -142,14 +168,14 @@ class ExpoShareIntentModule : Module() {
+@@ -142,14 +158,14 @@
                  if (intent.action == Intent.ACTION_SEND) {
                      val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM);
                      if (uri != null) {
 -                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri), "type" to "file")))
-+                        notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri, intentType), "type" to "file")))
++                        notifyShareIntent(mapOf("files" to arrayOf(getFileInfo(uri, intentType)), "type" to "file"))
                      } else {
                          notifyError("empty uri for file sharing: " + intent.action)
                      }
@@ -144,7 +176,7 @@ index ff5b100..091b914 100644
                      } else {
                          notifyError("empty uris array for file sharing: " + intent.action)
                      }
-@@ -182,8 +208,8 @@ class ExpoShareIntentModule : Module() {
+@@ -182,8 +198,8 @@
          AsyncFunction("getShareIntent") { _: String ->
              // get the Intent from onCreate activity (app not running in background)
              ExpoShareIntentSingleton.isPending = false
@@ -155,53 +187,195 @@ index ff5b100..091b914 100644
                  ExpoShareIntentSingleton.intent = null
              }
          }
-@@ -267,9 +293,8 @@ class ExpoShareIntentModule : Module() {
- 
-             return uri.path
+@@ -209,169 +225,25 @@
+         }
+     }
+
+-    /**
+-     * Get a file path from a Uri. This will get the the path for Storage Access
+-     * Framework Documents, as well as the _data field for the MediaStore and
+-     * other file-based ContentProviders.
+-     *
+-     * @param uri The Uri to query.
+-     * @author paulburke
+-     */
+-    fun getAbsolutePath(uri: Uri): String? {
+-        try {
+-            // DocumentProvider
+-            if (DocumentsContract.isDocumentUri(context, uri)) {
+-                // ExternalStorageProvider
+-                if (isExternalStorageDocument(uri)) {
+-                    val docId = DocumentsContract.getDocumentId(uri)
+-                    val split = docId.split(":".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
+-                    val type = split[0]
+-
+-                    return if ("primary".equals(type, ignoreCase = true)) {
+-                        Environment.getExternalStorageDirectory().toString() + "/" + split[1]
+-                    } else {
+-                        getDataColumn(uri, null, null)
+-                    }
+-                } else if (isDownloadsDocument(uri)) {
+-                    return try {
+-                        val id = DocumentsContract.getDocumentId(uri)
+-                        val contentUri = ContentUris.withAppendedId(
+-                                Uri.parse("content://downloads/public_downloads"), java.lang.Long.valueOf(id))
+-
+-                        getDataColumn(contentUri, null, null)
+-                    } catch (exception: Exception) {
+-                        getDataColumn(uri, null, null)
+-                    }
+-                } else if (isMediaDocument(uri)) {
+-                    val docId = DocumentsContract.getDocumentId(uri)
+-                    val split = docId.split(":".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
+-                    val type = split[0]
+-
+-                    var contentUri: Uri? = null
+-                    when (type) {
+-                        "image" -> contentUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+-                        "video" -> contentUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+-                        "audio" -> contentUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+-                    }
+-
+-                    if (contentUri == null) return null
+-
+-                    val selection = "_id=?"
+-                    val selectionArgs = arrayOf(split[1])
+-                    return getDataColumn(contentUri, selection, selectionArgs)
+-                }// MediaProvider
+-                // DownloadsProvider
+-            } else if ("content".equals(uri.scheme, ignoreCase = true)) {
+-                return getDataColumn(uri, null, null)
+-            }
+-
+-            return uri.path
++    private fun cacheSharedUri(uri: Uri, resolver: ContentResolver): String? {
++        if (uri.scheme == "file") return uri.path
++        if (uri.scheme != "content") return null
++        // Read through the sender's URI grant. A provider need not have a filesystem path.
++        return try {
++            resolver.openInputStream(uri)?.use { input ->
++                // A share can contain identically named files from different folders.
++                val target = File.createTempFile("shared-", ".tmp", context.cacheDir)
++                try {
++                    FileOutputStream(target).use { output -> input.copyTo(output) }
++                    target.path
++                } catch (e: Exception) {
++                    target.delete()
++                    throw e
++                }
++            }
          } catch (e: Exception) {
 -            e.printStackTrace()
 -            notifyError("cannot retreive absoluteFilePath for $uri: ${e.message}")
 -            return null
-+            Log.w("ExpoShareIntent", "Cannot resolve absolute path for shared URI: $uri", e)
-+            return if (uri.scheme == "content") uri.toString() else null
-         }
-     }
- 
-@@ -298,8 +323,8 @@ class ExpoShareIntentModule : Module() {
-             try {
-                 cursor = resolver.query(uri, projection, selection, selectionArgs, null)
-                 if (cursor != null && cursor.moveToFirst()) {
+-        }
+-    }
+-
+-    /**
+-     * Get the value of the data column for this Uri. This is useful for
+-     * MediaStore Uris, and other file-based ContentProviders.
+-     *
+-     * @param uri The Uri to query.
+-     * @param selection (Optional) Filter used in the query.
+-     * @param selectionArgs (Optional) Selection arguments used in the query.
+-     * @return The value of the _data column, which is typically a file path.
+-     */
+-    private fun getDataColumn(uri: Uri, selection: String?,
+-                              selectionArgs: Array<String>?): String? {
+-        val resolver: ContentResolver? = instance?.currentActivity?.contentResolver
+-        ?: instance?.context?.contentResolver
+-        if (resolver == null) {
+-            notifyError("Cannot get resolver (getDataColumn)")
+-            return null
+-        }
+-        if (uri.authority != null) {
+-            var cursor: Cursor? = null
+-            val column = "_display_name"
+-            val projection = arrayOf(column)
+-            var targetFile: File? = null
+-            try {
+-                cursor = resolver.query(uri, projection, selection, selectionArgs, null)
+-                if (cursor != null && cursor.moveToFirst()) {
 -                    val columnIndex = cursor.getColumnIndexOrThrow(column)
 -                    val fileName = cursor.getString(columnIndex)
-+                    val columnIndex = cursor.getColumnIndex(column)
-+                    val fileName = if (columnIndex >= 0 && !cursor.isNull(columnIndex)) cursor.getString(columnIndex) else null
-                     Log.i("FileDirectory", "File name: $fileName")
-                     val safeName = fileName?.let { File(it).name }.orEmpty()
-                     if (safeName.isNotEmpty()) {
-@@ -326,9 +351,10 @@ class ExpoShareIntentModule : Module() {
-                 targetFile = File(context.cacheDir, "${prefix}_${Date().time}.$type")
-             }
- 
+-                    Log.i("FileDirectory", "File name: $fileName")
+-                    val safeName = fileName?.let { File(it).name }.orEmpty()
+-                    if (safeName.isNotEmpty()) {
+-                        val candidate = File(context.cacheDir, safeName)
+-                        val cacheRoot = context.cacheDir.canonicalPath + File.separator
+-                        if (candidate.canonicalPath.startsWith(cacheRoot)) {
+-                            targetFile = candidate
+-                        }
+-                    }                }
+-            } finally {
+-                cursor?.close()
+-            }
+-
+-            if (targetFile == null) {
+-                val mimeType = resolver.getType(uri)
+-                val prefix = with(mimeType ?: "") {
+-                    when {
+-                        startsWith("image") -> "IMG"
+-                        startsWith("video") -> "VID"
+-                        else -> "FILE"
+-                    }
+-                }
+-                val type = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+-                targetFile = File(context.cacheDir, "${prefix}_${Date().time}.$type")
+-            }
+-
 -            resolver.openInputStream(uri)?.use { input ->
-+            val input = resolver.openInputStream(uri) ?: return null
-+            input.use {
-                 FileOutputStream(targetFile).use { fileOut ->
+-                FileOutputStream(targetFile).use { fileOut ->
 -                    input.copyTo(fileOut)
-+                    it.copyTo(fileOut)
-                 }
-             }
-             return targetFile.path
-@@ -341,8 +367,8 @@ class ExpoShareIntentModule : Module() {
-         try {
-             cursor = resolver.query(uri, projection, selection, selectionArgs, null)
-             if (cursor != null && cursor.moveToFirst()) {
+-                }
+-            }
+-            return targetFile.path
+-        }
+-
+-        var cursor: Cursor? = null
+-        val column = "_data"
+-        val projection = arrayOf(column)
+-
+-        try {
+-            cursor = resolver.query(uri, projection, selection, selectionArgs, null)
+-            if (cursor != null && cursor.moveToFirst()) {
 -                val columnIndex = cursor.getColumnIndexOrThrow(column)
 -                return cursor.getString(columnIndex)
-+                val columnIndex = cursor.getColumnIndex(column)
-+                if (columnIndex >= 0 && !cursor.isNull(columnIndex)) return cursor.getString(columnIndex)
-             }
-         } finally {
-             cursor?.close()
+-            }
+-        } finally {
+-            cursor?.close()
+-        }
+-        return null
+-    }
+-
+-
+-    /**
+-     * @param uri The Uri to check.
+-     * @return Whether the Uri authority is ExternalStorageProvider.
+-     */
+-    private fun isExternalStorageDocument(uri: Uri): Boolean {
+-        return "com.android.externalstorage.documents" == uri.authority
+-    }
+-
+-    /**
+-     * @param uri The Uri to check.
+-     * @return Whether the Uri authority is DownloadsProvider.
+-     */
+-    private fun isDownloadsDocument(uri: Uri): Boolean {
+-        return "com.android.providers.downloads.documents" == uri.authority
+-    }
+-
+-    /**
+-     * @param uri The Uri to check.
+-     * @return Whether the Uri authority is MediaProvider.
+-     */
+-    private fun isMediaDocument(uri: Uri): Boolean {
+-        return "com.android.providers.media.documents" == uri.authority
++            Log.w("ExpoShareIntent", "Cannot cache shared file", e)
++            null
++        }
+     }
+ }
 diff --git a/node_modules/expo-share-intent/build/useShareIntent.js b/node_modules/expo-share-intent/build/useShareIntent.js
 index 1ab12c4..39a9750 100644
 --- a/node_modules/expo-share-intent/build/useShareIntent.js

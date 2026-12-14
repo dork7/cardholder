@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { readPhotoText } from '../src/analysis/readPhoto';
 import { useApp } from '../src/app/AppProvider';
+import { loadDriveBackup } from '../src/backup/drive/driveBackup';
+import { selectDriveDocuments } from '../src/backup/drive/driveImport';
+import { canPickDriveFiles } from '../src/backup/drive/googleAuth';
 import { indexPdfAfterSave } from '../src/cards/readBackfill';
 import { PEOPLE_ENABLED } from '../src/config';
 import { dataUri } from '../src/hooks/useCardImage';
@@ -10,6 +13,7 @@ import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
 import { readPdf, renderCover } from '../src/images/pdf';
 import { checkPhotoQuality } from '../src/images/photoQuality';
 import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
+import { importIssuesText } from '../src/share/documentImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
 import { SpaceField } from '../src/spaces/SpaceField';
 import { storedSpaceId } from '../src/spaces/spaces';
@@ -49,6 +53,8 @@ export default function BatchAddScreen() {
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState<string>();
+  const [importMessage, setImportMessage] = useState<string>();
+  const [driveEnabled, setDriveEnabled] = useState(false);
   const current = items[selected];
 
   useEffect(() => {
@@ -57,8 +63,8 @@ export default function BatchAddScreen() {
     const paths = owned.current;
     if (incoming) {
       for (const file of incoming.files) paths.add(file.path);
-      setItems(incoming.files.map((file) => batchItem(file, initialDefaults.current)));
-      if (incoming.failed) setMessage(s.unreadable(incoming.failed));
+      setItems(incoming.files.map((file) => batchItem(file, initialDefaults.current, true)));
+      setImportMessage(importIssuesText(incoming.issues));
     }
     return () => {
       mounted.current = false;
@@ -66,6 +72,15 @@ export default function BatchAddScreen() {
       paths.clear();
     };
   }, []);
+
+  useEffect(() => {
+    if (!canPickDriveFiles()) return;
+    let active = true;
+    void loadDriveBackup(services.settings).then((config) => {
+      if (active) setDriveEnabled(config?.mode === 'readable');
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [services.settings]);
 
   const disablePrevention = usePreventRemove(!leaving && (items.length > 0 || busy), ({ repeat }) => {
     if (!working.current) Alert.alert(s.leave, s.leaveBody, [
@@ -121,6 +136,16 @@ export default function BatchAddScreen() {
       return [...previous, ...files.filter((file) => !paths.has(file.path)).map((file) => batchItem(file, defaults))];
     });
     if (unavailable) setMessage(s.unreadable(unavailable));
+  });
+  const chooseDrive = () => run(async () => {
+    try {
+      const selection = await selectDriveDocuments();
+      if (!own(selection.files) || (!selection.files.length && !selection.issues.length)) return;
+      setImportMessage(importIssuesText(selection.issues));
+      setItems((previous) => [...previous, ...selection.files.map((file) => batchItem(file, defaults, true))]);
+    } catch {
+      if (mounted.current) setImportMessage(strings.documentImport.driveFailed);
+    }
   });
   const replace = (item: BatchItem, camera = false) => run(async () => {
     const path = camera ? await takePhoto() : null;
@@ -218,9 +243,11 @@ export default function BatchAddScreen() {
         </Panel>}
         <Button label={s.choose} variant={items.length ? 'secondary' : 'primary'} disabled={busy} onPress={() => choose()} testID="batch-choose" />
         <Button label={s.photoLibrary} variant="secondary" disabled={busy} onPress={() => choose(true)} />
+        {driveEnabled && <Button label={strings.documentImport.drive} variant="secondary" disabled={busy} onPress={chooseDrive} testID="batch-drive" />}
         {!!items.length && <Button variant="secondary" label={s.defaults} disabled={busy} onPress={() => setEditingDefaults(true)} />}
-        {items.length === 2 && items.every((item) => fileKind(item.file) === 'photo' && !item.cropped && !item.rotation)
+        {items.length === 2 && items.every((item) => !item.imported && fileKind(item.file) === 'photo' && !item.cropped && !item.rotation)
           && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
+        {!!importMessage && <LiveText style={{ color: theme.text }} testID="batch-import-status">{importMessage}</LiveText>}
         {!!message && <LiveText style={{ color: theme.text }} testID="batch-status">{message}</LiveText>}
         {items.length > 0 && <Button label={s.save} disabled={busy} onPress={save} testID="batch-save" />}
       </ScrollView>
