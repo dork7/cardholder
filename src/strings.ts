@@ -820,12 +820,19 @@ export const strings = {
     results: (saved: number, remaining: number) =>
       `Saved ${saved} ${plural(saved, 'document', 'documents')}.${remaining ? ` ${remaining} ${plural(remaining, 'file remains', 'files remain')} in this review.` : ''}`,
     failed: 'Couldn’t use this file. Replace it or try again.',
-    unreadable: (count: number) => `Couldn’t open ${count} ${plural(count, 'file', 'files')} from the share.`,
+    unreadable: (count: number) => `Couldn’t open ${count} ${plural(count, 'file', 'files')}.`,
     leave: 'Discard this review?',
     leaveBody: 'Files still in this review will be discarded.',
   },
+  documentImport: {
+    drive: 'Add from Drive',
+    driveFailed: 'Couldn’t open Google Drive. Try again.',
+    unsupported: 'Choose a PDF, JPG, PNG or HEIC file.',
+    tooLarge: 'PDFs must be 10 MB or smaller.',
+    unreadable: 'Couldn’t open the file.',
+    issue: (name: string | undefined, reason: string) => name ? `${name} — ${reason}` : reason,
+  },
   shareIn: {
-    tooMany: 'Choose photos or PDF files to share to Doc Keeper.',
     failed: "Couldn't open what was shared. Try sharing it again.",
   },
   reminders: {

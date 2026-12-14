@@ -1,13 +1,15 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
-// Play services authorisation for Drive backup (modules/google-drive-auth, ADR-0010). Only the
-// drive.file scope: the files Doc Keeper creates. Absent on iOS and on phones without Play services.
+// Play services authorization for Drive backup and Picker (modules/google-drive-auth, ADR-0010).
+// Uses drive.file for app-created backups and files explicitly selected in Picker.
 export type AuthResult =
   | { status: 'ok'; accessToken: string }
   | { status: 'needs-consent' } // never granted, or the user removed access in their Google account
   | { status: 'cancelled' } // the user closed the account chooser or the consent screen
   | { status: 'unavailable' }; // no Play services, or not Android
+
+type PickerResult = { status: 'ok'; accessToken: string; fileIds: string[] } | { status: 'cancelled' };
 
 export interface GoogleAuth {
   isAvailable(): boolean;
@@ -21,6 +23,7 @@ interface Native {
   isAvailable(): boolean;
   isOnUnmeteredNetwork(): boolean;
   authorize(interactive: boolean): Promise<{ status: string; accessToken?: string }>;
+  pickFiles?(): Promise<{ status: string; accessToken?: string; fileIds?: string[] }>;
   clearToken(token: string): Promise<void>;
 }
 
@@ -44,3 +47,12 @@ export const googleAuth: GoogleAuth = {
   },
   clearToken: async (token) => { await native?.clearToken(token); },
 };
+
+export const canPickDriveFiles = () => typeof native?.pickFiles === 'function' && googleAuth.isAvailable();
+
+export async function pickDriveFiles(): Promise<PickerResult> {
+  const result = await native?.pickFiles?.();
+  if (result?.status === 'cancelled') return { status: 'cancelled' };
+  if (result?.status !== 'ok' || !result.accessToken || !result.fileIds) throw new Error('Drive Picker authorization failed');
+  return { status: 'ok', accessToken: result.accessToken, fileIds: result.fileIds };
+}
