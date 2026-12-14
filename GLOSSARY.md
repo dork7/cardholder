@@ -1,7 +1,7 @@
 # Doc Keeper
 
 A private, on-device keeper for the user's personal documents — IDs, licences, certificates,
-contracts. Nothing leaves the phone.
+contracts. Nothing leaves the phone unless the user sends it: a share, a backup, or Google Drive backup.
 
 ## Keeping documents
 
@@ -60,6 +60,33 @@ Text the user writes and keeps, with an optional title. A note may link to one d
 several tags, but remains its own item if that document is deleted. It is distinct from the Document
 text read from photos or a PDF.
 _Avoid_: document text
+
+## Backing up
+
+**Backup**:
+A copy of the whole library (documents, notes, people, Spaces) the user can restore on another phone.
+An exported or folder backup is one `.cardholder` file encrypted with a passphrase.
+_Avoid_: sync, export (for the automatic kinds)
+
+**Google Drive backup**:
+Automatic backup to a **Doc Keeper Backups** folder in the user's own Google Drive (Android only,
+ADR 0010). It makes one of two kinds of backup, chosen by the user: an Encrypted file or Readable folders.
+
+**Encrypted file**:
+The kind of Google Drive backup that uploads the `.cardholder` file, encrypted on the phone with a
+passphrase of at least 12 characters. Google can't read it. The default.
+
+**Readable folders**:
+The kind of Google Drive backup that copies each Space, document and note into Drive as ordinary,
+unencrypted files the user can open there (ADR 0012). The app is the source of truth: changes made to
+those files in Drive are put back on the next run and never change the app.
+_Avoid_: sync, mirror (in wording the user sees), plain backup
+
+**Add from Drive**:
+Bringing chosen files from Google Drive, or files shared to Doc Keeper from another app, into a Space
+as new documents. The files in Drive are left as they are. Files added to the backup folders in Drive
+are not picked up on their own.
+_Avoid_: import from Drive, sync
 
 ## Problems
 
