@@ -24,11 +24,11 @@ export interface ButtonProps {
 export function Button({ icon, label, onPress, onLongPress, variant = 'primary', disabled = false, testID, accessibilityLabel, accessibilityHint }: ButtonProps) {
   const theme = useTheme();
   const primary = variant === 'primary';
-  // Primary actions use the blue fill; secondary actions sit on a translucent surface.
-  const labelColor = primary ? theme.onAccent : variant === 'danger' ? theme.danger : theme.text;
+  // Primary actions use the orange fill; secondary actions sit on a quiet surface.
+  const labelColor = primary ? '#FFFFFF' : variant === 'danger' ? theme.danger : theme.text;
   // The outline is what shows where a transparent button is, so it needs 3:1 against the page
   // (hairline `border` is far too faint for that): mid grey for secondary, red for danger.
-  const outline = primary ? theme.accent : variant === 'danger' ? theme.danger : theme.rosette;
+  const outline = primary ? theme.action : variant === 'danger' ? theme.danger : theme.rosette;
   const reduceMotion = useReducedMotion();
   const hold = useSharedValue(0);
   const fill = useAnimatedStyle(() => ({ width: `${hold.value * 100}%` }));
@@ -53,24 +53,22 @@ export function Button({ icon, label, onPress, onLongPress, variant = 'primary',
       style={({ pressed }) => [
         styles.base,
         {
-          backgroundColor: primary ? theme.accent : theme.glassStrong,
+          backgroundColor: primary ? theme.action : theme.glassStrong,
           borderColor: outline,
           opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
         },
       ]}
     >
-      {/* Inset 1 px top highlight (React Native has no inset shadow). */}
-      <View pointerEvents="none" style={[styles.highlight, { backgroundColor: primary ? 'rgba(255, 255, 255, 0.21)' : 'rgba(255, 255, 255, 0.35)' }]} />
       {onLongPress && <Animated.View style={[styles.fill, { backgroundColor: fillColor }, fill]} pointerEvents="none" testID={testID && `${testID}-fill`} />}
       {icon && <RetroIcon name={icon} size={24} color={primary ? labelColor : undefined} />}
-      <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
+      <Text style={[styles.label, primary && styles.primaryLabel, { color: labelColor }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 60,
     flexDirection: 'row',
     gap: 10,
     paddingHorizontal: 20,
@@ -81,8 +79,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden', // clips the hold fill to the button
   },
-  highlight: { position: 'absolute', top: 0, start: 0, end: 0, height: 1 },
   fill: { position: 'absolute', top: 0, bottom: 0, start: 0, opacity: 0.45 },
   // Sentence case at body size, semibold: weight, not capitals, sets a label apart from content.
   label: { flexShrink: 1, fontSize: TYPE.body, fontWeight: '600', textAlign: 'center' },
+  primaryLabel: { fontSize: 18, fontWeight: '700' },
 });

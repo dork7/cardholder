@@ -1,33 +1,22 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { strings } from '../../strings';
 import { Fab } from '../Fab';
 import { TabBar } from '../TabBar';
 
-// These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
-jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
-
 const mockReplace = jest.fn();
-const mockSetAppearance = jest.fn(async () => {});
-let mockAppearance: 'system' | 'light' | 'dark';
-jest.mock('../../app/AppProvider', () => ({
-  useApp: () => ({ appearance: mockAppearance, setAppearance: mockSetAppearance }),
-}));
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 
 beforeEach(() => {
   mockReplace.mockClear();
-  mockSetAppearance.mockClear();
-  mockAppearance = 'system';
 });
 
 test('four tabs, with the current one announced as selected', async () => {
-  await render(<TabBar active="notes" />);
-  for (const key of ['home', 'documents', 'notes', 'spaces']) {
+  await render(<TabBar active="settings" />);
+  for (const key of ['home', 'documents', 'spaces', 'settings']) {
     expect(screen.getByTestId(`tab-${key}`).props.accessibilityRole).toBe('tab');
   }
-  expect(screen.getByTestId('tab-notes').props.accessibilityState).toEqual({ selected: true });
+  expect(screen.getByTestId('tab-settings').props.accessibilityState).toEqual({ selected: true });
   expect(screen.getByTestId('tab-documents').props.accessibilityState).toEqual({ selected: false });
-  expect(screen.queryByTestId('tab-folders')).toBeNull();
+  expect(screen.queryByTestId('tab-notes')).toBeNull();
 });
 
 test('tapping another tab replaces the screen; tapping the current one does nothing', async () => {
@@ -38,14 +27,9 @@ test('tapping another tab replaces the screen; tapping the current one does noth
   expect(mockReplace).toHaveBeenCalledWith('/spaces');
 });
 
-test('the appearance button changes the shared preference without switching tabs', async () => {
-  mockAppearance = 'light';
+test('the floating navigation contains only destinations', async () => {
   await render(<TabBar active="spaces" />);
-  const toggle = screen.getByRole('button', { name: strings.home.appearance });
-  expect(toggle.props.accessibilityValue).toEqual({ text: strings.home.appearances.light });
-  await fireEvent.press(toggle);
-  expect(mockSetAppearance).toHaveBeenCalledWith('dark');
-  expect(mockReplace).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('tab-bar-appearance-toggle')).toBeNull();
   expect(screen.getByTestId('tab-spaces').props.accessibilityState.selected).toBe(true);
 });
 

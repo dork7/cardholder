@@ -56,14 +56,14 @@ test('dark mode uses off-white text and lifts surfaces with lighter greys', () =
   expect(luminance(dark.bannerBg)).toBeGreaterThan(luminance(dark.surface));
 });
 
-test('Graphite dark tokens and the existing light tokens stay distinct', () => {
+test('cream and teal tokens stay distinct across appearances', () => {
   expect(palettes.dark).toMatchObject({
-    bg: '#121214', surface: '#1C1C20', text: '#E8E8ED', muted: '#A7A7B2',
-    accent: '#AAB3F2', danger: '#F2A0A8', blurTint: 'dark',
-    showcase: { start: '#41479F', end: '#2C3178' },
+    bg: '#171E1B', surface: '#252D29', text: '#F3F0E8', muted: '#BEC8C1',
+    accent: '#6FD3B8', action: '#F2643A', danger: '#FF8A66', blurTint: 'dark',
+    showcase: { start: '#1E2422', end: '#1E2422' },
   });
-  expect(palettes.dark.border).toBe('rgba(255, 255, 255, 0.08)');
+  expect(palettes.dark.border).toBe('#59645D');
   expect(palettes.light).toMatchObject({
-    bg: '#F1F3F9', surface: '#FFFFFF', text: '#1C2433', accent: '#3442E6', blurTint: 'light',
+    bg: '#F3EFE7', surface: '#FFFFFF', text: '#1B1F1D', accent: '#1F6B5C', action: '#F2643A', blurTint: 'light',
   });
 });

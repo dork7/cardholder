@@ -2,7 +2,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useApp } from '../src/app/AppProvider';
 import { displayName } from '../src/cards/display';
 import { splitPinned } from '../src/cards/listing';
@@ -119,12 +118,6 @@ function Favorites({ cards }: { cards: readonly Card[] }) {
     list.current?.scrollTo({ x: index * step, animated: false });
   };
   return <View style={[styles.favorites, { backgroundColor: theme.showcase.end }]} testID="showcase-favorites">
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
-      <Defs><LinearGradient id="favorite-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-        <Stop offset="0" stopColor={theme.showcase.start} /><Stop offset="1" stopColor={theme.showcase.end} />
-      </LinearGradient></Defs>
-      <Rect width="100%" height="100%" fill="url(#favorite-gradient)" />
-    </Svg>
     <View style={styles.favoriteHeading}>
       <Text accessibilityRole="header" style={[styles.favoriteTitle, { color: theme.showcase.ink }]}>My favorites</Text>
       <ShowcaseIcon icon="arrow" label="View pinned documents" onPress={() => router.replace('/documents?mode=favorites')} />
