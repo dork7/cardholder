@@ -152,10 +152,10 @@ export function createDriveBackup(deps: Dependencies) {
   // mode switch couldn't clean up of the old mode (encrypted files, or the readable tree) goes too.
   async function upload(drive: DriveClient, config: DriveBackupConfig, passphrase: string | null) {
     if (!(await drive.folderExists(config.folderId))) {
-      // The user deleted or trashed the folder: its backups went with it.
+      // Keep the readable mirror's IDs so the run can recover items moved out before deletion.
       config.folderId = await folderFor(drive);
       config.files = [];
-      config.mirror = config.mode === 'readable' ? emptyMirror() : undefined;
+      if (config.mode === 'encrypted') config.mirror = undefined;
     }
     const at = now(); // Snapshot start, so edits made during the upload still count as new changes.
     if (config.mode === 'readable') {
