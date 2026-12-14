@@ -6,7 +6,7 @@ import { FOLDER_NAME_MAX_LENGTH, NAME_MAX_LENGTH } from '../../config';
 import { base64, toHex, utf8 } from '../../crypto/bytes';
 import { engine } from '../../crypto/engine';
 import { Note, NoteStore } from '../../notes/noteStore';
-import { Space, spaceFor, SPACES } from '../../spaces/spaces';
+import { CustomSpace, isCustomSpaceId, Space, spaceFor, SPACE_COLORS, SPACES, storedSpaceId } from '../../spaces/spaces';
 import { strings } from '../../strings';
 import { BackupCard } from '../backupFile';
 import { backupEntry } from '../backupService';
@@ -45,7 +45,7 @@ export interface MirrorDocument {
 
 // What this setup made in Drive, saved with the Drive backup settings. Keys are app ids.
 export interface MirrorState {
-  spaces: Record<string, { folderId: string; name: string; notesFolderId: string | null }>;
+  spaces: Record<string, { folderId: string; name: string; notesFolderId: string | null; customSpace?: CustomSpace }>;
   documents: Record<string, MirrorDocument>;
   notes: Record<string, MirrorFile & { spaceId: string }>;
 }
@@ -252,14 +252,17 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
   // Whether Drive's copy of a recorded file no longer has the bytes the app uploaded.
   const edited = (recorded: MirrorFile, found: DriveFile) => !!recorded.md5 && !!found.md5Checksum && found.md5Checksum !== recorded.md5;
 
-  // Whether any recorded picture or PDF of an unchanged document needs its bytes to be put back:
-  // changed in Drive, or trashed or deleted there.
+  async function needsBytes(folderId: string, recorded: MirrorFile | undefined): Promise<boolean> {
+    if (!recorded) return true;
+    const seen = await locate(recorded.id, folderId);
+    return !seen || seen.file.folder || edited(recorded, seen.file);
+  }
+
+  // Whether any recorded picture or PDF of an unchanged document needs its bytes to be put back.
   async function drifted(folderId: string, files: MirrorDocument['files']) {
     for (const role of ROLES) {
       const recorded = files[role];
-      if (!recorded) continue;
-      const seen = await locate(recorded.id, folderId);
-      if (!seen || seen.file.folder || edited(recorded, seen.file)) return true;
+      if (recorded && await needsBytes(folderId, recorded)) return true;
     }
     return false;
   }
@@ -269,7 +272,8 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
 
   // A recorded document in Recently deleted stays where it is, under its recorded name, until it leaves.
   const current = new Set(cards.map((card) => card.id));
-  const kept = new Set(recentlyDeleted.map((card) => card.id).filter((id) => state.documents[id]));
+  const retained = recentlyDeleted.filter((card) => state.documents[card.id]);
+  const kept = new Set(retained.map((card) => card.id));
   for (const [id, doc] of Object.entries(state.documents)) {
     if (current.has(id) || kept.has(id)) continue;
     await trash(doc.folderId);
@@ -293,8 +297,11 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
   for (const space of spaces) {
     const recorded = state.spaces[space.id];
     const made = await folder(recorded, spaceNames.get(space)!, rootId);
-    const next = { folderId: made.id, name: spaceNames.get(space)!, notesFolderId: made.fresh ? null : recorded?.notesFolderId ?? null };
-    if (!recorded || made.fresh || recorded.name !== next.name) {
+    const customSpace = 'color' in space ? space : undefined;
+    const next = { folderId: made.id, name: spaceNames.get(space)!, notesFolderId: recorded?.notesFolderId ?? null,
+      ...(customSpace && { customSpace }) };
+    if (!recorded || made.fresh || recorded.name !== next.name || recorded.customSpace?.name !== customSpace?.name ||
+        recorded.customSpace?.color !== customSpace?.color) {
       state.spaces[space.id] = next;
       await saved();
     }
@@ -309,6 +316,29 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
 
     const spaceNotes = notes.filter((note) => spaceFor(note.spaceId, custom).id === space.id).sort(byCreated);
     if (spaceNotes.length) await mirrorNotes(space, spaceNotes);
+  }
+
+  // A deleted Space may still contain the mirror of a document in Recently deleted.
+  for (const id of gone) {
+    if (!keptIn(id).length) continue;
+    const entry = state.spaces[id];
+    const made = await folder(entry, entry.name, rootId);
+    if (made.fresh) {
+      entry.folderId = made.id;
+      await saved();
+    }
+  }
+  for (const { deletedAt: _deletedAt, ...card } of retained) {
+    const doc = state.documents[card.id];
+    const entry = state.spaces[doc.spaceId];
+    if (!entry) continue;
+    // Older mirrors only kept the folder name. Use it if the custom Space itself is already gone.
+    const customSpace = isCustomSpaceId(doc.spaceId) ? {
+      id: doc.spaceId, name: entry.name, color: SPACE_COLORS[0],
+    } : undefined;
+    const space = entry.customSpace ?? spaceFor(doc.spaceId, customSpace ? [customSpace] : []);
+    const sourceCard = storedSpaceId(card.spaceId) === space.id ? card : { ...card, spaceId: space.id };
+    await mirrorDocument(sourceCard, space, entry.folderId, doc.name, true);
   }
 
   // Once nothing recorded is left in a deleted custom Space's folder, it goes to the trash.
@@ -359,20 +389,21 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
     };
   }
 
-  async function mirrorDocument(card: Card, space: Space, spaceFolder: string, name: string) {
+  async function mirrorDocument(card: Card, space: Space, spaceFolder: string, name: string, inRecentlyDeleted = false) {
     const recorded = state.documents[card.id];
     const made = await folder(recorded, name, spaceFolder);
     // Unchanged since its files were last mirrored, and as they were in Drive, so its pictures and PDF
     // needn't be loaded.
     const same = !made.fresh && recorded?.updatedAt === card.updatedAt && !await drifted(made.id, recorded.files);
-    const doc: MirrorDocument = { folderId: made.id, name, spaceId: space.id, files: made.fresh ? {} : { ...recorded?.files },
+    const doc: MirrorDocument = { folderId: made.id, name, spaceId: space.id, files: { ...recorded?.files },
       ...(same && { updatedAt: card.updatedAt }) };
     state.documents[card.id] = doc;
     if (!same || recorded.spaceId !== space.id || recorded.name !== name) await saved();
 
-    const fileName = (role: Content['role']) => role === 'pdf'
+    const activeFileName = (role: Content['role']) => role === 'pdf'
       ? `${safeName(displayName(card), NAME_MAX_LENGTH, strings.card.unnamed)}.pdf`
       : { front: 'front.jpg', back: 'back.jpg', profilePhoto: 'photo.jpg' }[role];
+    const fileName = (role: Content['role']) => (inRecentlyDeleted ? doc.files[role]?.name : undefined) ?? activeFileName(role);
 
     const put = async (shape: Shape) => {
       const details: DocumentDetails = {
@@ -383,8 +414,10 @@ export async function mirrorLibrary(drive: DriveClient, rootId: string, state: M
         person: people.find((person) => person.id === shape.card.personId) ?? null,
         space,
       };
+      // Keep a retained copy's metadata as it was unless Drive lost or changed it.
+      const detailsBytes = !inRecentlyDeleted || await needsBytes(made.id, doc.files.details) ? json(details) : null;
       const uploads = [...shape.contents.map((item) => ({ ...item, name: fileName(item.role) })),
-        { role: 'details' as const, name: 'details.json', bytes: json(details) }];
+        { role: 'details' as const, name: 'details.json', bytes: detailsBytes }];
       for (const item of uploads) {
         await file(doc.files[item.role], made.id, item.name, item.bytes, async (mirrored) => {
           doc.files[item.role] = mirrored;

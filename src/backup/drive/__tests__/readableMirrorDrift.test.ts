@@ -11,6 +11,7 @@ async function appData(t: T) {
   const cards = await t.store.list();
   return {
     cards,
+    recentlyDeleted: await t.store.listRecentlyDeleted(),
     images: await Promise.all(cards.map((card) => t.store.loadImage(card.id, 'front'))),
     notes: await t.notes.list(),
     people: await t.store.listPeople(),
@@ -249,6 +250,100 @@ test('a deleted top folder is rebuilt whole', async () => {
   await repaired();
   await t.run();
   expect(t.calls()).toMatchObject({ upload: [], replace: [], rename: [], move: [], createFolder: [] });
+});
+
+test('a recorded image moved out of a document folder is recovered after that folder is deleted', async () => {
+  const { t, passport, state, repaired } = await drifted();
+  const doc = state.documents[passport.id];
+  const front = doc.files.front!;
+  t.drive.user.move(front.id, null);
+  t.drive.user.remove(doc.folderId);
+
+  await t.run();
+
+  const rebuilt = (await t.mirror()).documents[passport.id];
+  expect(t.drive.files.get(front.id)).toMatchObject({ parent: rebuilt.folderId, name: 'front.jpg' });
+  await repaired();
+});
+
+test.each(['space', 'root'])('a recorded Notes folder is recovered after its %s folder is deleted', async (parent) => {
+  const { t, work, state, repaired } = await drifted();
+  const space = state.spaces[work.id];
+  const notesFolder = space.notesFolderId!;
+  t.drive.user.move(notesFolder, null);
+  t.drive.user.remove(parent === 'space' ? space.folderId : t.drive.findFolderId('Doc Keeper Backups'));
+
+  await t.run();
+
+  const rebuilt = (await t.mirror()).spaces[work.id];
+  expect(t.drive.folders.get(notesFolder)).toMatchObject({ parent: rebuilt.folderId, name: 'Notes' });
+  await repaired();
+});
+
+test('a mirrored document in Recently deleted keeps its Drive copy through drift and loses it when erased', async () => {
+  const { t, lease, state } = await drifted();
+  await t.store.moveToRecentlyDeleted(lease.id);
+  const app = await appData(t);
+  const doc = state.documents[lease.id];
+  const pdf = doc.files.pdf!;
+  const details = doc.files.details!;
+  const originalDetails = bytesOf(t, details.id);
+  t.drive.user.rename(doc.folderId, 'Old lease');
+  t.drive.user.move(pdf.id, null);
+  t.drive.user.edit(pdf.id, utf8.encode('changed'));
+  t.drive.user.remove(details.id);
+
+  await t.run();
+
+  const repaired = (await t.mirror()).documents[lease.id];
+  expect(t.drive.folders.get(doc.folderId)).toMatchObject({ name: 'Lease' });
+  expect(t.drive.files.get(pdf.id)).toMatchObject({ parent: doc.folderId, name: 'Lease.pdf' });
+  expect(bytesOf(t, pdf.id)).toBe('%PDF-1.7 lease');
+  expect(bytesOf(t, repaired.files.details!.id)).toBe(originalDetails);
+  expect(await appData(t)).toEqual(app);
+
+  await t.run();
+  expect(t.calls()).toMatchObject({ upload: [], replace: [], rename: [], move: [], createFolder: [], trash: [] });
+
+  await t.store.erase(lease.id);
+  await t.run();
+  expect(t.drive.folders.get(doc.folderId)).toMatchObject({ trashed: true });
+});
+
+test('a deleted custom Space is rebuilt in Drive while it holds a document in Recently deleted', async () => {
+  const { t, work, badge, state } = await drifted();
+  await t.store.moveToRecentlyDeleted(badge.id);
+  await t.store.spaces.remove(work.id);
+  const app = await appData(t);
+  const originalDetails = bytesOf(t, state.documents[badge.id].files.details!.id);
+  t.drive.user.remove(state.spaces[work.id].folderId);
+
+  await t.run();
+
+  const after = await t.mirror();
+  const space = after.spaces[work.id];
+  const document = after.documents[badge.id];
+  expect(t.drive.folders.get(space.folderId)).toMatchObject({ name: 'Work' });
+  expect(t.drive.folders.get(document.folderId)).toMatchObject({ parent: space.folderId, name: 'Badge' });
+  expect(bytesOf(t, document.files.front!.id)).toBe('JPEG:badge');
+  expect(bytesOf(t, document.files.details!.id)).toBe(originalDetails);
+  expect(await appData(t)).toEqual(app);
+});
+
+test('an older mirror keeps its retained metadata when the custom Space is gone but details still exist', async () => {
+  const { t, work, badge, state } = await drifted();
+  delete state.spaces[work.id].customSpace;
+  await t.setMirror(state);
+  await t.store.moveToRecentlyDeleted(badge.id);
+  await t.store.spaces.remove(work.id);
+  const details = state.documents[badge.id].files.details!;
+  const original = bytesOf(t, details.id);
+  t.drive.user.rename(details.id, 'old.json');
+
+  await t.run();
+
+  expect(t.drive.files.get(details.id)).toMatchObject({ name: 'details.json' });
+  expect(bytesOf(t, details.id)).toBe(original);
 });
 
 test('files and folders the user added are left alone', async () => {
