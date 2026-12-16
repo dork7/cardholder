@@ -18,7 +18,9 @@ export async function stageSharedDocuments(
     let copy: SharedFile | undefined;
     try {
       [copy] = await copyShared([{ ...file, mimeType: mime }]);
-      if (mime === 'application/pdf' && isOversizedPdf(mime, new File(copy.path).size)) {
+      const copiedPdf = mime === 'application/pdf' ? new File(copy.path) : null;
+      const size = copiedPdf ? copiedPdf.size ?? (await copiedPdf.bytes()).byteLength : null;
+      if (mime === 'application/pdf' && isOversizedPdf(mime, size)) {
         discardShared([copy.path]);
         result.issues.push({ fileName, reason: 'tooLarge' });
       } else {
