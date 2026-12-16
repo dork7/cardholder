@@ -1,7 +1,8 @@
 # Doc Keeper
 
-A private, on-device keeper for the user's personal documents — IDs, licences, certificates,
-contracts. Nothing leaves the phone unless the user sends it: a share, a backup, or Google Drive backup.
+A keeper for the user's personal documents — IDs, licences, certificates, contracts. The library
+is encrypted on the phone. The user can share or export documents, choose Google Drive backup,
+or bring files in with Add from Drive.
 
 ## Keeping documents
 

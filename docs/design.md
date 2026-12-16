@@ -86,7 +86,7 @@ Tap a card → **counter view**:
 
 ## Backup
 
-The **passphrase-encrypted export file** (`.cardholder`) is the **only** backup.
+The **passphrase-encrypted export file** (`.cardholder`) is the manual backup format. Android also offers automatic folder and Google Drive backup.
 
 - Export: user picks a passphrase (minimum 3 characters, numbers allowed, typed twice). The app states plainly that **a forgotten passphrase cannot be recovered**. File is shared via the system share sheet (Files, AirDrop, Drive, email…).
 - Import: pick the file, enter the passphrase, then choose:
@@ -96,7 +96,7 @@ The **passphrase-encrypted export file** (`.cardholder`) is the **only** backup.
 - Settings shows "Last backup: <relative time>" and a gentle reminder when it is more than 30 days old and documents or notes changed since. With no saved backup, any documents or notes count as unprotected. The reminder stays in Settings.
 - Android offers automatic backup: off (default), daily or weekly, to a SAF folder picked once with persistent permission. Setup saves the first backup before reporting success. It uses the same passphrase-encrypted format; the user may reuse their manual export passphrase or choose another, stored with device-only SecureStore protection until turned off. The latest seven automatic files in that setup's folder are kept, including across off/on; only recorded automatic files are pruned, after a successful new write. Changing folders leaves the old folder's files alone. Manual exports are never pruned.
 - Android's WorkManager schedule is best effort (Expo also requires network availability, though backup itself makes no network request). Launch and foreground return catch up due backups. Failed writes do not advance the saved-backup date; Settings reports the failure. A new native build is needed for the background-task packages.
-- Android with Google Play services also offers **Google Drive backup** (ADR-0010): daily or weekly, Wi-Fi only unless the user allows mobile data, to a visible "Doc Keeper Backups" folder in the user's own Drive. One-tap account choice through Play services' Authorization API, `drive.file` scope only (the app sees only files it created). Same passphrase-encrypted file, but the passphrase must be at least 12 characters; it is kept in device-only SecureStore while Drive backup is on. Keeps the latest 3 of its own uploads. The user can choose **Readable folders** instead of the encrypted file (ADR-0012): unencrypted copies by Space, put back from the app if changed in Drive, plus **Add from Drive** and the share target for bringing files in. A failed run retries quietly; after 7 days without a successful Drive backup (including waiting for Wi-Fi) one notification opens the Drive backup screen. Lost access shows **Reconnect Google Drive**; a full Drive says so. Turning off asks whether to keep or delete the Drive copies. **Import → Restore from Google Drive** lists the folder's backups on a new phone. It shares the folder backup's background task (`src/backup/androidAutoBackup.ts`, `src/backup/drive/`, `modules/google-drive-auth`).
+- Android with Google Play services also offers **Google Drive backup** (ADR-0010): daily or weekly, Wi-Fi only unless the user allows mobile data, to a visible "Doc Keeper Backups" folder in the user's own Drive. One-tap account choice through Play services' Authorization API, `drive.file` scope only (the app sees files it created or the user picks for it). Same passphrase-encrypted file, but the passphrase must be at least 12 characters; it is kept in device-only SecureStore while Drive backup is on. Keeps the latest 3 of its own uploads. The user can choose **Readable folders** instead of the encrypted file (ADR-0012): unencrypted copies by Space, put back from the app if changed in Drive, plus **Add from Drive** and the share target for bringing files in. A failed run retries quietly; after 7 days without a successful Drive backup (including waiting for Wi-Fi) one notification opens the Drive backup screen. Lost access shows **Reconnect Google Drive**; a full Drive says so. Turning off asks whether to keep or delete the Drive copies. **Import → Restore from Google Drive** lists the folder's backups on a new phone. It shares the folder backup's background task (`src/backup/androidAutoBackup.ts`, `src/backup/drive/`, `modules/google-drive-auth`).
 - iOS offers the reminder and manual export only: the OS chooses background runtime, so a daily/weekly backup cannot be promised. No iOS background processing capability is enabled.
 
 ## Monetization
@@ -110,7 +110,7 @@ The **passphrase-encrypted export file** (`.cardholder`) is the **only** backup.
 - **Phones only** (no tablet layout). **iOS 16+**, **Android 10+ (API 29)**.
 - **English only**, with all user-facing strings in one file (`src/strings.ts`).
 - Follows system light/dark theme. Text scales with the system font size. Screen-reader labels on every control and card.
-- No onboarding carousel: the empty state *is* the onboarding — "Add your first card" plus the promise "Your cards stay on this phone. No account, no internet."
+- No onboarding carousel: the empty state *is* the onboarding — "Add your first document" plus "Your library is encrypted on this phone. Google Drive backup is optional."
 
 ## Visual design
 
