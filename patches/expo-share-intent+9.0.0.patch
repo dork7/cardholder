@@ -409,8 +409,7 @@ index 3d343c6..d2aedc2 100644
 @@ -98,7 +98,9 @@ export const parseShareIntent = (value, options) => {
                          ...acc,
                          {
--                            path: file.path ||
-+                            path: file.contentUri || file.path ||
+                             path: file.path ||
 -                                (file.filePath ? `file://${file.filePath}` : null) ||
 +                                (file.filePath && !file.filePath.startsWith("content://")
 +                                    ? `file://${file.filePath}`

@@ -33,13 +33,14 @@ test('copies a content URI directly into app cache without deleting the provider
   expect(mockDeleted).toEqual([]);
 });
 
-test('uses an unfamiliar Drive provider URI even when native metadata reports a bogus local path', async () => {
+test('deletes the native temporary copy after staging a shared Drive file', async () => {
   const uri = 'content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3Dabc';
+  const nativeCopy = 'file:///cache/shared-abc.tmp';
   const { files } = parseShareIntent({
     type: 'file',
     files: [{
       contentUri: uri,
-      filePath: '/document/acc=1;doc=abc',
+      filePath: '/cache/shared-abc.tmp',
       fileName: 'front.jpg',
       mimeType: 'image/jpeg',
       width: null,
@@ -50,6 +51,6 @@ test('uses an unfamiliar Drive provider URI even when native metadata reports a 
 
   const copies = await copyShared(files ?? []);
 
-  expect(mockCopies).toEqual([[uri, copies[0].path]]);
-  expect(mockDeleted).toEqual([]);
+  expect(mockCopies).toEqual([[nativeCopy, copies[0].path]]);
+  expect(mockDeleted).toEqual([nativeCopy]);
 });
