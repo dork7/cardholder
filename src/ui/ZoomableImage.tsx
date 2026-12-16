@@ -10,6 +10,7 @@ import { Text } from './Text';
 import { useTheme } from './theme';
 
 const MAX_ZOOM = 4;
+const FIT_SNAP_ZOOM = 1.02;
 // What a double-tap zooms to: enough to read the small print on an ID.
 export const TAP_ZOOM = 2.5;
 
@@ -81,7 +82,10 @@ function ZoomablePhoto({ uri, accessibilityLabel, fitRef, onZoomChange }: Zoomab
       panEnabled.value = zoomed;
       scheduleOnRN(reportZoom, zoomed);
     }
-    offset.value = boundedOffset(viewport.value, aspect.value, value, offset.value);
+    const nextOffset = boundedOffset(viewport.value, aspect.value, value, offset.value);
+    // Move the photo and change its scale together when fitting. Clearing the offset first
+    // makes a panned photo jump to the centre before the scale animation begins.
+    offset.value = animate && !reducedMotion && value === 1 ? withTiming(nextOffset) : nextOffset;
     scale.value = animate && !reducedMotion ? withTiming(value) : value;
   };
   const fitToScreen = () => scheduleOnUI(zoomTo, 1, true);
@@ -98,6 +102,11 @@ function ZoomablePhoto({ uri, accessibilityLabel, fitRef, onZoomChange }: Zoomab
     onUpdate: (event) => {
       'worklet';
       zoomTo(Math.min(MAX_ZOOM, Math.max(1, pinchStart.value * event.scale)));
+    },
+    onDeactivate: () => {
+      'worklet';
+      // Finger noise near 1x should not strand a PDF page with paging disabled.
+      if (zoom.value <= FIT_SNAP_ZOOM) zoomTo(1, true);
     },
   });
   const pan = usePanGesture({
@@ -198,6 +207,6 @@ function ZoomablePhoto({ uri, accessibilityLabel, fitRef, onZoomChange }: Zoomab
 const styles = StyleSheet.create({
   fill: { flex: 1, alignSelf: 'stretch' },
   clip: { overflow: 'hidden' },
-  fit: { position: 'absolute', bottom: 8, alignSelf: 'center' },
+  fit: { alignSelf: 'center', paddingTop: 8 },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

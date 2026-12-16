@@ -1,6 +1,7 @@
 import '../../../test/setupGestures';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import { StyleSheet } from 'react-native';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { setUpTests } from 'react-native-reanimated';
 import { strings } from '../../strings';
@@ -69,12 +70,16 @@ test('a double-tap allows dragging at the same zoom and Fit to screen recenters 
   await drag(40, -50);
   expectTransform(0, 0, 1);
   await doubleTap();
+  const fit = screen.getByRole('button', { name: strings.card.fitToScreen });
+  expect(StyleSheet.flatten(fit.parent?.props.style).position).toBeUndefined();
   await drag(40, -50);
   expectTransform(40, -50, 2.5);
   await drag(-10, 30);
   expectTransform(30, -20, 2.5);
 
   await fireEvent.press(screen.getByRole('button', { name: strings.card.fitToScreen }));
+  // Fit must begin from the panned position; resetting offset first is a visible jump.
+  expectTransform(30, -20, 2.5);
   await act(() => jest.advanceTimersByTime(400));
   expectTransform(0, 0, 1);
   expect(screen.queryByRole('button', { name: strings.card.fitToScreen })).toBeNull();
@@ -120,4 +125,34 @@ test('a viewport resize clamps to the contained photo without restoring an old o
   await layout(600, 300);
   await act(() => jest.advanceTimersByTime(50));
   expectTransform(225, 0, 2.5);
+});
+
+test('a portrait viewport shortened by Show controls still reaches the visible photo edges', async () => {
+  await showPhoto();
+  await layout(300, 360);
+  await load(300, 600);
+  await doubleTap();
+  await drag(0, -1000);
+  expectTransform(0, -270, 2.5);
+  await drag(0, 2000);
+  expectTransform(0, 270, 2.5);
+});
+
+test('finishing a near-fit pinch restores paging and the centered photo', async () => {
+  const onZoomChange = jest.fn();
+  await render(
+    <GestureHandlerRootView>
+      <ZoomableImage uri="photo.jpg" accessibilityLabel="Document front" onZoomChange={onZoomChange} />
+    </GestureHandlerRootView>,
+  );
+  await layout(300, 600);
+  await load(300, 600);
+  await act(() => fireGestureHandler(getByGestureTestId('image-pinch'), [
+    { state: State.ACTIVE, scale: 1, numberOfPointers: 2 },
+    { state: State.ACTIVE, scale: 1.01, numberOfPointers: 2 },
+    { state: State.END, scale: 1.01, numberOfPointers: 2 },
+  ]));
+  await act(() => jest.advanceTimersByTime(400));
+  expectTransform(0, 0, 1);
+  expect(onZoomChange).toHaveBeenLastCalledWith(false);
 });

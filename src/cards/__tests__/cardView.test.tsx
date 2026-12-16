@@ -504,6 +504,24 @@ describe('show to staff', () => {
     expect(screen.getByTestId('card-header')).toBeTruthy();
   });
 
+  test('portrait controls reserve visible photo space, including the Fit action', async () => {
+    mockCards = [makeCard({ id: 'card1', name: 'Gym', hasBack: true })];
+    mockShow = '1';
+    await render(<CardView />);
+    const controls = screen.getByTestId('staff-controls');
+    const slot = screen.getByTestId('staff-picture-slot');
+    expect(StyleSheet.flatten(controls.props.style).position).toBeUndefined();
+    expect(StyleSheet.flatten(slot.props.style).flex).toBe(1);
+    expect(screen.getByTestId('staff-view').children.indexOf(slot)).toBeLessThan(screen.getByTestId('staff-view').children.indexOf(controls));
+
+    const photo = await screen.findByLabelText(strings.card.imageLabel('Gym', strings.card.front));
+    await fireEvent(photo, 'accessibilityAction', { nativeEvent: { actionName: 'zoomIn' } });
+    await screen.findByRole('button', { name: strings.card.fitToScreen });
+    const resizedControls = screen.getByTestId('staff-controls');
+    expect(within(resizedControls).getByRole('button', { name: strings.card.fitToScreen })).toBeTruthy();
+    expect(StyleSheet.flatten(resizedControls.props.style).position).toBeUndefined();
+  });
+
   test('Flip shows the other side full screen and keeps it when staff mode is reopened', async () => {
     mockCards = [makeCard({ id: 'card1', name: 'Gym', hasBack: true })];
     await render(<CardView />);
@@ -630,6 +648,19 @@ describe('a PDF card', () => {
     await fireEvent.press(fit);
     await waitFor(() => expect(screen.getByTestId('pdf-pages').props.scrollEnabled).toBe(true));
     expect(mockScreenOptions.gestureEnabled).toBe(true);
+  });
+
+  test('a near-fit PDF pinch gives horizontal paging back when the gesture ends', async () => {
+    mockCards = [pdfCard()];
+    await render(<CardView />);
+    await fireEvent(screen.getByTestId('pdf-pager'), 'layout', { nativeEvent: { layout: { width: 300, height: 500 } } });
+    await screen.findByLabelText(strings.card.imageLabel('Policy', strings.card.page(1, 3)));
+    await act(() => fireGestureHandler(getByGestureTestId('image-pinch'), [
+      { state: State.ACTIVE, scale: 1, numberOfPointers: 2 },
+      { state: State.ACTIVE, scale: 1.01, numberOfPointers: 2 },
+      { state: State.END, scale: 1.01, numberOfPointers: 2 },
+    ]));
+    await waitFor(() => expect(screen.getByTestId('pdf-pages').props.scrollEnabled).toBe(true));
   });
 
   test('staff mode keeps the current PDF page, hides the counter, and preserves it on exit', async () => {

@@ -316,10 +316,10 @@ export default function CardView() {
             )}
             </View>
             </View>
-            {/* Sideways the label and buttons get a column beside the card, never over it or off screen (#95). */}
+            {/* Controls stay outside the photo's measured viewport, so every zoomed edge remains reachable. */}
             <View pointerEvents="box-none" testID="staff-controls" style={landscape
               ? [styles.staffSide, { paddingBottom: insets.bottom + 8, paddingEnd: insets.right + 8, paddingTop: insets.top + 8 }]
-              : [styles.staffOverlay, { bottom: insets.bottom + 8, start: insets.left + 8, end: insets.right + 8 }]}>
+              : [styles.staffPortrait, { paddingBottom: insets.bottom + 8, paddingStart: insets.left + 8, paddingEnd: insets.right + 8 }]}>
               {owner && <Text style={[styles.hint, { color: theme.text, backgroundColor: theme.surface }]}>{strings.people.belongsTo(owner.name)}</Text>}
               {holdHint && (
                 <LiveText style={[styles.hint, { color: theme.text, backgroundColor: theme.surface }]}>
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
   staffControls: { width: '100%', gap: 8 },
   // The toggle row lines up on the right edge above Flip and Done; under RTL it mirrors to the left.
   staffToggles: { flexDirection: 'row', gap: 8, alignSelf: 'flex-end' },
-  staffOverlay: { position: 'absolute', alignItems: 'stretch', gap: 8 },
+  staffPortrait: { alignItems: 'stretch', gap: 8, paddingTop: 8 },
   staffLandscape: { flexDirection: 'row' },
   fill: { flex: 1 },
   turnedStaff: { position: 'absolute' },
