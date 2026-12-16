@@ -1,6 +1,6 @@
 # The app never goes online on its own
 
-_Amended by ADR-0010: after the user switches on Google Drive backup, the app uploads encrypted backups to the user's own Drive in the background._
+_Amended by ADR-0010: after the user switches on Google Drive backup, the app uploads backups to the user's own Drive in the background: an encrypted file, or readable folders if the user chooses them (ADR-0012)._
 
 There is no analytics, crash reporting, ads, accounts or sync. The only network traffic happens when
 the user starts it: the optional store tip flow after Settings → Buy me a coffee opens, and on Android the update check

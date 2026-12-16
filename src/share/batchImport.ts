@@ -13,7 +13,6 @@ import { canPickPdf, PDF_BACK_PAGE, readPdf, renderCover, renderPdfPage } from '
 import { SpaceId } from '../spaces/spaces';
 import { fileKind, SharedFile } from './sharedIn';
 import { copyShared } from './sharedFiles';
-import { importKind, importRefusal, ImportRefusal } from './importPolicy';
 
 export type BatchDefaults = { tags: string; personId: string | null; spaceId?: SpaceId };
 export type BatchItem = BatchDefaults & {
@@ -21,11 +20,12 @@ export type BatchItem = BatchDefaults & {
   name: string;
   rotation: number;
   cropped: FrontImage | null;
+  imported?: boolean;
 };
 
-export function batchItem(file: SharedFile, defaults: BatchDefaults): BatchItem {
+export function batchItem(file: SharedFile, defaults: BatchDefaults, imported = false): BatchItem {
   const name = (file.fileName ?? '').replace(/\.[^.]+$/, '').trim();
-  return { ...defaults, file, name: [...name].slice(0, NAME_MAX_LENGTH).join(''), rotation: 0, cropped: null };
+  return { ...defaults, file, name: [...name].slice(0, NAME_MAX_LENGTH).join(''), rotation: 0, cropped: null, ...(imported && { imported }) };
 }
 
 export async function pickBatchFiles(multiple: boolean): Promise<SharedFile[]> {
@@ -39,32 +39,6 @@ export async function pickBatchFiles(multiple: boolean): Promise<SharedFile[]> {
     discardFile(asset.uri);
     return [];
   });
-}
-
-// Android's document picker includes the Google Drive provider. It copies the chosen files into
-// our cache; the original in Drive is never edited or moved.
-export async function pickDriveFiles(measurePdf: (uri: string) => Promise<number> = async (uri) => {
-  const copy = new File(uri);
-  return copy.size ?? (await copy.bytes()).byteLength;
-}): Promise<{ files: SharedFile[]; refused: ImportRefusal[] }> {
-  const result = await getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
-  if (result.canceled) return { files: [], refused: [] };
-  const files: SharedFile[] = [];
-  const refused: ImportRefusal[] = [];
-  for (const asset of result.assets) {
-    const file = { path: asset.uri, mimeType: asset.mimeType ?? '', fileName: asset.name, size: asset.size };
-    // Some Drive providers omit OpenableColumns.SIZE. The picker has already copied the file
-    // locally, so measure that copy before deciding whether to offer a PDF for review.
-    if (file.size == null && importKind(file) === 'pdf') {
-      file.size = await measurePdf(asset.uri);
-    }
-    const reason = importRefusal(file);
-    if (reason) {
-      refused.push(reason);
-      discardFile(asset.uri);
-    } else files.push(file);
-  }
-  return { files, refused };
 }
 
 export async function pickBatchPhotos() {

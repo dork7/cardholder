@@ -178,8 +178,8 @@ test('list follows nextPageToken until there are no more pages', async () => {
   });
   const result = await drive.list('folder');
   expect(result).toEqual([
-    { id: 'a', name: 'a.txt', size: 1, createdTime: 't1', folder: false },
-    { id: 'b', name: 'b.pdf', size: 2, createdTime: 't2', folder: true },
+    { id: 'a', name: 'a.txt', size: 1, createdTime: 't1', folder: false, mimeType: 'text/plain' },
+    { id: 'b', name: 'b.pdf', size: 2, createdTime: 't2', folder: true, mimeType: 'application/vnd.google-apps.folder' },
   ]);
   expect(calls).toHaveLength(2);
   expect(decodeURIComponent(calls[1].url)).toContain('pageToken=page2');
@@ -198,7 +198,7 @@ test('list reports each file\'s md5Checksum, so contents can be compared without
   const { drive, calls } = client(() => res(200, {
     files: [{ id: 'a', name: 'a.jpg', size: '3', createdTime: 't1', mimeType: 'application/octet-stream', md5Checksum: 'abc' }],
   }));
-  expect(await drive.list('folder')).toEqual([{ id: 'a', name: 'a.jpg', size: 3, createdTime: 't1', folder: false, md5Checksum: 'abc' }]);
+  expect(await drive.list('folder')).toEqual([{ id: 'a', name: 'a.jpg', size: 3, createdTime: 't1', folder: false, mimeType: 'application/octet-stream', md5Checksum: 'abc' }]);
   expect(decodeURIComponent(calls[0].url)).toContain('fields=files(id,name,size,createdTime,mimeType,md5Checksum)');
 });
 
@@ -210,8 +210,8 @@ test('fileInfo gives a file\'s metadata, and null once it is trashed or deleted'
     if (url.includes('/files/broken?')) return res(400);
     return res(404);
   });
-  expect(await drive.fileInfo('here')).toEqual({ id: 'here', name: 'front.jpg', size: 3, createdTime: 't', folder: false, md5Checksum: 'm' });
-  expect(await drive.fileInfo('dir')).toEqual({ id: 'dir', name: 'Travel', size: 0, createdTime: 't', folder: true });
+  expect(await drive.fileInfo('here')).toEqual({ id: 'here', name: 'front.jpg', size: 3, createdTime: 't', folder: false, mimeType: 'application/octet-stream', md5Checksum: 'm' });
+  expect(await drive.fileInfo('dir')).toEqual({ id: 'dir', name: 'Travel', size: 0, createdTime: 't', folder: true, mimeType: 'application/vnd.google-apps.folder' });
   expect(await drive.fileInfo('binned')).toBeNull();
   expect(await drive.fileInfo('gone')).toBeNull();
   await expect(drive.fileInfo('broken')).rejects.toMatchObject({ kind: 'other' });

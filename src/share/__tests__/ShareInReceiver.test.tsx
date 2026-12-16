@@ -1,12 +1,14 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ShareIntent } from 'expo-share-intent';
 import { Alert } from 'react-native';
 import { ShareInReceiver } from '../ShareInReceiver';
 import { takePendingBatch } from '../sharedIn';
+import BatchAddScreen from '../../../app/batch-add';
+import { PDF_MAX_BYTES } from '../../config';
 import { strings } from '../../strings';
 import { AppLockGate } from '../../security/AppLockGate';
 import NoteScreen from '../../../app/note/[id]';
-import { makeStore } from '../../../test/fixtures';
+import { images as mockImages, makeStore } from '../../../test/fixtures';
 import { createNoteEditors } from '../../notes/noteEditors';
 import { NoteStore } from '../../notes/noteStore';
 
@@ -14,6 +16,11 @@ import { NoteStore } from '../../notes/noteStore';
 jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
+jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
+jest.mock('../batchImport', () => ({
+  ...jest.requireActual('../batchImport'),
+  batchImages: jest.fn(async (item) => mockImages(item.name)),
+}));
 const sharedImage = (path: string, fileName: string) => ({ path, mimeType: 'image/jpeg', fileName, size: null, width: null, height: null, duration: null });
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -28,9 +35,9 @@ jest.mock('expo-share-intent', () => ({ useShareIntent: () => ({ shareIntent: mo
 const mockCopyShared = jest.fn(async (files: Array<{ path: string; mimeType: string; fileName?: string }>) =>
   files.map((f, i) => ({ ...f, path: `file:///cache/shared/test-${i}.jpg` })));
 jest.mock('../sharedFiles', () => ({ clearShared: jest.fn(), copyShared: (...args: unknown[]) => mockCopyShared(...args as [any]), discardShared: jest.fn() }));
-let mockServices: { notes: NoteStore; noteEditors: ReturnType<typeof createNoteEditors> };
+let mockServices: { notes: NoteStore; store: Awaited<ReturnType<typeof makeStore>>['store']; noteEditors: ReturnType<typeof createNoteEditors> };
 let mockCards = Array(10).fill({ tags: [] });
-jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, cards: mockCards, unlocked: false }) }));
+jest.mock('../../app/AppProvider', () => ({ useApp: () => ({ services: mockServices, cards: mockCards, unlocked: false, refresh: async () => {} }) }));
 const mockAuthenticate = jest.fn();
 jest.mock('../../security/deviceAuth', () => ({ authenticate: () => mockAuthenticate() }));
 jest.mock('react-native-screens', () => ({ FullWindowOverlay: ({ children }: { children: React.ReactNode }) => children }));
@@ -40,16 +47,16 @@ beforeEach(async () => {
   takePendingBatch();
   mockError = null;
   mockCards = Array(10).fill({ tags: [] });
-  const { notes } = await makeStore();
-  mockServices = { notes, noteEditors: createNoteEditors(notes) };
+  const { notes, store } = await makeStore();
+  mockServices = { notes, store, noteEditors: createNoteEditors(notes) };
   mockShareIntent = { files: null, text: '  Selected text\nwith a second line العربية  ', webUrl: null, type: 'text' };
 });
 
-test('one shared image opens review so the user can pick a Space', async () => {
-  const count = 1;
+test('a shared image is named from its filename and saved to the chosen Space', async () => {
   mockCards = [];
+  const name = 'A'.repeat(63);
   mockShareIntent = {
-    files: Array.from({ length: count }, (_, i) => sharedImage(`content://media/images/${i}`, `${i}.jpg`)),
+    files: [sharedImage('content://media/images/0', `${name}.jpg`)],
     text: null, webUrl: null, type: 'file',
   };
   await render(<ShareInReceiver />);
@@ -57,7 +64,36 @@ test('one shared image opens review so the user can pick a Space', async () => {
   expect(mockCopyShared).toHaveBeenCalledWith(expect.arrayContaining([
     expect.objectContaining({ path: 'content://media/images/0' }),
   ]));
-  expect(takePendingBatch()).toEqual({ files: [expect.objectContaining({ fileName: '0.jpg' })], failed: 0, refused: [] });
+  await screen.unmount();
+
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<BatchAddScreen />);
+  expect(screen.getByTestId('batch-name').props.value).toBe(name.slice(0, 60));
+  await fireEvent.press(screen.getByTestId('assign-space-home'));
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(await mockServices.store.list()).toEqual([
+    expect.objectContaining({ name: name.slice(0, 60), spaceId: 'home', pdf: null, hasBack: false }),
+  ]);
+  alert.mockRestore();
+});
+
+test('a share refuses unsupported types and oversized PDFs with both reasons', async () => {
+  mockShareIntent = {
+    files: [
+      { ...sharedImage('content://media/oversized', 'Big.pdf'), mimeType: 'application/pdf', size: PDF_MAX_BYTES + 1 },
+      { ...sharedImage('content://media/unsupported', 'Icon.gif'), mimeType: 'image/gif' },
+    ],
+    text: null, webUrl: null, type: 'file',
+  };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<ShareInReceiver />);
+  expect(alert).toHaveBeenCalledWith(strings.shareIn.failed,
+    expect.stringContaining(strings.documentImport.tooLarge));
+  expect(alert).toHaveBeenCalledWith(strings.shareIn.failed,
+    expect.stringContaining(strings.documentImport.unsupported));
+  expect(mockCopyShared).not.toHaveBeenCalled();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  alert.mockRestore();
 });
 
 test('a multi-file share opens review and keeps copies that succeeded', async () => {
@@ -71,29 +107,8 @@ test('a multi-file share opens review and keeps copies that succeeded', async ()
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/batch-add'));
   expect(takePendingBatch()).toEqual({
     files: [expect.objectContaining({ fileName: 'good.jpg' })],
-    failed: 1,
-    refused: [],
+    issues: [{ fileName: 'bad.jpg', reason: 'unreadable' }],
   });
-});
-
-test('a shared oversized PDF is refused with a reason', async () => {
-  mockShareIntent = { files: [{ path: 'content://drive/large', mimeType: 'application/pdf', fileName: 'large.pdf', size: 10 * 1024 * 1024 + 1 } as any],
-    text: null, webUrl: null, type: 'file' };
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await render(<ShareInReceiver />);
-  await waitFor(() => expect(alert).toHaveBeenCalledWith(strings.batchAdd.refusal['pdf-too-large']));
-  expect(mockCopyShared).not.toHaveBeenCalled();
-  alert.mockRestore();
-});
-
-test('an unsupported shared file is refused with a reason', async () => {
-  mockShareIntent = { files: [{ path: 'content://drive/text', mimeType: 'text/plain', fileName: 'notes.txt', size: 20 } as any],
-    text: null, webUrl: null, type: 'file' };
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await render(<ShareInReceiver />);
-  await waitFor(() => expect(alert).toHaveBeenCalledWith(strings.batchAdd.refusal.unsupported));
-  expect(mockCopyShared).not.toHaveBeenCalled();
-  alert.mockRestore();
 });
 
 test('failed copy shows the share failure alert', async () => {
@@ -102,7 +117,7 @@ test('failed copy shows the share failure alert', async () => {
   mockCopyShared.mockRejectedValueOnce(new Error('unreadable URI'));
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await render(<ShareInReceiver />);
-  await waitFor(() => expect(alert).toHaveBeenCalledWith(strings.shareIn.failed));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(strings.shareIn.failed, expect.stringContaining(strings.documentImport.unreadable)));
   expect(mockRouter.push).not.toHaveBeenCalled();
   alert.mockRestore();
 });

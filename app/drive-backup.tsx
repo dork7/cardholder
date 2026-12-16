@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
 import { BackupFrequency } from '../src/backup/autoBackup';
@@ -18,7 +17,6 @@ import { TYPE, useTheme } from '../src/ui/theme';
 
 // Automatic backup to the user's own Google Drive (ADR-0010).
 export default function DriveBackupScreen() {
-  const router = useRouter();
   const { services } = useApp();
   const theme = useTheme();
   const inputStyle = useInputStyle();
@@ -232,8 +230,6 @@ export default function DriveBackupScreen() {
 
           {config && <Panel style={styles.group}>
             <Text style={[body, styles.label]} accessibilityRole="header">{strings.driveBackup.mode}</Text>
-            {config.mode === 'readable' && <Button variant="secondary" label={strings.driveBackup.addFromDrive}
-              onPress={() => router.push('/batch-add?source=drive')} disabled={busy} testID="add-from-drive" />}
             {!switchOpen
               ? <Button variant="secondary" label={strings.driveBackup.switchTo[config.mode === 'encrypted' ? 'readable' : 'encrypted']}
                 onPress={() => { setError(undefined); setNotice(undefined); setSwitchOpen(true); }} disabled={busy} testID="drive-switch" />

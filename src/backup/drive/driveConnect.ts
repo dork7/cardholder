@@ -6,7 +6,7 @@ import { googleAuth } from './googleAuth';
 
 // Downloads through the file system: a backup can be hundreds of MB.
 async function downloadBytes(url: string, headers: Record<string, string>): Promise<Uint8Array> {
-  const target = `${FileSystem.cacheDirectory}drive-restore.cardholder`;
+  const target = `${FileSystem.cacheDirectory}drive-download-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`;
   try {
     const result = await FileSystem.downloadAsync(url, target, { headers });
     if (result.status === 401) throw new DriveError('auth');
