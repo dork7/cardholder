@@ -2,10 +2,38 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import BatchAddScreen from '../../../app/batch-add';
 import { images as mockImages, makeStore } from '../../../test/fixtures';
+import { createSettings } from '../../storage/settings';
+import { PDF_MAX_BYTES } from '../../config';
+import { utf8 } from '../../crypto/bytes';
 import { strings } from '../../strings';
 import { takePendingShared } from '../sharedIn';
 
-let mockPhone: Awaited<ReturnType<typeof makeStore>>;
+let mockPhone: Awaited<ReturnType<typeof makeStore>> & { settings: ReturnType<typeof createSettings> };
+const mockNativePicker = jest.fn();
+const mockFileInfo = jest.fn();
+const mockDownload = jest.fn();
+jest.mock('expo', () => {
+  require('react-native').Platform.OS = 'android';
+  return {
+    ...jest.requireActual('expo'),
+    requireOptionalNativeModule: (name: string) => name === 'GoogleDriveAuth'
+      ? { isAvailable: () => true, pickFiles: () => mockNativePicker() }
+      : null,
+  };
+});
+jest.mock('../../backup/drive/driveConnect', () => ({
+  connect: () => ({ fileInfo: mockFileInfo, download: mockDownload }),
+}));
+jest.mock('expo-file-system', () => ({
+  Directory: class { create() {} },
+  File: class {
+    uri: string;
+    constructor(parent: unknown, name?: string) { this.uri = name ? `file:///cache/${name}` : String(parent); }
+    create() {}
+    write() {}
+  },
+  Paths: { cache: {} },
+}));
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockRefresh = jest.fn(async () => {});
@@ -24,7 +52,10 @@ jest.mock('../../app/AppProvider', () => ({
 jest.mock('../batchImport', () => ({
   ...jest.requireActual('../batchImport'),
   pickBatchFiles: () => mockPick(),
-  batchImages: jest.fn(async (item) => mockImages(item.name)),
+  batchImages: jest.fn(async (item) => ({
+    ...mockImages(item.name),
+    ...(item.file.mimeType === 'application/pdf' && { pdf: { pdfBase64: 'UERG', pageCount: 1, coverPage: 0 } }),
+  })),
 }));
 
 const first = { path: 'file:///tmp/first.jpg', fileName: 'first.jpg', mimeType: 'image/jpeg' };
@@ -32,7 +63,8 @@ const second = { path: 'file:///tmp/second.jpg', fileName: 'second.jpg', mimeTyp
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mockPhone = await makeStore();
+  const phone = await makeStore();
+  mockPhone = { ...phone, settings: createSettings(phone.db) };
   mockPick.mockResolvedValue([first, second]);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -68,4 +100,53 @@ test('two photos still offer the original front and back workflow', async () => 
   expect(mockPreventRemove).toHaveBeenLastCalledWith(false);
   expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(mockReplace.mock.invocationCallOrder[0]);
   expect(takePendingShared()).toEqual({ kind: 'photos', paths: [first.path, second.path] });
+});
+
+
+async function driveMode(mode: 'encrypted' | 'readable') {
+  await mockPhone.settings.set('driveBackup', JSON.stringify({
+    frequency: 'daily', folderId: 'backup', lastRun: 0, files: [], mode,
+  }));
+}
+
+test('Add from Drive picks multiple files, reports rejected files, and saves in the chosen Space', async () => {
+  await driveMode('readable');
+  mockNativePicker.mockResolvedValue({ status: 'ok', accessToken: 'picked-token', fileIds: ['png', 'pdf', 'big', 'other'] });
+  mockFileInfo.mockImplementation(async (id: string) => ({
+    png: { name: 'Front image.png', mimeType: 'image/png', size: 3 },
+    pdf: { name: 'Lease.pdf', mimeType: 'application/pdf', size: 3 },
+    big: { name: 'Big.pdf', mimeType: 'application/pdf', size: PDF_MAX_BYTES + 1 },
+    other: { name: 'Document.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 9 },
+  })[id as 'png' | 'pdf' | 'big' | 'other']);
+  mockDownload.mockResolvedValue(utf8.encode('PDF'));
+  await render(<BatchAddScreen />);
+  await fireEvent.press(await screen.findByTestId('batch-drive'));
+  expect(mockNativePicker).toHaveBeenCalledTimes(1);
+  expect(mockDownload.mock.calls).toEqual([['png'], ['pdf']]);
+  expect(screen.getByTestId('batch-import-status')).toHaveTextContent(/PDFs must be 10 MB or smaller/);
+  expect(screen.getByTestId('batch-import-status')).toHaveTextContent(/Choose a PDF, JPG, PNG or HEIC file/);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.defaults }));
+  await fireEvent.press(screen.getAllByTestId('assign-space-home').at(-1)!);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.apply }));
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(await mockPhone.store.list()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'Front image', spaceId: 'home', pdf: null, hasBack: false }),
+    expect.objectContaining({ name: 'Lease', spaceId: 'home', pdf: expect.objectContaining({ pageCount: 1 }) }),
+  ]));
+});
+
+test('encrypted Drive mode does not offer the picker', async () => {
+  await driveMode('encrypted');
+  await render(<BatchAddScreen />);
+  expect(screen.queryByTestId('batch-drive')).toBeNull();
+});
+
+test('cancelling the Drive Picker leaves the review empty', async () => {
+  await driveMode('readable');
+  mockNativePicker.mockResolvedValue({ status: 'cancelled' });
+  await render(<BatchAddScreen />);
+  await fireEvent.press(await screen.findByTestId('batch-drive'));
+  expect(screen.queryByTestId('batch-name')).toBeNull();
+  expect(screen.queryByTestId('batch-import-status')).toBeNull();
+  expect(mockFileInfo).not.toHaveBeenCalled();
 });

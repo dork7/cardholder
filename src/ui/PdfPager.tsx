@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Ref, useCallback, useState } from 'react';
 import { FlatList, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, StyleSheet, View } from 'react-native';
 import { IMAGE_MAX_EDGE } from '../config';
 import { usePdfPages } from '../hooks/usePdf';
@@ -14,14 +14,21 @@ interface Props {
   initialPage?: number;
   onPageChange?: (page: number) => void;
   showPageNumber?: boolean;
+  onZoomChange?: (zoomed: boolean) => void;
+  fitRef?: Ref<() => void>;
 }
 
 // The whole PDF, one page per screen: swipe sideways between pages, pinch to zoom into one.
-export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageChange, showPageNumber = true }: Props) {
+export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageChange, showPageNumber = true, onZoomChange, fitRef }: Props) {
   const theme = useTheme();
   const pages = usePdfPages(pdfBase64, pageCount, IMAGE_MAX_EDGE);
   const [width, setWidth] = useState(0);
   const [current, setCurrent] = useState(initialPage);
+  const [zoomed, setZoomed] = useState(false);
+  const reportZoom = useCallback((value: boolean) => {
+    setZoomed(value);
+    onZoomChange?.(value);
+  }, [onZoomChange]);
 
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (width > 0) {
@@ -49,6 +56,7 @@ export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageCh
             extraData={pages}
             horizontal
             pagingEnabled
+            scrollEnabled={!zoomed}
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={onScrollEnd}
             getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
@@ -57,6 +65,8 @@ export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageCh
                 <ZoomableImage
                   uri={pages[item]?.uri ?? null}
                   accessibilityLabel={strings.card.imageLabel(name, strings.card.page(item + 1, pageCount))}
+                  onZoomChange={item === current ? reportZoom : undefined}
+                  fitRef={item === current ? fitRef : undefined}
                 />
               </View>
             )}

@@ -41,6 +41,7 @@ test('the app enables plain-text sharing on Android and leaves the iOS extension
   const plugins = require('../../app.json').expo.plugins;
   expect(plugins).toContain('./plugins/withProcessText');
   const [, options] = plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-share-intent');
-  expect(options.androidIntentFilters).toEqual(expect.arrayContaining(['text/plain', 'image/*', 'application/pdf']));
+  expect(options.androidIntentFilters).toEqual(expect.arrayContaining(['text/plain', 'application/pdf', 'image/jpeg', 'image/png', 'image/heic']));
+  expect(options.androidMultiIntentFilters).toEqual(expect.arrayContaining(['application/pdf', 'image/*']));
   expect(options.disableIOS).toBe(true);
 });

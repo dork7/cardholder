@@ -57,8 +57,8 @@ subscription. Documents you already have are never locked.
 
 Only if you choose Google Drive backup. Your library stays encrypted on the phone. In Drive, you
 can choose a passphrase-encrypted file or readable folders that Google and anyone with access to
-your Google account can open. Doc Keeper has no accounts or servers. It also connects for an
-update you request or purchases.
+your Google account can open. Doc Keeper has no accounts or servers. It also connects when you
+import from Drive, request an update or make a purchase.
 
 ### How are documents protected?
 
