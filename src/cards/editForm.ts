@@ -1,9 +1,9 @@
-import { cardNetwork, digitsOnly, luhnValid, paymentTitle, PaymentCardDetails } from '../analysis/paymentCard';
+import { cardNetwork, digitsOnly, hasLegacyPaymentFields, luhnValid, paymentTitle, PaymentCardDetails } from '../analysis/paymentCard';
 import { documentKey } from '../analysis/documentKey';
 import { DEFAULT_REMIND_DAYS, MAX_TAGS, READ_TEXT_MAX_LENGTH, TAG_MAX_LENGTH } from '../config';
 import { storedSpaceId } from '../spaces/spaces';
 import { Card, CardFields, CardImage, CardText, FrontImage, ImageChanges, NewCardImages, PdfDocument } from './types';
-import { FieldError, parseRemindDays, SENSITIVE_TEXT, validateCardFields } from './validate';
+import { FieldError, parseRemindDays, validateCardFields } from './validate';
 
 export interface EditDraft {
   paymentCard?: PaymentCardDetails;
@@ -132,12 +132,12 @@ type Touchable = Suggestable;
 
 export interface FormState {
   draft: EditDraft;
-  // Pictures a payment card number was seen on; while any remain, nothing read off the document is kept
-  // or suggested. 'pdf' stands for a saved PDF's other pages, cleared only by a new or removed PDF.
-  sensitiveSides?: ('front' | 'back' | 'pdf')[];
-  paymentSuggested?: boolean;
-  paymentTouched?: (keyof PaymentCardDetails)[]; // payment fields explicitly edited in this form
-  savedPhotoSides?: ('front' | 'back')[];
+  // Unconfirmed numbers live outside the saveable draft and belong to a specific photo.
+  paymentNumbers?: Partial<Record<'front' | 'back', string>>;
+  // A saved document the background reader suppressed (CardText.sensitive): its saved pictures, any of
+  // which may show the number. While one remains, nothing read off the document is kept or suggested.
+  // 'pdf' stands for a saved PDF's other pages; only a new or removed PDF clears it.
+  suppressed?: ('front' | 'back' | 'pdf')[];
   suggested: Partial<Record<Suggestable, number>>; // field → confidence of the suggestion it holds
   touched: Touchable[]; // fields the user set; suggestions leave them alone
   suggestedFrom?: Partial<Record<Suggestable, keyof CardText>>; // the picture each suggestion was read from
@@ -147,11 +147,9 @@ const BLANK: { [F in Suggestable]: EditDraft[F] } = { name: '', tags: [], expire
 
 export function formFor(card: Card | null): FormState {
   const touched: Touchable[] = card ? ['tags'] : [];
-  // Which picture showed the number isn't saved, so every one of them counts.
-  const sensitiveSides = card?.readText?.sensitive
-    ? card.pdf ? ['front', 'back', 'pdf'] as const : card.hasBack ? ['front', 'back'] as const : ['front'] as const : null;
-  return { draft: draftFor(card), suggested: {}, touched, ...(sensitiveSides && { sensitiveSides: [...sensitiveSides] }),
-    savedPhotoSides: card ? (card.hasBack ? ['front', 'back'] : ['front']) : [] };
+  const suppressed = card?.readText?.sensitive
+    ? [...(card.pdf ? ['pdf'] as const : []), 'front' as const, ...(card.hasBack ? ['back'] as const : [])] : undefined;
+  return { draft: draftFor(card), suggested: {}, touched, ...(suppressed && { suppressed }) };
 }
 
 const isSuggestable = (key: string): key is Suggestable => (SUGGESTABLE as readonly string[]).includes(key);
@@ -169,26 +167,10 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
   }
   // A replaced or removed picture takes back what it suggested; the new one is read afresh (#92).
   const suggestedFrom = { ...state.suggestedFrom };
-  const replacingPaymentPhoto = !!state.draft.paymentCard && (['front', 'back'] as const).some((side) =>
-    side in patch && (state.savedPhotoSides?.includes(side) || !!state.draft[side]));
-  if (replacingPaymentPhoto && draft.paymentCard) {
-    const previous = draft.paymentCard;
-    const paymentCard = { ...previous };
-    for (const field of ['number', 'network', 'cardholder', 'bank'] as const) {
-      if (!state.paymentTouched?.includes(field)) paymentCard[field] = '';
-    }
-    const number = digitsOnly(paymentCard.number);
-    draft = { ...draft, paymentCard,
-      documentKey: luhnValid(number) ? documentKey(`PAN:${number}`) : null,
-      name: !state.touched.includes('name') && draft.name === paymentTitle(previous) ? '' : draft.name,
-      expiresOn: state.touched.includes('expiresOn') ? draft.expiresOn : null };
-    if (!state.touched.includes('expiresOn')) {
-      delete suggested.expiresOn;
-      delete suggestedFrom.expiresOn;
-    }
-  }
+  const paymentNumbers = { ...state.paymentNumbers };
   for (const side of ['front', 'back'] as const) {
     if (!(side in patch)) continue;
+    delete paymentNumbers[side];
     for (const field of SUGGESTABLE) {
       if (suggestedFrom[field] !== side) continue;
       delete suggestedFrom[field];
@@ -203,21 +185,17 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
     draft = noteUnread(withSideText(draft, side, ''), side);
   }
   // A new or removed PDF always comes with removePdf; a new cover page of the same PDF doesn't.
-  const sensitiveSides = state.sensitiveSides?.filter((side) => !(side === 'pdf' ? 'removePdf' in patch : side in patch));
-  if (state.sensitiveSides?.length && !sensitiveSides?.length) {
-    // The pictures left were never read while the number was in view: read them again after saving.
+  const suppressed = state.suppressed?.filter((s) => !(s === 'pdf' ? 'removePdf' in patch : s in patch));
+  if (state.suppressed?.length && !suppressed?.length) {
+    // Every picture that could show the number is gone: the new ones are read afresh, and a number on
+    // them goes through confirmation like on any other document.
     draft = { ...draft, readText: null };
-    for (const side of ['front', 'back'] as const) {
-      const kept = side === 'front' || (!draft.removeBack && (!!draft.back || !!state.savedPhotoSides?.includes(side)));
-      if (kept && !patch[side]) draft = noteUnread(draft, side);
-    }
   }
   return {
     ...state,
     draft,
-    sensitiveSides,
-    ...(('paymentCard' in patch || replacingPaymentPhoto) && { paymentSuggested: false }),
-    ...('paymentCard' in patch && patch.paymentCard === undefined && { paymentTouched: [] }),
+    suppressed,
+    paymentNumbers,
     suggested,
     touched,
     suggestedFrom,
@@ -225,39 +203,55 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
 }
 
 export function editPaymentField(state: FormState, patch: Partial<PaymentCardDetails>): FormState {
-  const current = state.draft.paymentCard ?? { number: '', network: '', cardholder: '', bank: '', currency: '' };
+  const current = state.draft.paymentCard;
+  if (!current) return state;
   const paymentCard = { ...current, ...patch };
   const number = digitsOnly(paymentCard.number);
-  if (patch.number !== undefined) paymentCard.network = cardNetwork(number) ?? '';
-  const name = !state.draft.name || state.draft.name === paymentTitle(current) ? paymentTitle(paymentCard) : state.draft.name;
+  const legacy = hasLegacyPaymentFields(current);
+  if (patch.number !== undefined && legacy) paymentCard.network = cardNetwork(number) ?? '';
+  const name = legacy && (!state.draft.name || state.draft.name === paymentTitle(current))
+    ? paymentTitle(paymentCard) : state.draft.name;
   const next = editField(state, { paymentCard, documentKey: luhnValid(number) ? documentKey(`PAN:${number}`) : null, readText: null });
-  const touched = Object.keys(patch) as (keyof PaymentCardDetails)[];
-  if (patch.number !== undefined) touched.push('network');
-  return { ...next, draft: { ...next.draft, name }, paymentTouched: [...new Set([...(state.paymentTouched ?? []), ...touched])] };
+  return { ...next, draft: { ...next.draft, name } };
+}
+
+export function pendingPaymentNumber(state: FormState): string | undefined {
+  return state.paymentNumbers?.front ?? state.paymentNumbers?.back;
+}
+
+export function confirmPaymentNumber(draft: EditDraft, number: string): EditDraft {
+  // A new scan of the same card must not trim an existing record.
+  const sameCard = draft.paymentCard?.number === number;
+  const paymentCard = sameCard ? draft.paymentCard : { number };
+  const oldTitle = draft.paymentCard && paymentTitle(draft.paymentCard);
+  return {
+    ...draft, paymentCard,
+    name: !sameCard && draft.name === oldTitle ? '' : draft.name,
+    expiresOn: sameCard ? draft.expiresOn : null,
+    documentKey: documentKey(`PAN:${number}`), readText: null,
+  };
 }
 
 export function applyAnalysis(
   state: FormState,
-  analysis: { [F in Suggestable]?: { value: EditDraft[F]; confidence: number } } & { documentKey?: string; paymentCard?: { number: { value: string }; network?: { value: string }; cardholder?: { value: string }; bank?: { value: string }; expiresOn?: { value: string } } },
-  side?: keyof CardText,
+  analysis: { [F in Suggestable]?: { value: EditDraft[F]; confidence: number } } & { documentKey?: string; paymentCard?: { number: { value: string } } },
+  side?: 'front' | 'back',
 ): FormState {
-  if (state.sensitiveSides?.length) return state; // nothing read off a payment card is suggested
+  if (state.draft.readText?.sensitive) return state; // a suppressed document takes nothing read off it
   let { draft, suggested } = state;
   let suggestedFrom = state.suggestedFrom ?? {};
-  // Not a field anyone sees or edits: the newest photo that names its document wins.
-  if (analysis.documentKey && !analysis.paymentCard && !draft.paymentCard) draft = { ...draft, documentKey: analysis.documentKey };
-  if (analysis.paymentCard) {
-    const p = analysis.paymentCard;
-    const old = draft.paymentCard;
-    const touched = state.paymentTouched ?? [];
-    const number = touched.includes('number') ? old?.number ?? '' : p.number.value;
-    const paymentCard = { number, network: cardNetwork(digitsOnly(number)) ?? '',
-      cardholder: touched.includes('cardholder') ? old?.cardholder ?? '' : p.cardholder?.value ?? old?.cardholder ?? '',
-      bank: touched.includes('bank') ? old?.bank ?? '' : p.bank?.value ?? old?.bank ?? '', currency: old?.currency ?? '' };
-    const normalized = digitsOnly(number);
-    draft = { ...draft, paymentCard, documentKey: luhnValid(normalized) ? documentKey(`PAN:${normalized}`) : null,
-      name: state.touched.includes('name') ? draft.name : paymentTitle(paymentCard), readText: null };
+  if (analysis.paymentCard && side) {
+    const number = digitsOnly(analysis.paymentCard.number.value);
+    if (!luhnValid(number)) return state;
+    // The other side may have finished first. Discard its suggestions, never user edits.
+    for (const field of SUGGESTABLE) {
+      if (suggested[field] !== undefined) draft = { ...draft, [field]: BLANK[field] };
+    }
+    return { ...state, draft: { ...draft, readText: null, documentKey: state.draft.paymentCard ? draft.documentKey : null },
+      suggested: {}, suggestedFrom: {}, paymentNumbers: { ...state.paymentNumbers, [side]: number } };
   }
+  if (pendingPaymentNumber(state) || draft.paymentCard) return state;
+  if (analysis.documentKey) draft = { ...draft, documentKey: analysis.documentKey };
   for (const field of SUGGESTABLE) {
     const guess = analysis[field];
     if (!guess || state.touched.includes(field)) continue;
@@ -272,29 +266,13 @@ export function applyAnalysis(
     suggested = { ...suggested, [field]: guess.confidence };
     if (side) suggestedFrom = { ...suggestedFrom, [field]: side };
   }
-  return { ...state, draft, suggested, suggestedFrom, ...(analysis.paymentCard && { paymentSuggested: true }) };
+  return { ...state, draft, suggested, suggestedFrom };
 }
 
 // Keeps what was read off one side, for search. A card that was never read starts with both sides blank;
 // a side whose photo is removed is blanked (removeReadSide).
-export function applyReadText(state: FormState, side: 'front' | 'back', text: string | null): FormState {
-  if (text === null) {
-    // Take back whatever the other picture suggested: it was read off the same payment card.
-    let draft: EditDraft = { ...state.draft, documentKey: null };
-    const suggested = { ...state.suggested };
-    for (const field of SUGGESTABLE) {
-      if (suggested[field] === undefined) continue;
-      delete suggested[field];
-      draft = { ...draft, [field]: BLANK[field] };
-    }
-    const sensitiveSides = [...(state.sensitiveSides ?? []).filter((s) => s !== side), side];
-    return { ...state, sensitiveSides, suggested, suggestedFrom: {},
-      draft: dropUnread({ ...draft, readText: SENSITIVE_TEXT }, side) };
-  }
-  if (state.sensitiveSides?.length) {
-    return { ...state, draft: dropUnread({ ...state.draft, readText: SENSITIVE_TEXT }, side) };
-  }
-  if (state.draft.paymentCard) return { ...state, draft: dropUnread({ ...state.draft, readText: null }, side) };
+export function applyReadText(state: FormState, side: keyof CardText, text: string): FormState {
+  if (state.draft.paymentCard || pendingPaymentNumber(state)) return { ...state, draft: dropUnread({ ...state.draft, readText: null }, side) };
   const draft = withSideText(state.draft, side, text.slice(0, READ_TEXT_MAX_LENGTH), { create: true });
   return { ...state, draft: dropUnread(draft, side) };
 }

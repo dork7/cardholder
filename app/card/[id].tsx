@@ -22,7 +22,7 @@ import { useCardImage } from '../../src/hooks/useCardImage';
 import { useCardPdf } from '../../src/hooks/usePdf';
 import { PdfPager } from '../../src/ui/PdfPager';
 import { displayName } from '../../src/cards/display';
-import { maskedNumber } from '../../src/analysis/paymentCard';
+import { hasLegacyPaymentFields, maskedNumber, paymentEnding } from '../../src/analysis/paymentCard';
 import { deleteWithUndo } from '../../src/cards/deleteWithUndo';
 import { expiryLabel, expiryStatus, needsExpiryAlert } from '../../src/cards/expiry';
 import { ExpiryAlert } from '../../src/ui/ExpiryAlert';
@@ -436,7 +436,8 @@ export default function CardView() {
             {card.paymentCard && !staff && <View style={{ gap: 8 }} testID="payment-card-fields">
               {!!card.paymentCard.cardholder && <Text style={[styles.meta, { color: theme.text }]}>{card.paymentCard.cardholder}</Text>}
               <Text style={[styles.meta, { color: theme.text, fontVariant: ['tabular-nums'] }]} testID="payment-card-number">
-                {numberRevealed ? card.paymentCard.number : maskedNumber(card.paymentCard.number)}
+                {numberRevealed ? card.paymentCard.number : hasLegacyPaymentFields(card.paymentCard)
+                  ? maskedNumber(card.paymentCard.number) : paymentEnding(card.paymentCard.number)}
               </Text>
               <Button variant="secondary" label={numberRevealed ? 'Hide card number' : 'Reveal card number'}
                 onPress={() => setNumberRevealed((shown) => !shown)} testID="payment-card-reveal" />

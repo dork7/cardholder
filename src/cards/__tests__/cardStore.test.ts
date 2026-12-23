@@ -507,6 +507,17 @@ test('the text read off a card is sealed with it and comes back', async () => {
   expect((await store.get(card.id))?.readText).toEqual({ front: 'NEW', back: '' });
 });
 
+test('a number-only payment record round-trips without extra fields or OCR', async () => {
+  const { store, db, aead } = await makeStore();
+  const paymentCard = { number: '4111111111111111' };
+  const card = await store.create(fields({ paymentCard, readText: { front: 'CVV 123', back: '' } }), images('payment'));
+  expect((await store.get(card.id))?.paymentCard).toEqual(paymentCard);
+  const row = await db.getFirstAsync<{ payload: Uint8Array }>('SELECT payload FROM cards WHERE id = ?', [card.id]);
+  const sealed = JSON.parse(utf8.decode(aead.open(row!.payload)));
+  expect(sealed.paymentCard).toEqual(paymentCard);
+  expect(sealed.readText).toBeNull();
+});
+
 test('payment fields are sealed, and a payment OCR transcript is not persisted', async () => {
   const { store, db, aead } = await makeStore();
   const paymentCard = { number: '4111111111111111', network: 'Visa', bank: 'HSBC', currency: 'EUR', cardholder: 'JANE SMITH' };

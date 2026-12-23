@@ -18,6 +18,7 @@ import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src
 import { SpaceField } from '../src/spaces/SpaceField';
 import { storedSpaceId } from '../src/spaces/spaces';
 import { strings } from '../src/strings';
+import { askPaymentNumber } from '../src/ui/askPaymentNumber';
 import { askPhotoQuality } from '../src/ui/askPhotoQuality';
 import { BottomSheet } from '../src/ui/BottomSheet';
 import { Button } from '../src/ui/Button';
@@ -177,7 +178,7 @@ export default function BatchAddScreen() {
       async (image) => {
         const problem = await checkPhotoQuality(image.jpegBase64).catch(() => null);
         return !problem || await askPhotoQuality(problem, 'front', false) === 'keep';
-      });
+      }, (number) => askPaymentNumber(number, false));
     const retained = items.filter((item, index) => {
       if (index >= result.attempted || result.failed.has(item.file.path)) return true;
       owned.current.delete(item.file.path);

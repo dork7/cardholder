@@ -191,23 +191,117 @@ describe('document fields', () => {
     expect(screen.getByTestId('card-name')).toBeTruthy();
   }
 
-  test('a new document stays a document when the photo contains a payment number', async () => {
-    mockAnalyze.mockResolvedValue({
-      paymentCard: { number: { value: paymentCard.number } },
-      name: { value: 'Visa · 1111', confidence: 0.8 },
-      documentKey: 'payment-key', text: paymentCard.number,
-    });
+  const scan = { paymentCard: { number: { value: paymentCard.number } }, text: paymentCard.number };
+  test('a new document asks before saving only the detected number', async () => {
+    mockAnalyze.mockResolvedValue(scan);
     await render(<EditCard />);
     expectDocumentOnly();
     await fireEvent.press(screen.getByTestId('front-library'));
     expectDocumentOnly();
-    expect(screen.getByTestId('card-name').props.value).toBe('');
+    expect(screen.queryByTestId('extract-expiry')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
+    alert.mockImplementation((title, _body, buttons) => {
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(title).toBe('Save payment card number •••• 1111?');
+      buttons.find((b: { text: string }) => b.text === strings.edit.saveNumber).onPress();
+    });
     await save();
     const fields = mockCreate.mock.calls[0][0];
-    expect(fields.paymentCard).toBeUndefined();
-    expect(fields.documentKey).toBeNull();
-    expect(fields.readText).toEqual({ front: '', back: '', sensitive: true });
+    expect(fields.paymentCard).toEqual({ number: paymentCard.number });
+    expect(fields).toMatchObject({ name: 'Wallet', expiresOn: null, readText: null });
+  });
+
+  test('replacing a duplicate photo of the same number preserves saved details', async () => {
+    mockCards = [makeCard({ name: 'Gym', tags: [], paymentCard, expiresOn: '2031-02-28' })];
+    mockAnalyze.mockResolvedValue(scan);
+    await fillNewCard();
+    alert.mockImplementation((title, _body, buttons) => {
+      const action = title === strings.edit.duplicateTitle('Gym') ? strings.edit.replace : strings.edit.saveNumber;
+      buttons.find((b: { text: string }) => b.text === action).onPress();
+    });
+    await save();
+    expect(mockUpdate.mock.calls[0][1]).toMatchObject({ paymentCard, expiresOn: '2031-02-28' });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test.each(['cancel', 'dismiss'])('%s leaves a detected card unwritten', async (choice) => {
+    mockAnalyze.mockResolvedValue(scan);
+    await fillNewCard();
+    alert.mockImplementation((_title, _body, buttons, options) => {
+      if (choice === 'dismiss') options.onDismiss();
+      else buttons.find((b: { text: string }) => b.text === strings.common.cancel).onPress();
+    });
+    await save();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+    mockAnalyze.mockResolvedValue({});
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await save();
+    expect(mockCreate.mock.calls[0][0].paymentCard).toBeUndefined();
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  test('Save waits for the photo read so a slow number cannot bypass confirmation', async () => {
+    let finish: (a: unknown) => void = () => {};
+    mockAnalyze.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await fillNewCard();
+    expect(screen.getByTestId('save-card')).toBeDisabled();
+    await act(async () => finish(scan));
+    expect(screen.getByTestId('save-card')).toBeEnabled();
+  });
+
+  const opposite = {
+    name: { value: 'Security Code 927', confidence: .9 }, text: '927',
+    expiresOn: { value: '2030-01-01', confidence: .9 }, category: { value: 'insurance', confidence: .9 },
+    documentKey: 'a'.repeat(64),
+  };
+  const confirmNumber = () => alert.mockImplementation((_title, _body, buttons) =>
+    buttons.find((b: { text: string }) => b.text === strings.edit.saveNumber)?.onPress());
+
+  test.each(['front', 'back'])('a number on the %s blocks automatic details from the other side', async (side) => {
+    mockAnalyze.mockResolvedValueOnce(side === 'front' ? scan : opposite)
+      .mockResolvedValueOnce(side === 'back' ? scan : opposite);
+    await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.press(screen.getByTestId('back-library'));
+    expect(screen.getByTestId('card-name').props.value).toBe('');
+    confirmNumber();
+    await save();
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({
+      name: '', expiresOn: null, tags: [], documentKey: expect.not.stringMatching(/^a+$/), readText: null,
+    });
+  });
+
+  test('adding a back after reopening a saved number cannot expose its security code', async () => {
+    const { store } = await makeStore();
+    mockAnalyze.mockResolvedValueOnce(scan).mockResolvedValueOnce(opposite);
+    const editor = await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
+    confirmNumber();
+    await save();
+    await editor.unmount();
+    const [fields, images] = mockCreate.mock.calls[0];
+    const saved = await store.create(fields, images);
+    mockCards = [(await store.get(saved.id))!];
+    mockParams = { id: saved.id };
+    mockServices.store.loadImage.mockResolvedValueOnce(await store.loadImage(saved.id, 'front'));
+    await render(<EditCard />);
+    await fireEvent.press(await screen.findByTestId('back-library'));
+    await save();
+    expect(mockUpdate.mock.calls[0][1]).toMatchObject({ name: 'Wallet', tags: [], expiresOn: null, readText: null });
+  });
+
+  test('reopening a number-only record never offers legacy fields', async () => {
+    mockParams = { id: 'card1' };
+    mockCards = [makeCard({ paymentCard: { number: paymentCard.number } })];
+    await render(<EditCard />);
+    expect(screen.getByTestId('payment-number').props.value).toBe(paymentCard.number);
+    expect(screen.queryByTestId('payment-bank')).toBeNull();
+    expect(screen.queryByTestId('payment-network')).toBeNull();
+    expect(screen.queryByTestId('extract-expiry')).toBeNull();
   });
 
   test.each([true, false])('a payment photo suppresses both sides of OCR, front first: %s', async (frontFirst) => {
@@ -222,49 +316,11 @@ describe('document fields', () => {
     const back = () => finishBack({ text: '123' });
     await act(async () => (frontFirst ? front : back)());
     await act(async () => (frontFirst ? back : front)());
-    await save();
-    expect(mockCreate.mock.calls[0][0].readText).toEqual({ front: '', back: '', sensitive: true });
-  });
-
-  const detected = { paymentCard: { number: { value: paymentCard.number } } };
-  const opposite = {
-    name: { value: 'Security Code 927', confidence: .9 }, text: '927',
-    expiresOn: { value: '2030-01-01', confidence: .9 }, category: { value: 'insurance', confidence: .9 },
-    documentKey: 'a'.repeat(64),
-  };
-
-  test.each(['front', 'back'])('a number on the %s blocks automatic details from the other side', async (side) => {
-    mockAnalyze.mockResolvedValueOnce(side === 'front' ? detected : opposite)
-      .mockResolvedValueOnce(side === 'back' ? detected : opposite);
-    await render(<EditCard />);
-    await fireEvent.press(screen.getByTestId('front-library'));
-    await fireEvent.press(screen.getByTestId('back-library'));
-    expect(screen.getByTestId('card-name').props.value).toBe('');
-    await save();
-    expect(mockCreate.mock.calls[0][0]).toMatchObject({
-      name: '', expiresOn: null, tags: [], documentKey: null, readText: { front: '', back: '', sensitive: true },
+    alert.mockImplementation((_title, _body, buttons) => {
+      buttons.find((b: { text: string }) => b.text === strings.edit.saveNumber).onPress();
     });
-  });
-
-  test('adding a back after reopening a sensitive document cannot expose its security code', async () => {
-    const { store } = await makeStore();
-    mockAnalyze.mockResolvedValueOnce(detected).mockResolvedValueOnce(opposite);
-    const editor = await render(<EditCard />);
-    await fireEvent.press(screen.getByTestId('front-library'));
-    await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
     await save();
-    await editor.unmount();
-    const [fields, images] = mockCreate.mock.calls[0];
-    const saved = await store.create(fields, images);
-    mockCards = [(await store.get(saved.id))!];
-    mockParams = { id: saved.id };
-    mockServices.store.loadImage.mockResolvedValueOnce(await store.loadImage(saved.id, 'front'));
-    await render(<EditCard />);
-    await fireEvent.press(await screen.findByTestId('back-library'));
-    await save();
-    expect(mockUpdate.mock.calls[0][1]).toMatchObject({
-      name: 'Wallet', tags: [], expiresOn: null, readText: { front: '', back: '', sensitive: true },
-    });
+    expect(mockCreate.mock.calls[0][0].readText).toBeNull();
   });
 
   test('an existing document has no kind choice or payment fields', async () => {

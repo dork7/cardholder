@@ -2,10 +2,19 @@ import { OcrLine, Guess } from './types';
 
 export interface PaymentCardDetails {
   number: string;
-  network: string;
-  cardholder: string;
-  bank: string;
-  currency: string;
+  network?: string;
+  cardholder?: string;
+  bank?: string;
+  currency?: string;
+}
+
+// Legacy records included these fields even when their values were blank.
+export function hasLegacyPaymentFields(card: Partial<PaymentCardDetails>): boolean {
+  return [card.cardholder, card.bank, card.currency, card.network].some((field) => typeof field === 'string');
+}
+
+export function paymentEnding(number: string): string {
+  return `•••• ${number.slice(-4)}`;
 }
 
 // Build an allowlisted record at every storage boundary; an imported object cannot add a CVV.
@@ -14,6 +23,8 @@ export function cleanPaymentCard(value: unknown): PaymentCardDetails | undefined
   const input = value as Record<string, unknown>;
   const number = typeof input.number === 'string' ? digitsOnly(input.number) : '';
   if (!luhnValid(number)) return undefined;
+  // Number-only captures stay number-only across saves and backup restores.
+  if (!hasLegacyPaymentFields(input)) return { number };
   const field = (key: string, max: number) => typeof input[key] === 'string' ? input[key].trim().slice(0, max) : '';
   return { number, network: cardNetwork(number) ?? '', cardholder: field('cardholder', 60), bank: field('bank', 60), currency: field('currency', 12) };
 }
@@ -43,9 +54,6 @@ export function cardNetwork(number: string): string | undefined {
   return undefined;
 }
 
-const BANKS = ['Emirates NBD', 'HSBC', 'ADCB', 'First Abu Dhabi Bank', 'FAB', 'Mashreq', 'ENBD'];
-const EXCLUDE_NAME = /\b(?:visa|mastercard|amex|american express|discover|jcb|unionpay|debit|credit|platinum|gold|signature|infinite|world|valid|thru|expiry|exp|card|bank|customer|member|name|cvv|cvc|security)\b/i;
-
 export function paymentNumber(lines: readonly Pick<OcrLine, 'text'>[]): Guess<string> | undefined {
   for (const line of lines) {
     for (const match of line.text.matchAll(/\d+(?:[ -]\d+)*/g)) {
@@ -71,39 +79,6 @@ export function paymentNumber(lines: readonly Pick<OcrLine, 'text'>[]): Guess<st
     }
   }
   return undefined;
-}
-
-export function paymentExpiry(lines: readonly OcrLine[]): Guess<string> | undefined {
-  const options: { value: string; confidence: number }[] = [];
-  lines.forEach((line, i) => {
-    const context = `${lines[i - 1]?.text ?? ''} ${line.text}`;
-    for (const match of line.text.matchAll(/\b(0[1-9]|1[0-2])\s*[/.-]\s*(\d{2}|20\d{2})\b/g)) {
-      const year = match[2].length === 2 ? 2000 + Number(match[2]) : Number(match[2]);
-      const month = Number(match[1]);
-      const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      options.push({ value: `${year}-${match[1]}-${String(last).padStart(2, '0')}`, confidence: /\b(?:valid\s*thru|good\s*thru|exp(?:iry|ires)?\b)/i.test(context) ? 0.9 : 0.7 });
-    }
-  });
-  return options.sort((a, b) => b.confidence - a.confidence)[0];
-}
-
-export function paymentBank(lines: readonly OcrLine[]): Guess<string> | undefined {
-  for (const line of lines) {
-    const bank = BANKS.find((name) => new RegExp(`\\b${name}\\b`, 'i').test(line.text));
-    if (bank) return { value: bank === 'ENBD' ? 'Emirates NBD' : bank, confidence: 0.75 };
-  }
-  return undefined;
-}
-
-export function paymentCardholder(lines: readonly OcrLine[]): Guess<string> | undefined {
-  const candidates = lines.filter(({ text }) => {
-    const trimmed = text.trim();
-    return trimmed === trimmed.toUpperCase() && /^[A-Z][A-Z' -]{4,48}$/.test(trimmed) &&
-      trimmed.split(/\s+/).length >= 2 && trimmed.split(/\s+/).length <= 4 &&
-      !EXCLUDE_NAME.test(trimmed) && !BANKS.some((bank) => trimmed.includes(bank.toUpperCase()));
-  });
-  const candidate = candidates.at(-1);
-  return candidate ? { value: candidate.text.trim(), confidence: 0.6 } : undefined;
 }
 
 export function paymentTitle(card: Pick<PaymentCardDetails, 'bank' | 'network' | 'currency' | 'number'>): string {

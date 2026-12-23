@@ -2,10 +2,13 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import ImagePicker from 'react-native-image-crop-picker';
-import { canReadText, readPhotoText } from '../analysis/readPhoto';
+import { canReadText } from '../analysis/readPhoto';
+import { analyzeImage } from '../analysis/analyze';
+import { documentKey } from '../analysis/documentKey';
+import { CardAnalysis } from '../analysis/types';
 import { CardStore } from '../cards/cardStore';
 import { Card, FrontImage, looksVertical, NewCardImages } from '../cards/types';
-import { SENSITIVE_TEXT, validateCardFields } from '../cards/validate';
+import { validateCardFields } from '../cards/validate';
 import { IMAGE_MAX_EDGE, IMAGE_QUALITY, NAME_MAX_LENGTH } from '../config';
 import { base64 } from '../crypto/bytes';
 import { cropFullPhoto, discardFile, makeThumbnail } from '../images/capture';
@@ -113,6 +116,7 @@ export async function saveBatch(
   onProgress: (complete: number) => void,
   readImages = batchImages,
   acceptPhoto: (image: FrontImage) => Promise<boolean> = async () => true,
+  confirmNumber: (number: string) => Promise<boolean> = async () => false,
 ) {
   const saved: Card[] = [];
   const failed = new Set<string>();
@@ -124,13 +128,16 @@ export async function saveBatch(
     try {
       const images = await readImages(item);
       if (!images.pdf && !await acceptPhoto(images.front)) throw new Error('Photo needs review');
-      const read = async (image: FrontImage | NewCardImages['back']) => canReadText && image
-        ? await readPhotoText(image.jpegBase64).catch(() => '') : '';
+      const read = async (image: FrontImage | NewCardImages['back']): Promise<CardAnalysis> => canReadText && image
+        ? await analyzeImage(image.jpegBase64).catch(() => ({})) : {};
       const [front, back] = await Promise.all([read(images.front), read(images.back)]);
+      const number = (front.paymentCard ?? back.paymentCard)?.number.value;
+      if (number && !await confirmNumber(number)) throw new Error('Payment number not confirmed');
       const fields = validateCardFields({
         name: item.name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
-        vertical: looksVertical(images.front.aspect), readText: front === null || back === null
-          ? SENSITIVE_TEXT : front || back ? { front, back } : null,
+        vertical: looksVertical(images.front.aspect),
+        ...(number && { paymentCard: { number }, documentKey: documentKey(`PAN:${number}`) }),
+        readText: !number && (front.text || back.text) ? { front: front.text ?? '', back: back.text ?? '' } : null,
       });
       if (!fields.ok) throw new Error('Invalid document fields');
       saved.push(await store.create(fields.value, images));

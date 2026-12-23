@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition, useReducedMotion } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EASE_OUT } from '../../src/ui/motion';
 import { useApp } from '../../src/app/AppProvider';
+import { hasLegacyPaymentFields } from '../../src/analysis/paymentCard';
 import { analyzeImage } from '../../src/analysis/analyze';
 import { readPhotoText } from '../../src/analysis/readPhoto';
 import { indexPdfAfterSave } from '../../src/cards/readBackfill';
@@ -16,6 +17,8 @@ import { allTags, hasTag, normalizeTags, sameTag, tagOptions } from '../../src/c
 import { suggestedTag } from '../../src/analysis/documentType';
 import {
   applyAnalysis,
+  confirmPaymentNumber,
+  pendingPaymentNumber,
   applyReadText,
   removeReadSide,
   editField,
@@ -40,6 +43,7 @@ import { canPickPdf, isPdfLocked, PDF_BACK_PAGE, PdfTooLargeError, pickPdf, read
 import { discardShared } from '../../src/share/sharedFiles';
 import { takePendingShared } from '../../src/share/sharedIn';
 import { explainReminderPermission } from '../../src/reminders/scheduler';
+import { askPaymentNumber } from '../../src/ui/askPaymentNumber';
 import { askReplace } from '../../src/ui/askReplace';
 import { askPhotoQuality } from '../../src/ui/askPhotoQuality';
 import { strings } from '../../src/strings';
@@ -316,11 +320,6 @@ export default function EditCard() {
     analyzeImage(jpegBase64)
       .then((analysis) => {
         if (reads.current[side] !== read) return;
-        // Only saved payment cards expose payment fields. Don't save hidden suggestions or index the number.
-        if (analysis.paymentCard && !existing?.paymentCard) {
-          setForm((f) => applyReadText(f, side, null));
-          return;
-        }
         // The document's own type ("Residency") when it names one, else its broad kind ("ID").
         const suggestion = { ...analysis, tags: suggestedTag(analysis, allTags(cards)) };
         setForm((f) => applyReadText(applyAnalysis(f, suggestion, side), side, analysis.text ?? ''));
@@ -368,15 +367,22 @@ export default function EditCard() {
     setOriginal('back', null);
   };
 
+  const detectedNumber = pendingPaymentNumber(form);
+  const replacingNumber = !!detectedNumber && detectedNumber !== draft.paymentCard?.number;
   const save = async () => {
-    if (writing.current) return;
-    const plan = planSave(draft, { existing });
+    if (writing.current || reading > 0 || busy) return;
+    writing.current = true;
+    if (detectedNumber && !await askPaymentNumber(detectedNumber, !!draft.paymentCard && replacingNumber)) {
+      writing.current = false;
+      return;
+    }
+    const plan = planSave(detectedNumber ? confirmPaymentNumber(draft, detectedNumber) : draft, { existing });
     if (plan.kind === 'invalid') {
+      writing.current = false;
       setErrors(plan.errors);
       showFirstError(plan.errors);
       return;
     }
-    writing.current = true;
     // The quality check runs after a photo is cropped. A result for a replaced photo is discarded.
     // Only newly selected photos are checked; an unchanged saved photo and PDF pages are not.
     if (!pdfInfo) {
@@ -409,12 +415,17 @@ export default function EditCard() {
         return;
       }
       if (choice === 'replace') {
-        // The new photos take over the old card; a back the new card doesn't have is removed. The card
+        // A new photo of the same payment card must not trim the saved record.
+        const samePayment = duplicate.paymentCard && duplicate.paymentCard.number === plan.fields.paymentCard?.number;
         const personId = plan.fields.personId ?? (plan.newPerson ? null : duplicate.personId);
         await write({
           kind: 'update',
           id: duplicate.id,
-          fields: { ...plan.fields, personId, ...(plan.fields.spaceId === undefined && { spaceId: duplicate.spaceId }) },
+          fields: {
+            ...plan.fields, personId,
+            ...(plan.fields.spaceId === undefined && { spaceId: duplicate.spaceId }),
+            ...(samePayment && { paymentCard: duplicate.paymentCard, expiresOn: duplicate.expiresOn, remindDaysBefore: duplicate.remindDaysBefore }),
+          },
           // A photo card taking over a PDF card drops the PDF.
           changes: { ...plan.images, pdf: plan.images.pdf ?? null },
           newPerson: plan.newPerson,
@@ -625,33 +636,34 @@ export default function EditCard() {
                 style={inputStyle}
               />
             </Field>
-            {existing?.paymentCard && draft.paymentCard && <>
-              {form.paymentSuggested && <Text style={{ color: theme.muted, fontSize: 14 }}>{strings.edit.suggested}. Check the payment details before saving.</Text>}
+            {existing?.paymentCard && draft.paymentCard && !replacingNumber && <>
               <Field label="Card number" error={errorText('bad-card-number')}>
                 <TextInput testID="payment-number" value={draft.paymentCard.number} onChangeText={(number) => updatePayment({ number })}
                   keyboardType="number-pad" autoCorrect={false} maxLength={23} accessibilityLabel="Card number" style={inputStyle} />
               </Field>
-              <Field label="Network">
-                <TextInput testID="payment-network" value={draft.paymentCard.network} editable={false}
-                  accessibilityLabel="Network" style={inputStyle} />
-              </Field>
-              <Field label="Cardholder name">
-                <TextInput testID="payment-cardholder" value={draft.paymentCard.cardholder} onChangeText={(cardholder) => updatePayment({ cardholder })}
-                  autoCapitalize="characters" maxLength={60} accessibilityLabel="Cardholder name" style={inputStyle} />
-              </Field>
-              <Field label="Bank (optional)">
-                <TextInput testID="payment-bank" value={draft.paymentCard.bank} onChangeText={(bank) => updatePayment({ bank })}
-                  autoCapitalize="words" maxLength={60} accessibilityLabel="Bank" style={inputStyle} />
-              </Field>
-              <Field label="Currency (optional)">
-                <TextInput testID="payment-currency" value={draft.paymentCard.currency} onChangeText={(currency) => updatePayment({ currency })}
-                  autoCapitalize="characters" maxLength={12} accessibilityLabel="Currency" placeholder="e.g. EUR"
-                  placeholderTextColor={theme.muted} style={inputStyle} />
-                <ChipRow accessibilityLabel="Suggested currencies" chips={['AED', 'EUR', 'USD', 'GBP'].map((currency) => ({
-                  key: currency, label: currency, selected: draft.paymentCard?.currency === currency,
-                  onPress: () => updatePayment({ currency }), testID: `payment-currency-${currency}`,
-                }))} />
-              </Field>
+              {hasLegacyPaymentFields(draft.paymentCard) && <>
+                <Field label="Network">
+                  <TextInput testID="payment-network" value={draft.paymentCard.network} editable={false}
+                    accessibilityLabel="Network" style={inputStyle} />
+                </Field>
+                <Field label="Cardholder name">
+                  <TextInput testID="payment-cardholder" value={draft.paymentCard.cardholder} onChangeText={(cardholder) => updatePayment({ cardholder })}
+                    autoCapitalize="characters" maxLength={60} accessibilityLabel="Cardholder name" style={inputStyle} />
+                </Field>
+                <Field label="Bank (optional)">
+                  <TextInput testID="payment-bank" value={draft.paymentCard.bank} onChangeText={(bank) => updatePayment({ bank })}
+                    autoCapitalize="words" maxLength={60} accessibilityLabel="Bank" style={inputStyle} />
+                </Field>
+                <Field label="Currency (optional)">
+                  <TextInput testID="payment-currency" value={draft.paymentCard.currency} onChangeText={(currency) => updatePayment({ currency })}
+                    autoCapitalize="characters" maxLength={12} accessibilityLabel="Currency" placeholder="e.g. EUR"
+                    placeholderTextColor={theme.muted} style={inputStyle} />
+                  <ChipRow accessibilityLabel="Suggested currencies" chips={['AED', 'EUR', 'USD', 'GBP'].map((currency) => ({
+                    key: currency, label: currency, selected: draft.paymentCard?.currency === currency,
+                    onPress: () => updatePayment({ currency }), testID: `payment-currency-${currency}`,
+                  }))} />
+                </Field>
+              </>}
             </>}
             <Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
               {namingTag ? (
@@ -702,7 +714,7 @@ export default function EditCard() {
               </View> : <ChipRow chips={personChips} accessibilityLabel={strings.people.person} />}
             </Field>}
           </Panel>
-          <Panel style={styles.group} onLayout={onPanelLayout('expiry')}>
+          {!replacingNumber && (!draft.paymentCard || hasLegacyPaymentFields(draft.paymentCard)) && <Panel style={styles.group} onLayout={onPanelLayout('expiry')}>
             <ExpiryField
               value={draft.expiresOn}
               onChange={(expiresOn) => update({ expiresOn })}
@@ -737,7 +749,7 @@ export default function EditCard() {
                 </Field>
               </Animated.View>
             )}
-          </Panel>
+          </Panel>}
           {/* Destructive, so it sits at the very end of the form, well apart from the save bar. */}
           {existing && (
             // Glides, rather than jumps, when a field above it appears or goes.
@@ -757,7 +769,7 @@ export default function EditCard() {
               <Button
                 label={saving ? strings.edit.saving : isNew ? strings.edit.create : strings.edit.saveChanges}
                 onPress={save}
-                disabled={saving}
+                disabled={saving || reading > 0 || !!busy}
                 testID="save-card"
               />
             </View>

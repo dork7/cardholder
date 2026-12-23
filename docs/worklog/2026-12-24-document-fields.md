@@ -12,9 +12,8 @@
 - Added both editor read orders, real analysis during reindexing with the number on either side, and a PDF with the number on a later page. The other side's unlabelled security code must stay out of search and Markdown.
 - Verification passed with all 1,245 Jest tests, all 16 focused reindexing tests, TypeScript and the whitespace check.
 
-## Re-verify fixes (Codex probes on 57f214b)
+## Re-verify fixes (Codex probes on 57f214b), as merged into #203
 
-- A payment number on either side now also takes back the other side's automatic name, tags, expiry and document key, and blocks later suggestions (`applyReadText(..., null)`, `applyAnalysis`).
-- Suppression is persisted as `CardText.sensitive`. Reopening such a document restores it for every saved picture (and a PDF's other pages), so adding a back cannot index a security code. Replacing every flagged picture lifts it and leaves the remaining pictures to be read again after saving.
-- `rereadCard` keeps a sensitive document blank: photos are not read again, and PDF reindexing keeps every page blank even when the embedded text layer does not show the number. Batch import saves the flag.
-- Saving before a new picture is read no longer drops suppression: `planSave` keeps `SENSITIVE_TEXT` while the draft is sensitive, and a new PDF cover keeps the flag when its page text is dropped (`src/cards/__tests__/paymentSuppression.test.ts`).
+- #202 persists suppression as `CardText.sensitive`; `rereadCard` keeps such a document blank, and PDF reindexing keeps every page blank even when the embedded text layer does not show the number.
+- In #203 a detected number is confirmed and saved as a payment card, whose OCR is never stored or reread, so #202's editor-side suppression (`sensitiveSides`) is replaced by the confirmation flow. A legacy document already flagged sensitive stays blank when edited because `toCardText` blanks flagged text.
+- #202's later fix keeps the flag through `planSave` with unread sides and through a PDF cover change; both apply here too (`src/cards/__tests__/paymentSuppression.test.ts`).

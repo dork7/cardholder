@@ -13,7 +13,8 @@ function texts(value: unknown): string[] {
 }
 
 test('no text the user sees calls a document a card', () => {
-  const offenders = texts(strings).filter((t) => /\bcards?\b/i.test(t));
+  // A payment card number names the actual number printed on a payment card.
+  const offenders = texts(strings).filter((t) => /\bcards?\b/i.test(t.replace(/payment card number/gi, '')));
   expect(offenders).toEqual([]);
 });
 

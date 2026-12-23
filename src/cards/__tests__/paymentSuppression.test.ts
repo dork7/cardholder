@@ -1,22 +1,12 @@
 import { fields, frontImage, image, images, makeCard, makeStore } from '../../../test/fixtures';
-import { applyAnalysis, applyReadText, editField, formFor, planSave } from '../editForm';
+import { editField, formFor, planSave } from '../editForm';
 import { rereadCard } from '../readBackfill';
 import { cardMarkdown } from '../cardMarkdown';
 import { base64, utf8 } from '../../crypto/bytes';
 
 const sensitive = { front: '', back: '', sensitive: true as const };
 
-test.each(['back-first', 'front-first'])('new card, %s: no text, no suggestion kept', (order) => {
-  let s = editField(editField(formFor(null), { front: frontImage('f') }), { back: image('b') });
-  const back = (st: typeof s) => applyReadText(applyAnalysis(st, { name: { value: 'Security Code 927', confidence: 1 }, tags: { value: ['Bank'], confidence: 1 } } as any, 'back'), 'back', 'Security Code 927');
-  const front = (st: typeof s) => applyReadText(st, 'front', null);
-  s = order === 'back-first' ? front(back(s)) : back(front(s));
-  const plan: any = planSave(s.draft, { existing: null });
-  expect(plan.fields.name).toBe('');
-  expect(plan.fields.tags).toEqual([]);
-  expect(plan.fields.readText).toEqual(sensitive);
-});
-
+// #203: a number detected in the editor is confirmed and saved as a payment card (editScreen tests).
 test('reopen sensitive photo card, add back, save before read', () => {
   const card = makeCard({ hasBack: false, readText: sensitive });
   const s = editField(formFor(card), { back: image('b') });
@@ -30,7 +20,6 @@ test('sensitive PDF card, new cover page, save before cover read finishes', () =
   const s = editField(formFor(card), { pdf, front: frontImage('p3') });
   const plan: any = planSave(s.draft, { existing: card });
   expect(plan.fields.readText).toEqual(sensitive);
-  expect(s.sensitiveSides).toContain('pdf');
 });
 
 test('saved sensitive PDF, cover change saved unread, reindex with embedded text lacking number', async () => {

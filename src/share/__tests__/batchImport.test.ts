@@ -48,6 +48,28 @@ test('one Space applies to the whole batch while names and tags remain per file'
   ]);
 });
 
+test('batch import asks per payment photo and keeps a declined file out of storage', async () => {
+  const { store } = await makeStore();
+  const number = '4111111111111111';
+  const recognize = jest.spyOn(cardTextRecognizer, 'recognize').mockResolvedValue({
+    lines: [number, 'CVV 123', 'VALID THRU 04/31'].map((text) => ({
+      text, confidence: 1, box: { x: 0, y: 0, width: 1, height: 1 },
+    })),
+  });
+  const confirm = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  try {
+    const result = await saveBatch(store, [sample('first'), sample('second')], () => {},
+      async (item) => images(item.name), undefined, confirm);
+    expect(confirm.mock.calls).toEqual([[number], [number]]);
+    expect(result.failed).toEqual(new Set(['file:///tmp/first.jpg']));
+    expect(await store.count()).toBe(1);
+    expect(result.saved[0].paymentCard).toEqual({ number });
+    expect(result.saved[0]).toMatchObject({ name: 'second', readText: null, expiresOn: null });
+  } finally {
+    recognize.mockRestore();
+  }
+});
+
 test('a payment number on the rendered cover suppresses even an incomplete PDF text layer', async () => {
   const { store } = await makeStore();
   const photos = images('cover', true);
@@ -62,13 +84,14 @@ test('a payment number on the rendered cover suppresses even an incomplete PDF t
   try {
     const result = await saveBatch(store, [sample('scan')], () => {}, async () => ({
       ...photos, pdf: { pdfBase64: 'JVBERi0x', pageCount: 2, coverPage: 0 },
-    }));
+    }), undefined, async () => true);
     const [card] = result.saved;
     await indexPdfAfterSave(store, card, readPhotoText, jest.fn(), embedded);
     await readUnreadCards(store, readPhotoText, embedded);
     await rereadCard(store, (await store.get(card.id))!, readPhotoText, embedded);
     const reopened = (await store.get(card.id))!;
-    expect(reopened.readText).toEqual({ front: '', back: '', sensitive: true, pages: ['', ''] });
+    expect(reopened.paymentCard).toEqual({ number: '4111111111111111' });
+    expect(reopened.readText).toBeNull();
     expect(cardMarkdown(reopened, [])).not.toMatch(/Visa|927/);
   } finally {
     recognize.mockRestore();
