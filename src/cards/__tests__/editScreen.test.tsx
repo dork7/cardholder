@@ -8,6 +8,7 @@ import { strings } from '../../strings';
 import { setPendingShared, takePendingShared } from '../../share/sharedIn';
 
 let mockParams: { id: string; space?: string } = { id: 'new' };
+const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockDismissAll = jest.fn();
 const mockReplace = jest.fn();
@@ -28,7 +29,7 @@ const mockRepeat = jest.fn();
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ back: mockBack, dismissAll: mockDismissAll, replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, back: mockBack, dismissAll: mockDismissAll, replace: mockReplace }),
   usePreventRemove: (on: boolean, onPrevented: typeof mockGuard.onPrevented) => {
     mockGuard.on = on;
     mockGuard.onPrevented = onPrevented;
@@ -144,6 +145,22 @@ afterEach(() => {
 });
 
 const pdfDoc = (coverPage = 0) => ({ pdfBase64: 'JVBERi0x', pageCount: 3, coverPage });
+
+test.each([
+  [strings.batchAdd.title, '/batch-add'],
+  [strings.profiles.add, '/profile/new'],
+])('%s opens from a new document with or without a Space', async (label, route) => {
+  mockCards = Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}` }));
+  const editor = await render(<EditCard />);
+  await fireEvent.press(screen.getByRole('button', { name: label }));
+  expect(mockPush).toHaveBeenLastCalledWith(route);
+  await editor.unmount();
+
+  mockParams = { id: 'new', space: 'family' };
+  await render(<EditCard />);
+  await fireEvent.press(screen.getByRole('button', { name: label }));
+  expect(mockPush).toHaveBeenLastCalledWith(`${route}?space=family`);
+});
 
 async function fillNewCard() {
   await render(<EditCard />);

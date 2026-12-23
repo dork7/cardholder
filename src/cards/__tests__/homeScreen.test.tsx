@@ -231,10 +231,10 @@ test('document search settles after 250 ms, finds Details (.md), and cancels sta
   }
 });
 
-test('adding goes to the editor', async () => {
+test('adding opens the editor directly', async () => {
   await renderHome();
   await fireEvent.press(screen.getByTestId('add-card'));
-  await fireEvent.press(screen.getByTestId('showcase-add-document'));
+  expect(screen.queryByTestId('showcase-add')).toBeNull();
   expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
 });
 
@@ -244,7 +244,6 @@ test('adding an eleventh document opens the editor', async () => {
   await withCards(fullWallet(), async () => {
     await renderHome();
     await fireEvent.press(screen.getByTestId('add-card'));
-    await fireEvent.press(screen.getByTestId('showcase-add-document'));
     expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
   });
 });
@@ -455,7 +454,6 @@ describe('document library (the default view)', () => {
     expect(screen.getByTestId('tab-documents').props.accessibilityState).toEqual({ selected: true });
     expect(screen.getByTestId('tab-notes').props.accessibilityState).toEqual({ selected: false });
     await fireEvent.press(screen.getByTestId('add-card'));
-    await fireEvent.press(screen.getByTestId('showcase-add-document'));
     expect(mockPush).toHaveBeenCalledWith('/edit/new');
   });
 });
@@ -871,7 +869,6 @@ test('adding past ten documents needs no unlock', async () => {
   await withCards(fullWallet(), async () => {
     await renderHome();
     await fireEvent.press(screen.getByTestId('add-card'));
-    await fireEvent.press(screen.getByTestId('showcase-add-document'));
     expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
   });
 });

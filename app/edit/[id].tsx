@@ -497,6 +497,7 @@ export default function EditCard() {
     { key: 'custom', label: strings.edit.remindCustom, selected: customRemind, onPress: () => setCustomRemind(true), testID: 'remind-custom' },
   ];
 
+  const spaceQuery = draft.spaceId ? `?space=${draft.spaceId}` : '';
   const frontUri = draft.front ? dataUri(draft.front.jpegBase64) : existingFront;
   const backUri = draft.back ? dataUri(draft.back.jpegBase64) : draft.removeBack ? null : existingBack;
 
@@ -507,8 +508,18 @@ export default function EditCard() {
         <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* Three panels, not one per field: photos, details, expiry. */}
           <Panel style={styles.group} onLayout={onPanelLayout('photos')}>
-            {isNew && !draft.front && <Button label={strings.batchAdd.title} variant="secondary"
-              onPress={() => router.push(draft.spaceId ? `/batch-add?space=${draft.spaceId}` : '/batch-add')} />}
+            {isNew && !draft.front && (
+              <View style={styles.bar}>
+                <View style={styles.action}>
+                  <Button label={strings.batchAdd.title} variant="secondary"
+                    onPress={() => router.push(`/batch-add${spaceQuery}`)} />
+                </View>
+                <View style={styles.action}>
+                  <Button label={strings.profiles.add} variant="secondary"
+                    onPress={() => router.push(`/profile/new${spaceQuery}`)} />
+                </View>
+              </View>
+            )}
             <ImageField
               label={pdfInfo ? strings.edit.pdfFront : strings.edit.front}
               hint={!frontUri && !pdfInfo ? strings.edit.libraryHint(canTakePhoto) : undefined}

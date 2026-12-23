@@ -9,7 +9,7 @@ import { allTags, isId } from '../src/cards/tags';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
 import { NOTES_ENABLED } from '../src/config';
 import { findNotes } from '../src/notes/noteStore';
-import { ShowcaseHeader, useShowcaseAdd, ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
+import { ShowcaseHeader, ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
 import { SpaceForm } from '../src/spaces/SpaceForm';
 import { CustomSpace, SpaceId } from '../src/spaces/spaces';
@@ -56,7 +56,6 @@ export default function SpacesScreen() {
   const documents = useDocumentSearch(cards, folders, settled).filter((card) => find(card.spaceId).id === selected.id);
   const spaceNotes = findNotes(notes, settled).filter((note) => find(note.spaceId).id === selected.id);
   const selection = useLibrarySelection(selected.id);
-  const add = useShowcaseAdd(selected.id);
   const [busy, setBusy] = useState(false);
   const [tagging, setTagging] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -168,8 +167,7 @@ export default function SpacesScreen() {
       remove={() => void run(() => deleteLibrarySelection(services, undo, picked, refresh))}
       testID="space-selection" deleteID="delete-space-selection" /> : <>
       <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
-      {add.sheet}
-      <TabBar active="spaces" action={{ label: strings.home.addCard, onPress: add.open, testID: 'showcase-add-button' }} />
+      <TabBar active="spaces" action={{ label: strings.home.addCard, onPress: () => router.push(`/edit/new?space=${selected.id}`), testID: 'showcase-add-button' }} />
     </>}
     {tagging && <TagSheet visible title={strings.tags.add} existing={allTags([...cards, ...notes, { tags: savedTags }])}
       onClose={() => setTagging(false)} onApply={(tags) => {

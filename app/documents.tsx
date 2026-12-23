@@ -37,7 +37,7 @@ import { LiveText } from '../src/ui/LiveText';
 import { GestureTip, useGestureTips } from '../src/ui/GestureTip';
 import { SortSheet } from '../src/ui/SortSheet';
 import { DocumentVisit, listDocumentVisits } from '../src/showcase/documentVisits';
-import { ShowcaseSearchButton, useShowcaseAdd } from '../src/showcase/ShowcaseActions';
+import { ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
 import { formatActivityAgo } from '../src/time/dates';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
@@ -200,8 +200,6 @@ export default function Documents() {
 
   const sortName = mode === 'recent' ? strings.home.sortRecent
     : sort === 'name' ? strings.home.sortName : sort === 'expiry' ? strings.home.sortExpiry : strings.home.sortAdded;
-
-  const add = useShowcaseAdd();
 
   const clearance = useTabBarClearance();
   const listActions = {
@@ -431,8 +429,7 @@ export default function Documents() {
           <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}>
             <UndoBar undo={undo} />
           </View>
-          {add.sheet}
-          <TabBar active="documents" action={{ label: strings.home.addCard, onPress: add.open, testID: 'add-card' }} />
+          <TabBar active="documents" action={{ label: strings.home.addCard, onPress: () => router.push('/edit/new'), testID: 'add-card' }} />
         </>
       )}
     </Screen>
