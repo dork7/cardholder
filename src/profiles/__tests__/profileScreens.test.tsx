@@ -1,10 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
 import { frontImage, image, makeCard } from '../../../test/fixtures';
 import ProfileForm from '../../../app/profile/[id]';
 import ProfileQr from '../../../app/profile/qr';
 import PeopleScreen from '../../../app/people';
-import { useShowcaseAdd } from '../../showcase/ShowcaseActions';
 import { Card, Person } from '../../cards/types';
 import { strings } from '../../strings';
 import { ProfileDetails } from '../profile';
@@ -386,31 +385,6 @@ test('oversize QR names a field to shorten and draws no code', async () => {
 });
 
 describe('entry points', () => {
-  function AddSheet({ spaceId }: { spaceId?: 'family' }) {
-    const add = useShowcaseAdd(spaceId);
-    return <>{add.sheet}<Probe open={add.open} /></>;
-  }
-  function Probe({ open }: { open(): void }) {
-    const { useEffect } = jest.requireActual('react');
-    useEffect(() => open(), [open]);
-    return null;
-  }
-
-  test('Add profile appears in the Add sheet and keeps the Space it was opened from', async () => {
-    await render(<AddSheet spaceId="family" />);
-    await act(async () => {});
-    await fireEvent.press(screen.getByTestId('showcase-add-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/profile/new?space=family');
-  });
-
-  test('Add profile after ten documents opens the profile form', async () => {
-    mockCards = Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}` }));
-    await render(<AddSheet />);
-    await act(async () => {});
-    await fireEvent.press(screen.getByTestId('showcase-add-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/profile/new');
-  });
-
   test('People offers Create profile, or Open profile for a Person who has one', async () => {
     const omar = { id: 'omar', name: 'Omar', createdAt: 2 };
     mockPeople = [sara, omar];

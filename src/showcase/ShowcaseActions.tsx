@@ -1,28 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useApp } from '../app/AppProvider';
-import { SpaceId } from '../spaces/spaces';
 import { strings } from '../strings';
-import { ActionSheet } from '../ui/ActionSheet';
 import { RetroIcon, RetroIconName } from '../ui/RetroIcon';
 import { Text } from '../ui/Text';
 import { RADIUS, TYPE, useTheme } from '../ui/theme';
-
-export function useShowcaseAdd(spaceId?: SpaceId) {
-  const router = useRouter();
-  const [visible, setVisible] = useState(false);
-  const suffix = spaceId ? `?space=${spaceId}` : '';
-  return {
-    open: () => setVisible(true),
-    sheet: <ActionSheet visible={visible} title="Add to your library" onClose={() => setVisible(false)} testID="showcase-add"
-      actions={[
-        { key: 'document', icon: 'pdf', label: strings.home.addCard, onPress: () => router.push(`/edit/new${suffix}`), testID: 'showcase-add-document' },
-        { key: 'batch', icon: 'pdf', label: strings.batchAdd.title, onPress: () => router.push(`/batch-add${suffix}`), testID: 'showcase-add-batch' },
-        { key: 'profile', icon: 'profile', label: strings.profiles.add, onPress: () => router.push(`/profile/new${suffix}`), testID: 'showcase-add-profile' },
-      ]} />,
-  };
-}
 
 export function ShowcaseIcon({ icon, label, onPress, testID }: {
   icon: RetroIconName;

@@ -13,6 +13,7 @@ let mockRoute: SpaceId | undefined;
 let mockCards: Card[] = [];
 const mockNotes: [] = [];
 const mockFolders: [] = [];
+const mockPush = jest.fn();
 const mockSetParams = jest.fn(({ space }: { space: SpaceId }) => { mockRoute = space; });
 const mockUndo = createUndo();
 const mockRefresh = async () => {
@@ -22,7 +23,7 @@ const mockRefresh = async () => {
 
 jest.mock('../../share/shareCard', () => ({ shareCards: jest.fn() }));
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ setParams: mockSetParams, push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ setParams: mockSetParams, push: mockPush, replace: jest.fn() }),
   useLocalSearchParams: () => ({ space: mockRoute }),
   useFocusEffect: jest.fn(),
 }));
@@ -38,7 +39,16 @@ beforeEach(async () => {
   mockSpaces = [];
   mockCards = [];
   mockRoute = undefined;
+  mockPush.mockClear();
   mockSetParams.mockClear();
+});
+
+test('adding opens the new document directly in the selected Space', async () => {
+  mockRoute = 'family';
+  await render(<SpacesScreen />);
+  await fireEvent.press(screen.getByTestId('showcase-add-button'));
+  expect(screen.queryByTestId('showcase-add')).toBeNull();
+  expect(mockPush).toHaveBeenLastCalledWith('/edit/new?space=family');
 });
 
 test('create from the Spaces tab, then recolour, rename and confirm deletion', async () => {
