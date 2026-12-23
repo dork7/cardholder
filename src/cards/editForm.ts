@@ -99,7 +99,10 @@ export function planSave(
   if (!validation.ok || errors.length > 0) return { kind: 'invalid', errors };
 
   // Text from an older photo is never kept for a new one; a side not read yet leaves the card unread.
-  const fields = { ...validation.value, folderId: null, readText: draft.unreadSides.length > 0 ? null : validation.value.readText };
+  // A document still suppressed stays suppressed: saving before a new picture is read must not hand it
+  // to the background reader, which may only see a PDF text layer without the number.
+  const unread = draft.unreadSides.length > 0 && !draft.readText?.sensitive;
+  const fields = { ...validation.value, folderId: null, readText: unread ? null : validation.value.readText };
 
   if (ctx.existing) {
     const changes: ImageChanges = {};
@@ -153,8 +156,8 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
   const touched = [...state.touched, ...fields.filter((f) => !state.touched.includes(f))];
   let draft = { ...state.draft, ...patch };
   if ('pdf' in patch && draft.readText?.pages) {
-    const { front, back } = draft.readText;
-    draft = { ...draft, readText: { front, back } };
+    const { pages: _pages, ...rest } = draft.readText; // keeps `sensitive`
+    draft = { ...draft, readText: rest };
   }
   // A replaced or removed picture takes back what it suggested; the new one is read afresh (#92).
   const suggestedFrom = { ...state.suggestedFrom };

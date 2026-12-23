@@ -16,3 +16,4 @@
 
 - #202 persists suppression as `CardText.sensitive`; `rereadCard` keeps such a document blank, and PDF reindexing keeps every page blank even when the embedded text layer does not show the number.
 - In #203 a detected number is confirmed and saved as a payment card, whose OCR is never stored or reread, so #202's editor-side suppression (`sensitiveSides`) is replaced by the confirmation flow. A legacy document already flagged sensitive stays blank when edited because `toCardText` blanks flagged text.
+- #202's later fix keeps the flag through `planSave` with unread sides and through a PDF cover change; both apply here too (`src/cards/__tests__/paymentSuppression.test.ts`).
