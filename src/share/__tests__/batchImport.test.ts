@@ -1,6 +1,8 @@
 import { fields, images, makeStore } from '../../../test/fixtures';
+import { cardTextRecognizer } from '../../analysis/recognizer';
 import { batchItem, saveBatch } from '../batchImport';
 
+jest.mock('../../analysis/readPhoto', () => ({ canReadText: true }));
 jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
 
 const sample = (name: string, tags = '') => batchItem({ path: `file:///tmp/${name}.jpg`, fileName: `${name}.jpg`, mimeType: 'image/jpeg' },
@@ -41,4 +43,26 @@ test('one Space applies to the whole batch while names and tags remain per file'
     { name: 'one', tags: ['Identity'], spaceId: 'travel' },
     { name: 'two', tags: ['Travel'], spaceId: 'travel' },
   ]);
+});
+
+test('batch import asks per payment photo and keeps a declined file out of storage', async () => {
+  const { store } = await makeStore();
+  const number = '4111111111111111';
+  const recognize = jest.spyOn(cardTextRecognizer, 'recognize').mockResolvedValue({
+    lines: [number, 'CVV 123', 'VALID THRU 04/31'].map((text) => ({
+      text, confidence: 1, box: { x: 0, y: 0, width: 1, height: 1 },
+    })),
+  });
+  const confirm = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  try {
+    const result = await saveBatch(store, [sample('first'), sample('second')], () => {},
+      async (item) => images(item.name), undefined, confirm);
+    expect(confirm.mock.calls).toEqual([[number], [number]]);
+    expect(result.failed).toEqual(new Set(['file:///tmp/first.jpg']));
+    expect(await store.count()).toBe(1);
+    expect(result.saved[0].paymentCard).toEqual({ number });
+    expect(result.saved[0]).toMatchObject({ name: 'second', readText: null, expiresOn: null });
+  } finally {
+    recognize.mockRestore();
+  }
 });

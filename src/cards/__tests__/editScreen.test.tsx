@@ -202,13 +202,26 @@ describe('document fields', () => {
     await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
     alert.mockImplementation((title, _body, buttons) => {
       expect(mockCreate).not.toHaveBeenCalled();
-      expect(title).toBe('Save card number •••• 1111?');
+      expect(title).toBe('Save payment card number •••• 1111?');
       buttons.find((b: { text: string }) => b.text === strings.edit.saveNumber).onPress();
     });
     await save();
     const fields = mockCreate.mock.calls[0][0];
     expect(fields.paymentCard).toEqual({ number: paymentCard.number });
     expect(fields).toMatchObject({ name: 'Wallet', expiresOn: null, readText: null });
+  });
+
+  test('replacing a duplicate photo of the same number preserves saved details', async () => {
+    mockCards = [makeCard({ name: 'Gym', tags: [], paymentCard, expiresOn: '2031-02-28' })];
+    mockAnalyze.mockResolvedValue(scan);
+    await fillNewCard();
+    alert.mockImplementation((title, _body, buttons) => {
+      const action = title === strings.edit.duplicateTitle('Gym') ? strings.edit.replace : strings.edit.saveNumber;
+      buttons.find((b: { text: string }) => b.text === action).onPress();
+    });
+    await save();
+    expect(mockUpdate.mock.calls[0][1]).toMatchObject({ paymentCard, expiresOn: '2031-02-28' });
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   test.each(['cancel', 'dismiss'])('%s leaves a detected card unwritten', async (choice) => {

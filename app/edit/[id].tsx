@@ -415,12 +415,17 @@ export default function EditCard() {
         return;
       }
       if (choice === 'replace') {
-        // The new photos take over the old card; a back the new card doesn't have is removed. The card
+        // A new photo of the same payment card must not trim the saved record.
+        const samePayment = duplicate.paymentCard && duplicate.paymentCard.number === plan.fields.paymentCard?.number;
         const personId = plan.fields.personId ?? (plan.newPerson ? null : duplicate.personId);
         await write({
           kind: 'update',
           id: duplicate.id,
-          fields: { ...plan.fields, personId, ...(plan.fields.spaceId === undefined && { spaceId: duplicate.spaceId }) },
+          fields: {
+            ...plan.fields, personId,
+            ...(plan.fields.spaceId === undefined && { spaceId: duplicate.spaceId }),
+            ...(samePayment && { paymentCard: duplicate.paymentCard, expiresOn: duplicate.expiresOn, remindDaysBefore: duplicate.remindDaysBefore }),
+          },
           // A photo card taking over a PDF card drops the PDF.
           changes: { ...plan.images, pdf: plan.images.pdf ?? null },
           newPerson: plan.newPerson,

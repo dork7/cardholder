@@ -1,4 +1,4 @@
-import { cardNetwork, digitsOnly, luhnValid, paymentTitle, PaymentCardDetails } from '../analysis/paymentCard';
+import { cardNetwork, digitsOnly, hasLegacyPaymentFields, luhnValid, paymentTitle, PaymentCardDetails } from '../analysis/paymentCard';
 import { documentKey } from '../analysis/documentKey';
 import { DEFAULT_REMIND_DAYS, MAX_TAGS, READ_TEXT_MAX_LENGTH, TAG_MAX_LENGTH } from '../config';
 import { storedSpaceId } from '../spaces/spaces';
@@ -190,8 +190,10 @@ export function editPaymentField(state: FormState, patch: Partial<PaymentCardDet
   if (!current) return state;
   const paymentCard = { ...current, ...patch };
   const number = digitsOnly(paymentCard.number);
-  if (patch.number !== undefined && current.network !== undefined) paymentCard.network = cardNetwork(number) ?? '';
-  const name = !state.draft.name || state.draft.name === paymentTitle(current) ? paymentTitle(paymentCard) : state.draft.name;
+  const legacy = hasLegacyPaymentFields(current);
+  if (patch.number !== undefined && legacy) paymentCard.network = cardNetwork(number) ?? '';
+  const name = legacy && (!state.draft.name || state.draft.name === paymentTitle(current))
+    ? paymentTitle(paymentCard) : state.draft.name;
   const next = editField(state, { paymentCard, documentKey: luhnValid(number) ? documentKey(`PAN:${number}`) : null, readText: null });
   return { ...next, draft: { ...next.draft, name } };
 }
@@ -204,7 +206,13 @@ export function confirmPaymentNumber(draft: EditDraft, number: string): EditDraf
   // A new scan of the same card must not trim an existing record.
   const sameCard = draft.paymentCard?.number === number;
   const paymentCard = sameCard ? draft.paymentCard : { number };
-  return { ...draft, paymentCard, expiresOn: sameCard ? draft.expiresOn : null, documentKey: documentKey(`PAN:${number}`), readText: null };
+  const oldTitle = draft.paymentCard && paymentTitle(draft.paymentCard);
+  return {
+    ...draft, paymentCard,
+    name: !sameCard && draft.name === oldTitle ? '' : draft.name,
+    expiresOn: sameCard ? draft.expiresOn : null,
+    documentKey: documentKey(`PAN:${number}`), readText: null,
+  };
 }
 
 export function applyAnalysis(
