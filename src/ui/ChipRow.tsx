@@ -55,12 +55,14 @@ function ChipButton({ chip }: { chip: Chip }) {
         styles.chip,
         action
           ? { borderColor: theme.rosette, backgroundColor: theme.glass }
-          : { backgroundColor: selected ? theme.accent : theme.glass, borderColor: selected ? theme.accent : theme.border },
+          : { backgroundColor: selected ? (chip.swatch ?? theme.accent) : theme.glass,
+              borderColor: selected ? theme.accent : theme.border },
       ]}
     >
       {chip.swatch && <View style={[styles.swatch, { backgroundColor: chip.swatch, borderColor: theme.rosette }]} />}
       <Text
-        style={[styles.text, { color: selected ? theme.onAccent : theme.text, fontWeight: selected || action ? '700' : '400' }]}
+        style={[styles.text, { color: selected && !chip.swatch ? theme.onAccent : theme.text,
+          fontWeight: selected || action ? '700' : '400' }]}
       >
         {chip.label}
       </Text>

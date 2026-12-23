@@ -55,9 +55,9 @@ function documentActions(card: Card, name: string, meta: string, { onOpen, onTog
   return {
     onPress: selecting ? toggle : () => onOpen(card),
     onLongPress: toggle,
-    accessibilityRole: selecting ? 'checkbox' as const : 'button' as const,
+    accessibilityRole: 'button' as const,
     accessibilityLabel: selecting ? `${name}, ${meta}` : `${strings.home.openCard(name)}, ${meta}`,
-    accessibilityState: selecting ? { checked: selected?.has(card.id) ?? false } : undefined,
+    accessibilityState: selecting ? { selected: selected?.has(card.id) ?? false } : undefined,
     accessibilityHint: !selecting && toggle ? strings.home.selectHint : undefined,
     accessibilityActions: !selecting && toggle ? [{ name: 'select', label: strings.home.selectAction }] : undefined,
     onAccessibilityAction: toggle
@@ -66,17 +66,6 @@ function documentActions(card: Card, name: string, meta: string, { onOpen, onTog
         }
       : undefined,
   };
-}
-
-function SelectionCheck({ checked }: { checked: boolean }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.check, { borderColor: checked ? theme.accent : theme.rosette, backgroundColor: checked ? theme.accent : theme.surface }]}>
-      {checked && <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" accessible={false}>
-        <Path d="M5 12l4 4L19 7" stroke={theme.onAccent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>}
-    </View>
-  );
 }
 
 // Pinned documents as large panels: the photo, the name and a meta line.
@@ -100,13 +89,10 @@ function PinnedPanel({ card, now, actions }: { card: Card; now: Date; actions: R
       testID={`pinned-${card.id}`}
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
     >
-      <Panel style={styles.panel} radius={RADIUS.md} opaque testID={`pinned-panel-surface-${card.id}`}>
+      <Panel style={[styles.panel, actions.selecting && actions.selected?.has(card.id) && { backgroundColor: theme.bannerBg }]} radius={RADIUS.md} opaque testID={`pinned-panel-surface-${card.id}`}>
         <View style={[styles.photo, { backgroundColor: theme.bg }]}>
           <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
-          {actions.selecting && (
-            <View style={styles.panelCheck}><SelectionCheck checked={actions.selected?.has(card.id) ?? false} /></View>
-          )}
           {needsExpiryAlert(card, now) && (
             <View style={styles.alert}><ExpiryAlert size={22} testID={`expiry-alert-${card.id}`} /></View>
           )}
@@ -136,7 +122,8 @@ function Row({ card, meta, first, actions }: { card: Card; meta: string; first: 
     <Pressable
       {...documentActions(card, name, meta, actions)}
       testID={`row-${card.id}`}
-      style={({ pressed }) => [styles.row, { borderColor: theme.border, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.row, { borderColor: theme.border, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        backgroundColor: actions.selecting && actions.selected?.has(card.id) ? theme.bannerBg : 'transparent', opacity: pressed ? 0.7 : 1 }]}
     >
       <View style={[styles.thumb, { backgroundColor: theme.bg }]}>
         <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} radius={3} />
@@ -146,7 +133,7 @@ function Row({ card, meta, first, actions }: { card: Card; meta: string; first: 
         <Text style={[styles.rowName, { color: theme.text }]} numberOfLines={1}>{name}</Text>
         <Text style={[styles.meta, { color: theme.muted }]} numberOfLines={1}>{meta}</Text>
       </View>
-      {actions.selecting ? <SelectionCheck checked={actions.selected?.has(card.id) ?? false} /> : (
+      {!actions.selecting && (
         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no">
           <Path d="M9 6l6 6-6 6" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
@@ -164,8 +151,6 @@ const styles = StyleSheet.create({
   panel: { padding: 12, gap: 4 },
   photo: { aspectRatio: 1.585, borderRadius: RADIUS.sm, overflow: 'hidden', marginBottom: 6 },
   alert: { position: 'absolute', top: 8, start: 8 },
-  panelCheck: { position: 'absolute', top: 8, end: 8 },
-  check: { width: 24, height: 24, borderRadius: RADIUS.sm, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   panelName: { fontSize: TYPE.body, fontWeight: '700' },
   meta: { fontSize: TYPE.secondary },
   rows: { paddingHorizontal: 12 },

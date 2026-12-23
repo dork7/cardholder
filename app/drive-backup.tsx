@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { useApp } from '../src/app/AppProvider';
 import { BackupFrequency } from '../src/backup/autoBackup';
 import { androidDriveBackup, canDriveBackup } from '../src/backup/androidAutoBackup';
@@ -163,7 +164,7 @@ export default function DriveBackupScreen() {
   const body = [styles.body, { color: theme.text }];
   const muted = [styles.body, { color: theme.muted }];
   return <Screen>
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoid>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {!available ? <Text style={body}>{strings.driveBackup.noPlayServices}</Text> : <>
           <Panel style={styles.group}>
@@ -270,7 +271,7 @@ export default function DriveBackupScreen() {
           </> : <Button label={strings.driveBackup.enable} onPress={enable} testID="drive-enable" />}
         </>}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoid>
   </Screen>;
 }
 

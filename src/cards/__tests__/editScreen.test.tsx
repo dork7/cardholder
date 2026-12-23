@@ -917,13 +917,20 @@ describe('card shape', () => {
 });
 
 
-test('blur preview can be selected and saved with a document', async () => {
+test('new documents have no blur preview option', async () => {
   await fillNewCard();
-  expect(screen.getByTestId('preview-clear').props.accessibilityState.checked).toBe(true);
-  await fireEvent.press(screen.getByTestId('preview-blurred'));
-  expect(screen.getByTestId('preview-blurred').props.accessibilityState.checked).toBe(true);
+  expect(screen.queryByTestId('preview-clear')).toBeNull();
+  expect(screen.queryByTestId('preview-blurred')).toBeNull();
   await save();
-  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ blurPreview: true }), expect.anything());
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ blurPreview: false }), expect.anything());
+});
+
+test('expiry can be extracted again while editing a document', async () => {
+  await fillNewCard();
+  mockAnalyze.mockResolvedValueOnce({ expiresOn: { value: '2032-04-16', confidence: 0.9 } });
+  await fireEvent.press(screen.getByTestId('extract-expiry'));
+  await save();
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ expiresOn: '2032-04-16' }), expect.anything());
 });
 
 describe('reminder days', () => {

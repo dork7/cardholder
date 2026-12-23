@@ -12,6 +12,7 @@ import { fieldsOf } from '../src/cards/batch';
 import { strings } from '../src/strings';
 import { Button } from '../src/ui/Button';
 import { Field, useInputStyle } from '../src/ui/Field';
+import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
 import { TYPE, useTheme } from '../src/ui/theme';
@@ -77,6 +78,7 @@ export default function PeopleScreen() {
   </View>;
   const editingProfile = editing && editing !== 'new' ? profileOf(cards, editing) : null;
   return <Screen>
+    <KeyboardAvoid>
     {editingProfile?.profile && <View style={styles.capture} pointerEvents="none">
       <ProfileCard ref={redrawView} name={personName(name) ?? name} profile={editingProfile.profile} photo={profilePhoto} now={new Date()} />
     </View>}
@@ -97,6 +99,7 @@ export default function PeopleScreen() {
         </>}
       </Panel>)}
     </ScrollView>
+    </KeyboardAvoid>
   </Screen>;
 }
 

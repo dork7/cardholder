@@ -15,11 +15,12 @@ interface Props {
   onPageChange?: (page: number) => void;
   showPageNumber?: boolean;
   onZoomChange?: (zoomed: boolean) => void;
+  onPressPage?: () => void;
   fitRef?: Ref<() => void>;
 }
 
 // The whole PDF, one page per screen: swipe sideways between pages, pinch to zoom into one.
-export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageChange, showPageNumber = true, onZoomChange, fitRef }: Props) {
+export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageChange, showPageNumber = true, onZoomChange, onPressPage, fitRef }: Props) {
   const theme = useTheme();
   const pages = usePdfPages(pdfBase64, pageCount, IMAGE_MAX_EDGE);
   const [width, setWidth] = useState(0);
@@ -66,6 +67,7 @@ export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageCh
                   uri={pages[item]?.uri ?? null}
                   accessibilityLabel={strings.card.imageLabel(name, strings.card.page(item + 1, pageCount))}
                   onZoomChange={item === current ? reportZoom : undefined}
+                  onPress={onPressPage}
                   fitRef={item === current ? fitRef : undefined}
                 />
               </View>

@@ -18,6 +18,7 @@ interface ZoomableImageProps {
   uri: string | null; // null while the picture is still being decrypted
   accessibilityLabel: string;
   onZoomChange?: (zoomed: boolean) => void;
+  onPress?: () => void;
   // Full-screen viewers place Fit to screen with their own controls.
   fitRef?: Ref<() => void>;
 }
@@ -56,7 +57,7 @@ export function ZoomableImage({ uri, ...props }: ZoomableImageProps) {
   return <ZoomablePhoto key={uri} uri={uri} {...props} />;
 }
 
-function ZoomablePhoto({ uri, accessibilityLabel, fitRef, onZoomChange }: ZoomableImageProps & { uri: string }) {
+function ZoomablePhoto({ uri, accessibilityLabel, fitRef, onZoomChange, onPress }: ZoomableImageProps & { uri: string }) {
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const zoom = useSharedValue(1);
@@ -146,7 +147,16 @@ function ZoomablePhoto({ uri, accessibilityLabel, fitRef, onZoomChange }: Zoomab
       zoomTo(zoom.value > 1 ? 1 : TAP_ZOOM, true);
     },
   });
-  const dragOrToggle = useCompetingGestures(pan, toggle);
+  const open = useTapGesture({
+    testID: 'image-single-tap',
+    enabled: !!onPress,
+    numberOfTaps: 1,
+    onActivate: () => {
+      'worklet';
+      if (onPress) scheduleOnRN(onPress);
+    },
+  });
+  const dragOrToggle = useCompetingGestures(pan, toggle, open);
   const gesture = useSimultaneousGestures(pinch, dragOrToggle);
 
   const resizeViewport = (size: Size) => {

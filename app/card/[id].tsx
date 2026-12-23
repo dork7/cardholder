@@ -281,6 +281,10 @@ export default function CardView() {
     setView('card');
     setStaff(true);
   };
+  const openSide = (side: 'front' | 'back') => {
+    setStaffSide(side);
+    startStaff();
+  };
 
   const finishStaff = () => {
     setStaff(false);
@@ -463,6 +467,7 @@ export default function CardView() {
             <PdfPager
               pdfBase64={pdf} pageCount={card.pdf.pageCount} name={displayName(card)} initialPage={pdfPage}
               onPageChange={setPdfPage} onZoomChange={setFrontZoomed}
+              onPressPage={startStaff}
             />
           ) : card.profile ? (
             // A profile is its drawn card, shown full width; it has no back.
@@ -470,6 +475,7 @@ export default function CardView() {
               <View style={styles.frame}>
                 <ZoomableImage
                   uri={frontUri} accessibilityLabel={profileSummary(displayName(card), card.profile, now)} onZoomChange={setFrontZoomed}
+                  onPress={() => openSide('front')}
                 />
               </View>
             </View>
@@ -480,6 +486,7 @@ export default function CardView() {
                 <ZoomableImage
                   uri={side.uri} accessibilityLabel={strings.card.imageLabel(displayName(card), side.label)}
                   onZoomChange={index === 0 ? setFrontZoomed : setBackZoomed}
+                  onPress={() => openSide(index === 0 ? 'front' : 'back')}
                 />
               </View>
             </View>

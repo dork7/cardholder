@@ -40,10 +40,9 @@ export function SortSheet({ visible, sort, expiringOnly, showOrder = true, onSor
             accessibilityLabel={label}
             accessibilityState={{ checked: sort === key }}
             testID={`sort-${key}`}
-            style={[styles.option, { borderColor: theme.border }]}
+            style={[styles.option, { borderColor: theme.border, backgroundColor: sort === key ? theme.bannerBg : 'transparent' }]}
           >
             <Text style={{ color: theme.text, fontSize: TYPE.body }}>{label}</Text>
-            <Text style={{ color: theme.selection, fontSize: TYPE.body }}>{sort === key ? '■' : '□'}</Text>
           </Pressable>
         ))}
       </View>}
@@ -53,10 +52,9 @@ export function SortSheet({ visible, sort, expiringOnly, showOrder = true, onSor
         accessibilityLabel={strings.home.expiringSoon}
         accessibilityState={{ checked: expiringOnly }}
         testID="filter-expiring"
-        style={[styles.option, { borderColor: theme.border }]}
+        style={[styles.option, { borderColor: theme.border, backgroundColor: expiringOnly ? theme.bannerBg : 'transparent' }]}
       >
         <Text style={{ color: theme.text, fontSize: TYPE.body }}>{strings.home.expiringSoon}</Text>
-        <Text style={{ color: theme.selection, fontSize: TYPE.body }}>{expiringOnly ? '■' : '□'}</Text>
       </Pressable>
     </Sheet>
   );

@@ -62,6 +62,14 @@ function showPhoto() {
   );
 }
 
+test('a single tap opens the document when an open action is provided', async () => {
+  const onPress = jest.fn();
+  await render(<GestureHandlerRootView><ZoomableImage uri="photo.jpg" accessibilityLabel="Document front" onPress={onPress} /></GestureHandlerRootView>);
+  await act(() => fireGestureHandler(getByGestureTestId('image-single-tap'), [{ state: State.ACTIVE }]));
+  await act(() => jest.advanceTimersByTime(400));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
 test('a double-tap allows dragging at the same zoom and Fit to screen recenters the photo', async () => {
   await showPhoto();
   await layout(300, 600);

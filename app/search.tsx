@@ -11,6 +11,7 @@ import { findNotes } from '../src/notes/noteStore';
 import { searchSnippet } from '../src/search/librarySearch';
 import { strings } from '../src/strings';
 import { useInputStyle } from '../src/ui/Field';
+import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { LiveText } from '../src/ui/LiveText';
 import { Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
@@ -56,6 +57,7 @@ export default function LibrarySearch() {
   const status = !query.trim() ? s.prompt : query.trim() !== settled.trim() ? strings.home.searching : s.noResults;
   return (
     <Screen style={styles.screen}>
+      <KeyboardAvoid>
       <TextInput
         autoFocus
         accessibilityLabel={s.title}
@@ -80,12 +82,13 @@ export default function LibrarySearch() {
             onPress={() => router.push(item.href)}
             style={[styles.row, { borderBottomColor: theme.border }]}
           >
-            <Text style={styles.title}>{item.title}</Text>
+            <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
             <Text style={[styles.secondary, { color: theme.muted }]}>{item.type}</Text>
-            {!!item.snippet && <Text numberOfLines={3} style={styles.secondary}>{item.snippet}</Text>}
+            {!!item.snippet && <Text numberOfLines={3} style={[styles.secondary, { color: theme.text }]}>{item.snippet}</Text>}
           </Pressable>
         )}
       />
+      </KeyboardAvoid>
     </Screen>
   );
 }

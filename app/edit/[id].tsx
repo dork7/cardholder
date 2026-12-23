@@ -329,6 +329,32 @@ export default function EditCard() {
     draft.pdf ?? (existing?.pdf && existingPdf && !draft.removePdf ? { ...existing.pdf, pdfBase64: existingPdf } : null);
   const pdfInfo = draft.pdf ?? (draft.removePdf ? null : (existing?.pdf ?? null));
 
+  const extractExpiryFromDocument = async () => {
+    if (busy) return;
+    setBusy(strings.edit.extractingExpiry);
+    const version = { ...reads.current };
+    try {
+      const front = draft.front?.jpegBase64 ?? (existing ? await services.store.loadImage(existing.id, 'front') : null);
+      const back = draft.back?.jpegBase64 ?? (!draft.removeBack && existing?.hasBack
+        ? await services.store.loadImage(existing.id, 'back') : null);
+      for (const image of [front, back]) {
+        if (!image) continue;
+        const found = (await analyzeImage(image)).expiresOn?.value;
+        if (reads.current.front !== version.front || reads.current.back !== version.back) return;
+        if (found) {
+          update({ expiresOn: found });
+          return;
+        }
+      }
+      Alert.alert(strings.edit.expiryNotFound);
+    } catch (error) {
+      console.warn('Extracting expiry failed', error);
+      Alert.alert(strings.edit.expiryReadFailed);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const removeBack = () => {
     photoQuality.current.back = null;
     reads.current.back++; // drop a read of the photo being removed
@@ -457,11 +483,6 @@ export default function EditCard() {
     { key: 'vertical', label: strings.edit.vertical, selected: draft.vertical, onPress: () => update({ vertical: true }), testID: 'shape-vertical' },
   ];
 
-  const previewChips: Chip[] = [
-    { key: 'clear', label: strings.edit.previewClear, selected: !draft.blurPreview, onPress: () => update({ blurPreview: false }), testID: 'preview-clear' },
-    { key: 'blurred', label: strings.edit.previewBlurred, selected: draft.blurPreview, onPress: () => update({ blurPreview: true }), testID: 'preview-blurred' },
-  ];
-
   const remindChips: Chip[] = [
     ...REMIND_DAY_CHOICES.map((days) => ({
       key: String(days),
@@ -557,9 +578,6 @@ export default function EditCard() {
                 <ChipRow chips={shapeChips} accessibilityLabel={strings.edit.shape} />
               </Field>
             )}
-            <Field icon="blur" label={strings.edit.blurPreview} hint={strings.edit.blurPreviewHint}>
-              <ChipRow chips={previewChips} accessibilityLabel={strings.edit.blurPreview} />
-            </Field>
             {busy && (
               <View style={styles.busyRow}>
                 <ActivityIndicator color={theme.accent} />
@@ -678,6 +696,9 @@ export default function EditCard() {
               onChange={(expiresOn) => update({ expiresOn })}
               hint={suggestedHint('expiresOn')}
             />
+            {(frontUri || backUri) && <Button variant="secondary" label={strings.edit.extractExpiry}
+              onPress={() => void extractExpiryFromDocument()} disabled={!!busy}
+              testID="extract-expiry" />}
             {errorText('bad-expiry') && (
               <LiveText style={{ color: theme.danger, fontSize: 16 }}>{strings.edit.errors['bad-expiry']}</LiveText>
             )}
