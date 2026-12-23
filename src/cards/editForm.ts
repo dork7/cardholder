@@ -3,7 +3,7 @@ import { documentKey } from '../analysis/documentKey';
 import { DEFAULT_REMIND_DAYS, MAX_TAGS, READ_TEXT_MAX_LENGTH, TAG_MAX_LENGTH } from '../config';
 import { storedSpaceId } from '../spaces/spaces';
 import { Card, CardFields, CardImage, CardText, FrontImage, ImageChanges, NewCardImages, PdfDocument } from './types';
-import { FieldError, parseRemindDays, validateCardFields } from './validate';
+import { FieldError, parseRemindDays, SENSITIVE_TEXT, validateCardFields } from './validate';
 
 export interface EditDraft {
   paymentCard?: PaymentCardDetails;
@@ -129,7 +129,9 @@ type Touchable = Suggestable;
 
 export interface FormState {
   draft: EditDraft;
-  sensitiveSides?: ('front' | 'back')[];
+  // Pictures a payment card number was seen on; while any remain, nothing read off the document is kept
+  // or suggested. 'pdf' stands for a saved PDF's other pages, cleared only by a new or removed PDF.
+  sensitiveSides?: ('front' | 'back' | 'pdf')[];
   paymentSuggested?: boolean;
   paymentTouched?: (keyof PaymentCardDetails)[]; // payment fields explicitly edited in this form
   savedPhotoSides?: ('front' | 'back')[];
@@ -142,7 +144,10 @@ const BLANK: { [F in Suggestable]: EditDraft[F] } = { name: '', tags: [], expire
 
 export function formFor(card: Card | null): FormState {
   const touched: Touchable[] = card ? ['tags'] : [];
-  return { draft: draftFor(card), suggested: {}, touched,
+  // Which picture showed the number isn't saved, so every one of them counts.
+  const sensitiveSides = card?.readText?.sensitive
+    ? card.pdf ? ['front', 'back', 'pdf'] as const : card.hasBack ? ['front', 'back'] as const : ['front'] as const : null;
+  return { draft: draftFor(card), suggested: {}, touched, ...(sensitiveSides && { sensitiveSides: [...sensitiveSides] }),
     savedPhotoSides: card ? (card.hasBack ? ['front', 'back'] : ['front']) : [] };
 }
 
@@ -194,10 +199,20 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
     if (!patch[side]) continue;
     draft = noteUnread(withSideText(draft, side, ''), side);
   }
+  // A new or removed PDF always comes with removePdf; a new cover page of the same PDF doesn't.
+  const sensitiveSides = state.sensitiveSides?.filter((side) => !(side === 'pdf' ? 'removePdf' in patch : side in patch));
+  if (state.sensitiveSides?.length && !sensitiveSides?.length) {
+    // The pictures left were never read while the number was in view: read them again after saving.
+    draft = { ...draft, readText: null };
+    for (const side of ['front', 'back'] as const) {
+      const kept = side === 'front' || (!draft.removeBack && (!!draft.back || !!state.savedPhotoSides?.includes(side)));
+      if (kept && !patch[side]) draft = noteUnread(draft, side);
+    }
+  }
   return {
     ...state,
     draft,
-    sensitiveSides: state.sensitiveSides?.filter((side) => !(side in patch)),
+    sensitiveSides,
     ...(('paymentCard' in patch || replacingPaymentPhoto) && { paymentSuggested: false }),
     ...('paymentCard' in patch && patch.paymentCard === undefined && { paymentTouched: [] }),
     suggested,
@@ -223,6 +238,7 @@ export function applyAnalysis(
   analysis: { [F in Suggestable]?: { value: EditDraft[F]; confidence: number } } & { documentKey?: string; paymentCard?: { number: { value: string }; network?: { value: string }; cardholder?: { value: string }; bank?: { value: string }; expiresOn?: { value: string } } },
   side?: keyof CardText,
 ): FormState {
+  if (state.sensitiveSides?.length) return state; // nothing read off a payment card is suggested
   let { draft, suggested } = state;
   let suggestedFrom = state.suggestedFrom ?? {};
   // Not a field anyone sees or edits: the newest photo that names its document wins.
@@ -259,10 +275,21 @@ export function applyAnalysis(
 // Keeps what was read off one side, for search. A card that was never read starts with both sides blank;
 // a side whose photo is removed is blanked (removeReadSide).
 export function applyReadText(state: FormState, side: 'front' | 'back', text: string | null): FormState {
-  if (text === null || state.sensitiveSides?.length) {
-    const sensitiveSides = text === null ? [...(state.sensitiveSides ?? []), side] : state.sensitiveSides;
-    return { ...state, sensitiveSides,
-      draft: dropUnread({ ...state.draft, readText: { front: '', back: '' } }, side) };
+  if (text === null) {
+    // Take back whatever the other picture suggested: it was read off the same payment card.
+    let draft: EditDraft = { ...state.draft, documentKey: null };
+    const suggested = { ...state.suggested };
+    for (const field of SUGGESTABLE) {
+      if (suggested[field] === undefined) continue;
+      delete suggested[field];
+      draft = { ...draft, [field]: BLANK[field] };
+    }
+    const sensitiveSides = [...(state.sensitiveSides ?? []).filter((s) => s !== side), side];
+    return { ...state, sensitiveSides, suggested, suggestedFrom: {},
+      draft: dropUnread({ ...draft, readText: SENSITIVE_TEXT }, side) };
+  }
+  if (state.sensitiveSides?.length) {
+    return { ...state, draft: dropUnread({ ...state.draft, readText: SENSITIVE_TEXT }, side) };
   }
   if (state.draft.paymentCard) return { ...state, draft: dropUnread({ ...state.draft, readText: null }, side) };
   const draft = withSideText(state.draft, side, text.slice(0, READ_TEXT_MAX_LENGTH), { create: true });

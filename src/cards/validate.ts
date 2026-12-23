@@ -55,11 +55,17 @@ export function parseRemindDays(v: unknown): number | null {
 
 const DOCUMENT_KEY = /^[0-9a-f]{64}$/;
 
+// The text of a document a payment card number was seen on (CardText.sensitive).
+export const SENSITIVE_TEXT: CardText = Object.freeze({ front: '', back: '', sensitive: true });
+
 // Not typed by anyone either: anything malformed means "not read yet", and the card is read again.
 export function toCardText(v: unknown): CardText | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { front, back, pages } = v as Record<string, unknown>;
+  const { front, back, pages, sensitive } = v as Record<string, unknown>;
   if (typeof front !== 'string' || typeof back !== 'string') return null;
+  if (sensitive === true) {
+    return { ...SENSITIVE_TEXT, ...(Array.isArray(pages) && { pages: pages.map(() => '') }) };
+  }
   return { front: front.slice(0, READ_TEXT_MAX_LENGTH), back: back.slice(0, READ_TEXT_MAX_LENGTH),
     ...(Array.isArray(pages) && pages.every((page) => typeof page === 'string') &&
       { pages: pages.map((page: string) => page.slice(0, READ_TEXT_MAX_LENGTH)) }) };

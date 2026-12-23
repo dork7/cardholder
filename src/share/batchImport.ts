@@ -5,7 +5,7 @@ import ImagePicker from 'react-native-image-crop-picker';
 import { canReadText, readPhotoText } from '../analysis/readPhoto';
 import { CardStore } from '../cards/cardStore';
 import { Card, FrontImage, looksVertical, NewCardImages } from '../cards/types';
-import { validateCardFields } from '../cards/validate';
+import { SENSITIVE_TEXT, validateCardFields } from '../cards/validate';
 import { IMAGE_MAX_EDGE, IMAGE_QUALITY, NAME_MAX_LENGTH } from '../config';
 import { base64 } from '../crypto/bytes';
 import { cropFullPhoto, discardFile, makeThumbnail } from '../images/capture';
@@ -130,7 +130,7 @@ export async function saveBatch(
       const fields = validateCardFields({
         name: item.name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
         vertical: looksVertical(images.front.aspect), readText: front === null || back === null
-          ? { front: '', back: '' } : front || back ? { front, back } : null,
+          ? SENSITIVE_TEXT : front || back ? { front, back } : null,
       });
       if (!fields.ok) throw new Error('Invalid document fields');
       saved.push(await store.create(fields.value, images));

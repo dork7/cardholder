@@ -11,3 +11,9 @@
 - Suppress both sides of search text if either photo contains a payment number. This also applies to batch import, startup backfill, Recreate .md and embedded PDF text.
 - Added both editor read orders, real analysis during reindexing with the number on either side, and a PDF with the number on a later page. The other side's unlabelled security code must stay out of search and Markdown.
 - Verification passed with all 1,245 Jest tests, all 16 focused reindexing tests, TypeScript and the whitespace check.
+
+## Re-verify fixes (Codex probes on 57f214b)
+
+- A payment number on either side now also takes back the other side's automatic name, tags, expiry and document key, and blocks later suggestions (`applyReadText(..., null)`, `applyAnalysis`).
+- Suppression is persisted as `CardText.sensitive`. Reopening such a document restores it for every saved picture (and a PDF's other pages), so adding a back cannot index a security code. Replacing every flagged picture lifts it and leaves the remaining pictures to be read again after saving.
+- `rereadCard` keeps a sensitive document blank: photos are not read again, and PDF reindexing keeps every page blank even when the embedded text layer does not show the number. Batch import saves the flag.
