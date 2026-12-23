@@ -124,6 +124,10 @@ export default function BatchAddScreen() {
   const update = (path: string, updateItem: (item: BatchItem) => BatchItem) => {
     setItems((previous) => previous.map((item) => item.file.path === path ? updateItem(item) : item));
   };
+  const chooseSpace = (spaceId: BatchDefaults['spaceId']) => {
+    setDefaults((previous) => ({ ...previous, spaceId }));
+    setItems((previous) => previous.map((item) => ({ ...item, spaceId })));
+  };
   const goTo = (index: number, animated: boolean) => {
     setSelected(index);
     pager.current?.scrollToOffset({ offset: width * index, animated });
@@ -200,6 +204,7 @@ export default function BatchAddScreen() {
   return <Screen>
     <KeyboardAvoid>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <SpaceField value={defaults.spaceId} onChange={chooseSpace} />
         {!!items.length && <>
           <Text accessibilityRole="header" style={styles.heading}>{s.review}</Text>
           <Text style={{ color: theme.muted }}>{s.position(selected + 1, items.length)}</Text>
@@ -293,7 +298,6 @@ function BatchFields({ value, onChange, people, disabled }: {
           return { key: id, label: name, selected: personId === value.personId, onPress: () => onChange({ tags: value.tags, personId, spaceId: value.spaceId }) };
         })} />
       </Field>}
-      <SpaceField value={value.spaceId} onChange={(spaceId) => onChange({ tags: value.tags, personId: value.personId, spaceId })} />
     </>}
   </>;
 }

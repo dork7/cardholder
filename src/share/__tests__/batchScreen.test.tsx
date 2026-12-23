@@ -91,6 +91,16 @@ test('reviews the selection, applies shared settings, and saves an individual ov
   expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(mockBack.mock.invocationCallOrder[0]);
 });
 
+test('changing the batch Space updates existing files and files added later', async () => {
+  mockPick.mockResolvedValueOnce([first]).mockResolvedValueOnce([second]);
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('assign-space-home'));
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect((await mockPhone.store.list()).map(({ spaceId }) => spaceId)).toEqual(['home', 'home']);
+});
+
 test('two photos still offer the original front and back workflow', async () => {
   await render(<BatchAddScreen />);
   await fireEvent.press(screen.getByTestId('batch-choose'));
@@ -125,9 +135,7 @@ test('Add from Drive picks multiple files, reports rejected files, and saves in 
   expect(mockDownload.mock.calls).toEqual([['png'], ['pdf']]);
   expect(screen.getByTestId('batch-import-status')).toHaveTextContent(/PDFs must be 10 MB or smaller/);
   expect(screen.getByTestId('batch-import-status')).toHaveTextContent(/Choose a PDF, JPG, PNG or HEIC file/);
-  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.defaults }));
-  await fireEvent.press(screen.getAllByTestId('assign-space-home').at(-1)!);
-  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.apply }));
+  await fireEvent.press(screen.getByTestId('assign-space-home'));
   await fireEvent.press(screen.getByTestId('batch-save'));
   expect(await mockPhone.store.list()).toEqual(expect.arrayContaining([
     expect.objectContaining({ name: 'Front image', spaceId: 'home', pdf: null, hasBack: false }),

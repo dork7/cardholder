@@ -117,6 +117,9 @@ export async function saveBatch(
   const saved: Card[] = [];
   const failed = new Set<string>();
   let complete = 0;
+  // Space is a batch choice. Individual names and tags can differ, but every saved
+  // document from this selection belongs to the same Space, including after retries.
+  const batchSpaceId = items[0]?.spaceId;
   for (const item of items) {
     try {
       const images = await readImages(item);
@@ -125,7 +128,7 @@ export async function saveBatch(
         ? await readPhotoText(image.jpegBase64).catch(() => '') : '';
       const [front, back] = await Promise.all([read(images.front), read(images.back)]);
       const fields = validateCardFields({
-        name: item.name, tags: item.tags.split(','), personId: item.personId, spaceId: item.spaceId,
+        name: item.name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
         vertical: looksVertical(images.front.aspect), readText: front || back ? { front, back } : null,
       });
       if (!fields.ok) throw new Error('Invalid document fields');

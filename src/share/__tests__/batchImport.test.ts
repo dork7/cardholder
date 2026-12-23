@@ -30,3 +30,15 @@ test('saves every file after ten existing documents', async () => {
   expect(read).toHaveBeenCalledTimes(2);
   expect(await store.count()).toBe(11);
 });
+
+test('one Space applies to the whole batch while names and tags remain per file', async () => {
+  const { store } = await makeStore();
+  const first = sample('one', 'Identity');
+  const second = { ...sample('two', 'Travel'), spaceId: 'home' as const };
+  const result = await saveBatch(store, [first, second], () => {}, async (item) => images(item.name));
+  expect(result.saved).toHaveLength(2);
+  expect(result.saved.map(({ name, tags, spaceId }) => ({ name, tags, spaceId }))).toEqual([
+    { name: 'one', tags: ['Identity'], spaceId: 'travel' },
+    { name: 'two', tags: ['Travel'], spaceId: 'travel' },
+  ]);
+});
