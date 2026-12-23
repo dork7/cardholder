@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doc Keeper: offline, encrypted document vault for Android</title>
-<meta name="description" content="Doc Keeper keeps photos and PDFs of your IDs, licences, insurance cards and contracts encrypted on your Android phone. No account, no server, no ads. Free for ten documents.">
+<meta name="description" content="Doc Keeper keeps photos and PDFs of your IDs, licences, insurance cards and contracts encrypted on your Android phone. No Doc Keeper account or server, no ads. Free for ten documents.">
 <link rel="canonical" href="https://dork7.github.io/cardholder/">
 <meta name="theme-color" content="#121212">
 <link rel="icon" href="favicon.png">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Doc Keeper">
 <meta property="og:title" content="Doc Keeper: offline, encrypted document vault for Android">
-<meta property="og:description" content="Photos and PDFs of your IDs, licences and contracts, encrypted on your phone. No account, no server.">
+<meta property="og:description" content="Photos and PDFs of your IDs, licences and contracts, encrypted on your phone. No Doc Keeper account or server.">
 <meta property="og:url" content="https://dork7.github.io/cardholder/">
 <meta property="og:image" content="https://dork7.github.io/cardholder/icon.png">
 <meta name="twitter:card" content="summary">
@@ -25,7 +25,7 @@
       "@type": "MobileApplication",
       "@id": "https://dork7.github.io/cardholder/#app",
       "name": "Doc Keeper",
-      "description": "An offline document vault for Android. It keeps photos and PDFs of IDs, licences, insurance cards, certificates and contracts encrypted on the phone, with no account and no server.",
+      "description": "An offline document vault for Android. It keeps photos and PDFs of IDs, licences, insurance cards, certificates and contracts encrypted on the phone, with no Doc Keeper account or server.",
       "url": "https://dork7.github.io/cardholder/",
       "image": "https://dork7.github.io/cardholder/icon.png",
       "operatingSystem": "Android 10 or later",
@@ -37,11 +37,12 @@
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "featureList": [
         "Photos and PDFs encrypted on the phone with AES-256-GCM",
-        "No account, no server, no analytics, no ads",
+        "No Doc Keeper account or server, no analytics, no ads",
         "Search by the text printed on a document, read on the phone",
         "Expiry reminders",
         "App lock with fingerprint, face or passcode",
         "Passphrase-encrypted backup file",
+        "Optional encrypted or readable Google Drive backup",
         "Share photos or a PDF to the app from other apps",
         "Home screen widget"
       ]
@@ -53,7 +54,7 @@
         {
           "@type": "Question",
           "name": "Does Doc Keeper upload my documents?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. Documents are stored on the phone. Doc Keeper has no accounts and no servers. It connects to the internet only when you tap Check for updates, when you choose to see the price, buy or restore a purchase, or for Google Drive backup if you turn it on. That backup goes to your own Drive: an encrypted file, or readable folders that Google can open if you choose them." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Only if you choose Google Drive backup. Your library stays encrypted on the phone. In Drive, you can choose a passphrase-encrypted file or readable folders that Google and anyone with access to your Google account can open. Doc Keeper has no accounts or servers. It also connects when you import from Drive, request an update or make a purchase." }
         },
         {
           "@type": "Question",
@@ -63,12 +64,12 @@
         {
           "@type": "Question",
           "name": "What happens to my documents if I lose or change my phone?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Documents exist only on the phone, so export a backup first from Settings, Export backup. The backup is one file encrypted with a passphrase you choose. Import it on the new phone with the same passphrase. A forgotten passphrase cannot be recovered." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Back up before changing phones. You can export a passphrase-encrypted file from Settings → Export backup, or turn on Google Drive backup and choose an encrypted file or readable folders. Restore the backup on your new phone. Keep your passphrase if you choose an encrypted file: it cannot be recovered." }
         },
         {
           "@type": "Question",
           "name": "Does Doc Keeper use AI or a cloud service to read my documents?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. Text is read from photos and PDFs on the phone itself. The app has no language model and sends nothing to a cloud service." }
+          "acceptedAnswer": { "@type": "Answer", "text": "No cloud service reads your documents to extract text. Text is read from photos and PDFs on the phone itself, and the app has no language model. If you choose Google Drive backup, copies of your documents are uploaded in the backup mode you select." }
         },
         {
           "@type": "Question",
@@ -111,8 +112,8 @@
   <main>
     <div class="hero">
       <div>
-        <h1>Your documents, encrypted on your phone and nowhere else.</h1>
-        <p class="lede">Doc Keeper is an offline document vault for Android. It keeps photos and PDFs of your IDs, licences, insurance cards, certificates and contracts on your phone, with no account and no server.</p>
+        <h1>Your documents, encrypted on your phone.</h1>
+        <p class="lede">Doc Keeper is an offline document vault for Android. It keeps photos and PDFs of your IDs, licences, insurance cards, certificates and contracts on your phone, with no Doc Keeper account or server.</p>
         <div class="actions">
           <a class="btn primary" href="https://github.com/dork7/cardholder/releases/latest">Download for Android</a>
           <a class="btn ghost" href="#install">How to install</a>
@@ -136,7 +137,7 @@
       <h2>What Doc Keeper does</h2>
       <ul class="grid">
         <li><h3>Encrypted on the phone</h3><p>Photos, PDFs and details are sealed with AES-256-GCM. The key stays in the Android Keystore and never leaves the phone.</p></li>
-        <li><h3>No account, no server</h3><p>Nothing is uploaded. There are no analytics and no ads. The app works without the internet.</p></li>
+        <li><h3>No Doc Keeper account or server</h3><p>There are no analytics or ads. The app works without the internet; Google Drive backup is optional.</p></li>
         <li><h3>Photos and PDFs</h3><p>Keep a front and back photo, or a whole PDF up to 10 MB. Share them to Doc Keeper straight from your gallery or files app.</p></li>
         <li><h3>Search what is printed</h3><p>The text on each document is read on the phone, so search finds names, numbers and other printed words.</p></li>
         <li><h3>Expiry reminders</h3><p>Get a daily notification before a document expires, starting 14 days ahead or the number of days you choose.</p></li>
@@ -162,7 +163,7 @@
       <h2>Questions</h2>
       <details open>
         <summary><h3>Does Doc Keeper upload my documents?</h3></summary>
-        <p>No. Documents are stored on the phone. Doc Keeper has no accounts and no servers. It connects to the internet only when you tap Check for updates, when you choose to see the price, buy or restore a purchase, or for Google Drive backup if you turn it on. That backup goes to your own Drive: an encrypted file, or readable folders that Google can open if you choose them.</p>
+        <p>Only if you choose Google Drive backup. Your library stays encrypted on the phone. In Drive, you can choose a passphrase-encrypted file or readable folders that Google and anyone with access to your Google account can open. Doc Keeper has no accounts or servers. It also connects when you import from Drive, request an update or make a purchase.</p>
       </details>
       <details>
         <summary><h3>How does Doc Keeper protect my documents?</h3></summary>
@@ -170,11 +171,11 @@
       </details>
       <details>
         <summary><h3>What happens to my documents if I lose or change my phone?</h3></summary>
-        <p>Documents exist only on the phone, so export a backup first from Settings → Export backup. The backup is one file encrypted with a passphrase you choose. Import it on the new phone with the same passphrase. A forgotten passphrase cannot be recovered.</p>
+        <p>Back up before changing phones. You can export a passphrase-encrypted file from Settings → Export backup, or turn on Google Drive backup and choose an encrypted file or readable folders. Restore the backup on your new phone. Keep your passphrase if you choose an encrypted file: it cannot be recovered.</p>
       </details>
       <details>
         <summary><h3>Does Doc Keeper use AI or a cloud service to read my documents?</h3></summary>
-        <p>No. Text is read from photos and PDFs on the phone itself. The app has no language model and sends nothing to a cloud service.</p>
+        <p>No cloud service reads your documents to extract text. Text is read from photos and PDFs on the phone itself, and the app has no language model. If you choose Google Drive backup, copies of your documents are uploaded in the backup mode you select.</p>
       </details>
       <details>
         <summary><h3>Is Doc Keeper free?</h3></summary>

@@ -4,7 +4,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const strings = {
   appName: 'Doc Keeper',
-  promise: 'Your documents stay on this phone. No account, no internet.',
+  promise: 'Your library is encrypted on this phone. Google Drive backup is optional.',
   common: {
     cancel: 'Cancel',
     save: 'Save',
@@ -340,7 +340,8 @@ export const strings = {
     loading: 'Loading…',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    zoomHint: 'Pinch, or double-tap to zoom in and out.',
+    zoomHint: 'Pinch or double-tap to zoom. Drag while zoomed to pan.',
+    fitToScreen: 'Fit to screen',
     // Short captions under the action icons; the full names are the accessibility labels.
     captions: { show: 'Full screen', share: 'Share', pdf: 'PDF', pin: 'Pin', unpin: 'Unpin', edit: 'Edit', delete: 'Delete', more: 'More' },
     more: 'More actions',
@@ -651,7 +652,7 @@ export const strings = {
   },
   driveBackup: {
     title: 'Google Drive backup',
-    intro: 'Back up automatically to a "Doc Keeper Backups" folder in your own Google Drive. Doc Keeper can only see the files it creates.',
+    intro: 'Back up automatically to a "Doc Keeper Backups" folder in your own Google Drive. Doc Keeper can access files it creates and files you choose to share with it.',
     mode: 'Kind of backup',
     modeEncrypted: 'Encrypted file',
     modeReadable: 'Readable folders',
@@ -861,14 +862,14 @@ export const strings = {
   privacy: {
     title: 'Privacy policy',
     paragraphs: [
-      'Doc Keeper stores your documents on this phone. There are no Doc Keeper accounts or servers. The app connects only for purchases, the app update you choose below, and Google Drive backup or Add from Drive if you use them.',
+      'Doc Keeper stores your library encrypted on this phone. There are no Doc Keeper accounts or servers. The app connects for purchases, an app update you request, and Google Drive backup or Add from Drive if you use them.',
       'Document photos, details and your written notes are encrypted on the phone with a key that never leaves it.',
       'Quick share sends a document through your phone\'s own share sheet (AirDrop, Quick Share or another app you choose). Doc Keeper hands the file to the app you pick and keeps no copy; the file is not encrypted once it leaves the app.',
       'If you turn on app lock, Face ID, fingerprint and passcode checks are done by your phone itself. Doc Keeper only learns whether the check succeeded, never your face, fingerprint or passcode.',
       'On Android, Settings can check GitHub for a newer version of the app and download it, only when you tap Check for updates. Like any download, the request shows GitHub your IP address. Nothing about your documents is sent, and Android asks you before installing.',
       'Doc Keeper collects no personal data or analytics, and sends no crash reports on its own. If the app closes unexpectedly, it keeps a short technical record on this phone (what went wrong, the phone model and app version, never your documents) and asks whether you want to send it to the developer. Nothing is sent unless you choose to, and you can read the report first in Settings → Problems. If you share crash data with Apple or Google, they handle it under their own policies.',
       'Backups you export are encrypted with a passphrase you choose. Where you keep the file is up to you.',
-      'On Android, you can turn on backup to your own Google Drive. An encrypted file is encrypted on this phone with your passphrase before it is uploaded. Readable folders are copied to Drive as ordinary files that are not encrypted: Google, and anyone who can get into your Google account, can open them. Either way nothing is sent to the developer, and Doc Keeper can only see the Drive files it creates or that you pick for it.',
+      'On Android, you can turn on backup to your own Google Drive. An encrypted file is encrypted on this phone with your passphrase before it is uploaded. Readable folders copy your documents, details and notes to Drive as ordinary, unencrypted files arranged by Space: Google and anyone with access to your Google account can open them. Your library on this phone stays encrypted. Neither kind of backup nor your passphrase is sent to the developer. Doc Keeper can access Drive files it creates or that you pick for it. You can stop backups in the app and remove access in your Google Account.',
       'Optional tips are processed by the App Store or Google Play when you open Buy me a coffee in Settings. Doc Keeper never sees your payment details. Tips unlock no features.',
       'Questions? Contact the developer through the app’s store listing.',
     ],
