@@ -129,6 +129,7 @@ type Touchable = Suggestable;
 
 export interface FormState {
   draft: EditDraft;
+  sensitiveSides?: ('front' | 'back')[];
   paymentSuggested?: boolean;
   paymentTouched?: (keyof PaymentCardDetails)[]; // payment fields explicitly edited in this form
   savedPhotoSides?: ('front' | 'back')[];
@@ -196,6 +197,7 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
   return {
     ...state,
     draft,
+    sensitiveSides: state.sensitiveSides?.filter((side) => !(side in patch)),
     ...(('paymentCard' in patch || replacingPaymentPhoto) && { paymentSuggested: false }),
     ...('paymentCard' in patch && patch.paymentCard === undefined && { paymentTouched: [] }),
     suggested,
@@ -256,7 +258,12 @@ export function applyAnalysis(
 
 // Keeps what was read off one side, for search. A card that was never read starts with both sides blank;
 // a side whose photo is removed is blanked (removeReadSide).
-export function applyReadText(state: FormState, side: keyof CardText, text: string): FormState {
+export function applyReadText(state: FormState, side: 'front' | 'back', text: string | null): FormState {
+  if (text === null || state.sensitiveSides?.length) {
+    const sensitiveSides = text === null ? [...(state.sensitiveSides ?? []), side] : state.sensitiveSides;
+    return { ...state, sensitiveSides,
+      draft: dropUnread({ ...state.draft, readText: { front: '', back: '' } }, side) };
+  }
   if (state.draft.paymentCard) return { ...state, draft: dropUnread({ ...state.draft, readText: null }, side) };
   const draft = withSideText(state.draft, side, text.slice(0, READ_TEXT_MAX_LENGTH), { create: true });
   return { ...state, draft: dropUnread(draft, side) };

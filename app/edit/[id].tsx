@@ -318,7 +318,7 @@ export default function EditCard() {
         if (reads.current[side] !== read) return;
         // Only saved payment cards expose payment fields. Don't save hidden suggestions or index the number.
         if (analysis.paymentCard && !existing?.paymentCard) {
-          setForm((f) => applyReadText(f, side, ''));
+          setForm((f) => applyReadText(f, side, null));
           return;
         }
         // The document's own type ("Residency") when it names one, else its broad kind ("ID").

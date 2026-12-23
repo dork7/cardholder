@@ -193,6 +193,22 @@ describe('document fields', () => {
     expect(fields.readText).toEqual({ front: '', back: '' });
   });
 
+  test.each([true, false])('a payment photo suppresses both sides of OCR, front first: %s', async (frontFirst) => {
+    let finishFront: (value: unknown) => void = () => {};
+    let finishBack: (value: unknown) => void = () => {};
+    mockAnalyze.mockReturnValueOnce(new Promise((resolve) => (finishFront = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (finishBack = resolve)));
+    await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.press(screen.getByTestId('back-library'));
+    const front = () => finishFront({ paymentCard: { number: { value: paymentCard.number } } });
+    const back = () => finishBack({ text: '123' });
+    await act(async () => (frontFirst ? front : back)());
+    await act(async () => (frontFirst ? back : front)());
+    await save();
+    expect(mockCreate.mock.calls[0][0].readText).toEqual({ front: '', back: '' });
+  });
+
   test('an existing document has no kind choice or payment fields', async () => {
     mockParams = { id: 'card1' };
     mockCards = [makeCard()];
