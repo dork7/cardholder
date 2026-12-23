@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 import ImagePicker, { Image as PickedImage } from 'react-native-image-crop-picker';
 import { FrontImage } from '../cards/types';
 import { IMAGE_MAX_EDGE, IMAGE_QUALITY, THUMB_QUALITY, THUMB_WIDTH } from '../config';
@@ -11,6 +12,11 @@ const CROP_OPTIONS: Omit<Parameters<typeof ImagePicker.openCropper>[0], 'path'> 
   mediaType: 'photo',
   cropping: true,
   freeStyleCropEnabled: true,
+  // iOS only: the crop is scaled to fit inside width × height, and left unset the library uses 200 × 200,
+  // far too small to read a card number or scan a barcode. Android has no such default (the compress
+  // limits below bound it), and there width × height would also start the crop as a square instead of
+  // around the card, so it is left unset.
+  ...(Platform.OS === 'ios' ? { width: IMAGE_MAX_EDGE, height: IMAGE_MAX_EDGE } : {}),
   includeBase64: true,
   forceJpg: true,
   compressImageMaxWidth: IMAGE_MAX_EDGE,
