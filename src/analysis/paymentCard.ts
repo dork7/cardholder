@@ -46,7 +46,7 @@ export function cardNetwork(number: string): string | undefined {
 const BANKS = ['Emirates NBD', 'HSBC', 'ADCB', 'First Abu Dhabi Bank', 'FAB', 'Mashreq', 'ENBD'];
 const EXCLUDE_NAME = /\b(?:visa|mastercard|amex|american express|discover|jcb|unionpay|debit|credit|platinum|gold|signature|infinite|world|valid|thru|expiry|exp|card|bank|customer|member|name|cvv|cvc|security)\b/i;
 
-export function paymentNumber(lines: readonly OcrLine[]): Guess<string> | undefined {
+export function paymentNumber(lines: readonly Pick<OcrLine, 'text'>[]): Guess<string> | undefined {
   for (const line of lines) {
     for (const match of line.text.matchAll(/\d+(?:[ -]\d+)*/g)) {
       const run = match[0];

@@ -1,10 +1,12 @@
+import { paymentNumber } from '../analysis/paymentCard';
 import { fieldsOf } from './batch';
 import { CardStore } from './cardStore';
 import { Card, CardText, PdfDocument } from './types';
+import { SENSITIVE_TEXT } from './validate';
 
-// `read` turns a photo into its text ('' when nothing is found).
-export type ReadPhoto = (jpegBase64: string) => Promise<string>;
-export type ReadPdfPages = (pdf: PdfDocument, read: ReadPhoto, onPage: (index: number, text: string) => Promise<void>,
+// An empty string is a blank side. null suppresses the entire document.
+export type ReadPhoto = (jpegBase64: string) => Promise<string | null>;
+export type ReadPdfPages = (pdf: PdfDocument, read: (jpegBase64: string) => Promise<string>, onPage: (index: number, text: string) => Promise<void>,
   cancelled: () => boolean) => Promise<void>;
 
 const readPdfPagesOnDevice: ReadPdfPages = async (...args) => {
@@ -22,9 +24,14 @@ export async function rereadCard(store: CardStore, card: Card, read: ReadPhoto,
   if (card.paymentCard) return false; // payment OCR can contain a CVV or full number
   if (cancelled()) return false;
   if (!card.pdf) {
-    const front = await store.loadImage(card.id, 'front');
-    const back = card.hasBack ? await store.loadImage(card.id, 'back') : null;
-    const readText = { front: front ? await read(front) : '', back: back ? await read(back) : '' };
+    // A document a payment number was seen on is never read again.
+    const keep = !!card.readText?.sensitive;
+    const front = keep ? null : await store.loadImage(card.id, 'front');
+    const back = !keep && card.hasBack ? await store.loadImage(card.id, 'back') : null;
+    const frontText = front ? await read(front) : '';
+    const backText = back && frontText !== null ? await read(back) : '';
+    const readText = keep || frontText === null || backText === null
+      ? SENSITIVE_TEXT : { front: frontText, back: backText };
     const fresh = await store.get(card.id);
     if (cancelled() || !fresh || fresh.updatedAt !== card.updatedAt) return false;
     await store.update(card.id, { ...fieldsOf(fresh), readText });
@@ -53,12 +60,22 @@ async function rereadPdf(store: CardStore, card: Card, pdf: NonNullable<Card['pd
   if (!pdfBase64 || cancelled()) return false;
   const pages: string[] = [];
   let stale = false;
-  await readPdfPages({ ...pdf, pdfBase64 }, read, async (index, text) => {
+  // Suppression found when the document was saved (e.g. on its rendered cover) outlives an
+  // embedded text layer that doesn't show the number.
+  let sensitive = !!card.readText?.sensitive;
+  await readPdfPages({ ...pdf, pdfBase64 }, async (image) => {
+    const text = await read(image);
+    if (text === null) sensitive = true;
+    return text ?? '';
+  }, async (index, text) => {
+    // PDFs may supply embedded text without calling the photo reader.
+    if (paymentNumber([{ text }])) sensitive = true;
     pages[index] = text;
     stale = !await store.isCurrent(card);
   }, () => stale || cancelled());
   if (stale || cancelled() || pages.length !== pdf.pageCount) return false;
-  const readText: CardText = { front: pages[pdf.coverPage] ?? '', back: card.hasBack ? pages[1] ?? '' : '', pages };
+  const readText: CardText = sensitive ? { ...SENSITIVE_TEXT, pages: pages.fill('') }
+    : { front: pages[pdf.coverPage] ?? '', back: card.hasBack ? pages[1] ?? '' : '', pages };
   return store.saveReadTextIfCurrent(card, readText, cancelled);
 }
 

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import { frontImage, image, makeCard } from '../../../test/fixtures';
+import { frontImage, image, makeCard, makeStore } from '../../../test/fixtures';
 import EditCard from '../../../app/edit/[id]';
 import { Folder } from '../types';
 import { Removal } from '../../app/undo';
@@ -47,7 +47,7 @@ const mockServices = {
     restore: (...a: unknown[]) => mockRestore(...a),
     createFolder: (...a: unknown[]) => mockCreateFolder(...a),
     listFolders: () => mockListFolders(),
-    loadImage: () => Promise.resolve(null),
+    loadImage: jest.fn(async (): Promise<string | null> => null),
     loadPdf: (id: string) => Promise.resolve(`${id}-pdf`),
   },
 };
@@ -179,6 +179,115 @@ const discardButtons = () => alert.mock.calls.find(([title]) => title === string
   text: string;
   onPress?: () => void;
 }[];
+
+describe('document fields', () => {
+  const paymentCard = { number: '4111111111111111', network: 'Visa', cardholder: 'Sara', bank: 'HSBC', currency: 'AED' };
+
+  function expectDocumentOnly() {
+    expect(screen.queryByLabelText('Document kind')).toBeNull();
+    expect(screen.queryByTestId('kind-document')).toBeNull();
+    expect(screen.queryByTestId('kind-payment-card')).toBeNull();
+    expect(screen.queryAllByTestId(/^payment-/)).toHaveLength(0);
+    expect(screen.getByTestId('card-name')).toBeTruthy();
+  }
+
+  test('a new document stays a document when the photo contains a payment number', async () => {
+    mockAnalyze.mockResolvedValue({
+      paymentCard: { number: { value: paymentCard.number } },
+      name: { value: 'Visa · 1111', confidence: 0.8 },
+      documentKey: 'payment-key', text: paymentCard.number,
+    });
+    await render(<EditCard />);
+    expectDocumentOnly();
+    await fireEvent.press(screen.getByTestId('front-library'));
+    expectDocumentOnly();
+    expect(screen.getByTestId('card-name').props.value).toBe('');
+    await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
+    await save();
+    const fields = mockCreate.mock.calls[0][0];
+    expect(fields.paymentCard).toBeUndefined();
+    expect(fields.documentKey).toBeNull();
+    expect(fields.readText).toEqual({ front: '', back: '', sensitive: true });
+  });
+
+  test.each([true, false])('a payment photo suppresses both sides of OCR, front first: %s', async (frontFirst) => {
+    let finishFront: (value: unknown) => void = () => {};
+    let finishBack: (value: unknown) => void = () => {};
+    mockAnalyze.mockReturnValueOnce(new Promise((resolve) => (finishFront = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (finishBack = resolve)));
+    await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.press(screen.getByTestId('back-library'));
+    const front = () => finishFront({ paymentCard: { number: { value: paymentCard.number } } });
+    const back = () => finishBack({ text: '123' });
+    await act(async () => (frontFirst ? front : back)());
+    await act(async () => (frontFirst ? back : front)());
+    await save();
+    expect(mockCreate.mock.calls[0][0].readText).toEqual({ front: '', back: '', sensitive: true });
+  });
+
+  const detected = { paymentCard: { number: { value: paymentCard.number } } };
+  const opposite = {
+    name: { value: 'Security Code 927', confidence: .9 }, text: '927',
+    expiresOn: { value: '2030-01-01', confidence: .9 }, category: { value: 'insurance', confidence: .9 },
+    documentKey: 'a'.repeat(64),
+  };
+
+  test.each(['front', 'back'])('a number on the %s blocks automatic details from the other side', async (side) => {
+    mockAnalyze.mockResolvedValueOnce(side === 'front' ? detected : opposite)
+      .mockResolvedValueOnce(side === 'back' ? detected : opposite);
+    await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.press(screen.getByTestId('back-library'));
+    expect(screen.getByTestId('card-name').props.value).toBe('');
+    await save();
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({
+      name: '', expiresOn: null, tags: [], documentKey: null, readText: { front: '', back: '', sensitive: true },
+    });
+  });
+
+  test('adding a back after reopening a sensitive document cannot expose its security code', async () => {
+    const { store } = await makeStore();
+    mockAnalyze.mockResolvedValueOnce(detected).mockResolvedValueOnce(opposite);
+    const editor = await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
+    await save();
+    await editor.unmount();
+    const [fields, images] = mockCreate.mock.calls[0];
+    const saved = await store.create(fields, images);
+    mockCards = [(await store.get(saved.id))!];
+    mockParams = { id: saved.id };
+    mockServices.store.loadImage.mockResolvedValueOnce(await store.loadImage(saved.id, 'front'));
+    await render(<EditCard />);
+    await fireEvent.press(await screen.findByTestId('back-library'));
+    await save();
+    expect(mockUpdate.mock.calls[0][1]).toMatchObject({
+      name: 'Wallet', tags: [], expiresOn: null, readText: { front: '', back: '', sensitive: true },
+    });
+  });
+
+  test('an existing document has no kind choice or payment fields', async () => {
+    mockParams = { id: 'card1' };
+    mockCards = [makeCard()];
+    await render(<EditCard />);
+    expectDocumentOnly();
+  });
+
+  test('a saved payment card keeps its editable details without a kind choice', async () => {
+    mockParams = { id: 'card1' };
+    mockCards = [makeCard({ paymentCard })];
+    await render(<EditCard />);
+    expect(screen.queryByTestId('kind-document')).toBeNull();
+    expect(screen.queryByTestId('kind-payment-card')).toBeNull();
+    for (const [field, value] of Object.entries(paymentCard)) {
+      expect(screen.getByTestId(`payment-${field}`).props.value).toBe(value);
+    }
+    await fireEvent.changeText(screen.getByTestId('payment-bank'), 'ADCB');
+    await save();
+    expect(mockUpdate.mock.calls[0][1].paymentCard).toEqual({ ...paymentCard, bank: 'ADCB' });
+  });
+});
 
 describe('leaving with unsaved changes', () => {
   test('an untouched new card closes without asking', async () => {

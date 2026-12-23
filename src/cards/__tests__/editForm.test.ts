@@ -257,3 +257,40 @@ test('a failed save points at the highest panel with an error', () => {
   expect(firstErrorPanel(['bad-reminder', 'name-too-long'])).toBe('details');
   expect(firstErrorPanel(['bad-expiry', 'front-required'])).toBe('photos');
 });
+
+describe('a document a payment number was seen on', () => {
+  const sensitive = { front: '', back: '', sensitive: true as const };
+
+  test('stays suppressed until every picture is replaced, then is read again after saving', () => {
+    const card = makeCard({ hasBack: true, readText: sensitive });
+    let state = applyReadText(editField(formFor(card), { back: image('b') }), 'back', 'Security Code 927');
+    expect(state.draft.readText).toEqual(sensitive);
+    expect(applyAnalysis(state, { name: { value: 'Security Code 927', confidence: 1 } }, 'back')).toBe(state);
+    state = editField(state, { front: frontImage('f') });
+    expect(state.sensitiveSides).toEqual([]);
+    expect(state.draft.readText).toBeNull();
+    state = applyReadText(applyReadText(state, 'front', 'Gym'), 'back', 'Member');
+    expect(planSave(state.draft, { existing: card })).toMatchObject({ fields: { readText: { front: 'Gym', back: 'Member' } } });
+  });
+
+  test('replacing only the front keeps the saved back suppressed', () => {
+    const card = makeCard({ hasBack: true, readText: sensitive });
+    const state = applyReadText(editField(formFor(card), { front: frontImage('f') }), 'front', 'Gym');
+    expect(planSave(state.draft, { existing: card })).toMatchObject({ fields: { readText: sensitive } });
+  });
+
+  test('a picture left over when the rest are replaced is read again after saving, not saved blank', () => {
+    const card = makeCard({ hasBack: true, readText: sensitive });
+    const form = { ...formFor(card), sensitiveSides: ['front' as const] };
+    const state = applyReadText(editField(form, { front: frontImage('f') }), 'front', 'Gym');
+    expect(planSave(state.draft, { existing: card })).toMatchObject({ fields: { readText: null } });
+  });
+
+  test('a new cover page of the same PDF keeps its pages suppressed', () => {
+    const card = makeCard({ hasBack: true, pdf: { pageCount: 3, coverPage: 0 }, readText: sensitive });
+    const pdf = { pageCount: 3, coverPage: 2, pdfBase64: 'JVBERi0x' };
+    const state = applyReadText(editField(editField(formFor(card), { back: image('b') }), { pdf, front: frontImage('p3') }),
+      'front', 'Visa');
+    expect(state.draft.readText).toEqual(sensitive);
+  });
+});

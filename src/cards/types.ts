@@ -30,6 +30,9 @@ export interface CardText {
   front: string;
   back: string;
   pages?: string[]; // every PDF page in document order; absent in older records and photo documents
+  // A payment card number was seen on the document: its text stays blank and is never read again,
+  // until every picture it was seen on is replaced.
+  sensitive?: true;
 }
 
 // A user-made group of cards. Its name is sealed like a card's; the id is random.
