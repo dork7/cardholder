@@ -316,6 +316,11 @@ export default function EditCard() {
     analyzeImage(jpegBase64)
       .then((analysis) => {
         if (reads.current[side] !== read) return;
+        // Only saved payment cards expose payment fields. Don't save hidden suggestions or index the number.
+        if (analysis.paymentCard && !existing?.paymentCard) {
+          setForm((f) => applyReadText(f, side, ''));
+          return;
+        }
         // The document's own type ("Residency") when it names one, else its broad kind ("ID").
         const suggestion = { ...analysis, tags: suggestedTag(analysis, allTags(cards)) };
         setForm((f) => applyReadText(applyAnalysis(f, suggestion, side), side, analysis.text ?? ''));
@@ -605,10 +610,6 @@ export default function EditCard() {
           </Panel>
           <Panel style={styles.group} onLayout={onPanelLayout('details')}>
             <SpaceField value={draft.spaceId} onChange={(spaceId) => update({ spaceId })} />
-            <ChipRow accessibilityLabel="Document kind" chips={[
-              { key: 'document', label: 'Document', selected: !draft.paymentCard, onPress: () => update({ paymentCard: undefined, documentKey: null }), testID: 'kind-document' },
-              { key: 'payment', label: 'Payment card', selected: !!draft.paymentCard, onPress: () => updatePayment({}), testID: 'kind-payment-card' },
-            ]} />
             <Field label={strings.edit.name} error={errorText('name-too-long')} hint={suggestedHint('name')}>
               <TextInput
                 testID="card-name"
@@ -624,7 +625,7 @@ export default function EditCard() {
                 style={inputStyle}
               />
             </Field>
-            {draft.paymentCard && <>
+            {existing?.paymentCard && draft.paymentCard && <>
               {form.paymentSuggested && <Text style={{ color: theme.muted, fontSize: 14 }}>{strings.edit.suggested}. Check the payment details before saving.</Text>}
               <Field label="Card number" error={errorText('bad-card-number')}>
                 <TextInput testID="payment-number" value={draft.paymentCard.number} onChangeText={(number) => updatePayment({ number })}

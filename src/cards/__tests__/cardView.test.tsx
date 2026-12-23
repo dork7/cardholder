@@ -120,6 +120,16 @@ test('tapping the document image opens it full screen', async () => {
   await waitFor(() => expect(screen.getByTestId('staff-view')).toBeTruthy());
 });
 
+test('Details still masks and reveals a saved payment card number', async () => {
+  const paymentCard = { number: '4111111111111111', network: 'Visa', cardholder: 'Sara', bank: 'HSBC', currency: 'AED' };
+  mockCards = [makeCard({ id: 'card1', paymentCard })];
+  await render(<CardView />);
+  await fireEvent.press(screen.getByTestId('view-details'));
+  expect(screen.getByText('4111 •••• •••• 1111')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('payment-card-reveal'));
+  expect(screen.getByText(paymentCard.number)).toBeTruthy();
+});
+
 test('details shows the current Space and lets you move the document', async () => {
   mockCards = [makeCard({ id: 'card1', spaceId: 'family' })];
   const view = await render(<CardView />);
