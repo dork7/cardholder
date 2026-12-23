@@ -33,13 +33,14 @@ test('copies a content URI directly into app cache without deleting the provider
   expect(mockDeleted).toEqual([]);
 });
 
-test('copies the Android URI when the share module could not resolve a filesystem path', async () => {
-  const uri = 'content://com.android.providers.media.documents/document/image%3A38';
+test('deletes the native temporary copy after staging a shared Drive file', async () => {
+  const uri = 'content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3Dabc';
+  const nativeCopy = 'file:///cache/shared-abc.tmp';
   const { files } = parseShareIntent({
     type: 'file',
     files: [{
       contentUri: uri,
-      filePath: uri,
+      filePath: '/cache/shared-abc.tmp',
       fileName: 'front.jpg',
       mimeType: 'image/jpeg',
       width: null,
@@ -50,6 +51,6 @@ test('copies the Android URI when the share module could not resolve a filesyste
 
   const copies = await copyShared(files ?? []);
 
-  expect(mockCopies).toEqual([[uri, copies[0].path]]);
-  expect(mockDeleted).toEqual([]);
+  expect(mockCopies).toEqual([[nativeCopy, copies[0].path]]);
+  expect(mockDeleted).toEqual([nativeCopy]);
 });

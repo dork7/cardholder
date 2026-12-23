@@ -69,7 +69,7 @@ export async function pickPdf(): Promise<PdfDocument | null> {
 // A PDF file already on the phone (one shared to the app), kept whole. The caller deletes the file.
 export async function readPdf(uri: string): Promise<PdfDocument> {
   const file = new File(uri);
-  if ((file.size ?? 0) > PDF_MAX_BYTES) throw new PdfTooLargeError();
+  if ((file.size ?? (await file.bytes()).byteLength) > PDF_MAX_BYTES) throw new PdfTooLargeError();
   // Opened once here, so a damaged or locked PDF is turned away now rather than saved.
   const first = await renderer().renderPage(uri, 0, 16);
   discardFile(first.uri);
