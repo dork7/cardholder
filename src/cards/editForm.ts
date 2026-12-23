@@ -134,6 +134,10 @@ export interface FormState {
   draft: EditDraft;
   // Unconfirmed numbers live outside the saveable draft and belong to a specific photo.
   paymentNumbers?: Partial<Record<'front' | 'back', string>>;
+  // A saved document the background reader suppressed (CardText.sensitive): its saved pictures, any of
+  // which may show the number. While one remains, nothing read off the document is kept or suggested.
+  // 'pdf' stands for a saved PDF's other pages; only a new or removed PDF clears it.
+  suppressed?: ('front' | 'back' | 'pdf')[];
   suggested: Partial<Record<Suggestable, number>>; // field → confidence of the suggestion it holds
   touched: Touchable[]; // fields the user set; suggestions leave them alone
   suggestedFrom?: Partial<Record<Suggestable, keyof CardText>>; // the picture each suggestion was read from
@@ -143,7 +147,9 @@ const BLANK: { [F in Suggestable]: EditDraft[F] } = { name: '', tags: [], expire
 
 export function formFor(card: Card | null): FormState {
   const touched: Touchable[] = card ? ['tags'] : [];
-  return { draft: draftFor(card), suggested: {}, touched };
+  const suppressed = card?.readText?.sensitive
+    ? [...(card.pdf ? ['pdf'] as const : []), 'front' as const, ...(card.hasBack ? ['back'] as const : [])] : undefined;
+  return { draft: draftFor(card), suggested: {}, touched, ...(suppressed && { suppressed }) };
 }
 
 const isSuggestable = (key: string): key is Suggestable => (SUGGESTABLE as readonly string[]).includes(key);
@@ -178,9 +184,17 @@ export function editField(state: FormState, patch: Partial<EditDraft>): FormStat
     if (!patch[side]) continue;
     draft = noteUnread(withSideText(draft, side, ''), side);
   }
+  // A new or removed PDF always comes with removePdf; a new cover page of the same PDF doesn't.
+  const suppressed = state.suppressed?.filter((s) => !(s === 'pdf' ? 'removePdf' in patch : s in patch));
+  if (state.suppressed?.length && !suppressed?.length) {
+    // Every picture that could show the number is gone: the new ones are read afresh, and a number on
+    // them goes through confirmation like on any other document.
+    draft = { ...draft, readText: null };
+  }
   return {
     ...state,
     draft,
+    suppressed,
     paymentNumbers,
     suggested,
     touched,
@@ -223,6 +237,7 @@ export function applyAnalysis(
   analysis: { [F in Suggestable]?: { value: EditDraft[F]; confidence: number } } & { documentKey?: string; paymentCard?: { number: { value: string } } },
   side?: 'front' | 'back',
 ): FormState {
+  if (state.draft.readText?.sensitive) return state; // a suppressed document takes nothing read off it
   let { draft, suggested } = state;
   let suggestedFrom = state.suggestedFrom ?? {};
   if (analysis.paymentCard && side) {
