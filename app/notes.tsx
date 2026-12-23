@@ -19,6 +19,7 @@ import { TagChips } from '../src/ui/TagChips';
 import { strings } from '../src/strings';
 import { Button } from '../src/ui/Button';
 import { useInputStyle } from '../src/ui/Field';
+import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { Screen } from '../src/ui/Surface';
 import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
@@ -95,6 +96,7 @@ export default function NotesScreen() {
   };
   return (
     <Screen style={{ paddingTop: insets.top }}>
+      <KeyboardAvoid>
       <ShowcaseHeader title={strings.notes.title}>
         <ShowcaseSearchButton />
         <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
@@ -156,6 +158,7 @@ export default function NotesScreen() {
             );
           }} />
       )}
+      </KeyboardAvoid>
       {selecting ? <LibrarySelectionBar count={picked.notes.length} allPinned={allPinned} busy={saving}
         clear={clearSelection} pin={() => void runSelection(() => setSelectionPinned(services, picked, !allPinned))}
         tag={() => setTagging(true)}

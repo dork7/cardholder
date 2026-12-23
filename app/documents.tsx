@@ -30,6 +30,7 @@ import { IconButton } from '../src/ui/IconButton';
 import { Card } from '../src/cards/types';
 import { RetroIcon } from '../src/ui/RetroIcon';
 import { Screen } from '../src/ui/Surface';
+import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { RADIUS, TRACKING, TYPE, useTheme } from '../src/ui/theme';
 import { useTooltip } from '../src/ui/Tooltip';
 import { LiveText } from '../src/ui/LiveText';
@@ -211,6 +212,7 @@ export default function Documents() {
 
   return (
     <Screen style={{ paddingTop: insets.top + 8, paddingBottom: 0 }}>
+      <KeyboardAvoid>
       <View style={[styles.inset, styles.top]}>
         <View style={styles.header}>
           <View style={styles.titles}>
@@ -330,6 +332,7 @@ export default function Documents() {
           </View>}
         </ScrollView>
       )}
+      </KeyboardAvoid>
 
       <SortSheet
         visible={sortSheetOpen}
