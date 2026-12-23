@@ -5,9 +5,10 @@ import { displayName } from '../cards/display';
 import { Card } from '../cards/types';
 import { base64, utf8 } from '../crypto/bytes';
 import { IMAGE_MAX_EDGE } from '../config';
-import { imagesToPdf, renderPages } from '../images/pdf';
+import { imagesToPdf, markShareImage, markSharePdf, renderPages } from '../images/pdf';
 import { toIsoDate } from '../time/dates';
 import { PdfUnavailableError } from './pdfUnavailable';
+import { normalizeWatermarks } from './watermarks';
 
 const shareDir = () => new Directory(Paths.cache, 'share');
 
@@ -58,6 +59,49 @@ export async function shareCard(store: CardStore, card: Card): Promise<void> {
     // No back, or a build without the PDF module: the front photo alone.
     await Sharing.shareAsync(frontFile.uri, JPEG);
   } finally {
+    clearShareCache();
+  }
+}
+
+// Shares only marked copies. Every selected label is rendered on both sides or every page of
+// a PDF; the encrypted originals in CardStore are never written to. Quick share stays in shareCard.
+export async function shareCardWithWatermarks(store: CardStore, card: Card, selected: readonly string[]): Promise<void> {
+  const texts = normalizeWatermarks(selected);
+  if (!texts.length) throw new Error('Select at least one watermark');
+  clearShareCache();
+  shareDir().create({ intermediates: true });
+  const base = cardFileBase(card);
+  const marked: string[] = [];
+  try {
+    const pdf = card.pdf ? await store.loadPdf(card.id) : null;
+    if (pdf) {
+      const source = await writeShareFile(`${base}.pdf`, pdf);
+      const output = await markSharePdf(source.uri, texts);
+      marked.push(output);
+      await Sharing.shareAsync(output, PDF);
+      return;
+    }
+    const front = await store.loadImage(card.id, 'front');
+    if (!front) return;
+    const frontSource = await writeShareFile(`${base}-front.jpg`, front);
+    const frontMarked = await markShareImage(frontSource.uri, texts);
+    marked.push(frontMarked);
+    const back = card.hasBack ? await store.loadImage(card.id, 'back') : null;
+    if (!back) {
+      await Sharing.shareAsync(frontMarked, JPEG);
+      return;
+    }
+    const backSource = await writeShareFile(`${base}-back.jpg`, back);
+    const backMarked = await markShareImage(backSource.uri, texts);
+    marked.push(backMarked);
+    const made = imagesToPdf([frontMarked, backMarked]);
+    if (!made) throw new PdfUnavailableError('This build cannot make PDFs');
+    await shareMadePdf(made, `${base}.pdf`);
+  } finally {
+    for (const uri of marked) {
+      const file = new File(uri);
+      if (file.exists) file.delete();
+    }
     clearShareCache();
   }
 }

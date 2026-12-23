@@ -17,11 +17,26 @@ interface CardPdfModule {
   readPageText?(uri: string, page: number, maxLength: number): Promise<string | null>;
   renderPage(uri: string, page: number, maxEdge: number): Promise<RenderedPage>;
   imagesToPdf(jpegUris: string[]): Promise<string>;
+  watermarkImage?(uri: string, texts: string[]): Promise<string>;
+  watermarkPdf?(uri: string, texts: string[]): Promise<string>;
 }
 
 // modules/card-pdf; missing in builds made before it was added, which then hide the PDF option.
 const cardPdf = requireOptionalNativeModule<CardPdfModule>('CardPdf');
 export const canPickPdf = cardPdf !== null;
+export const canWatermark = !!cardPdf?.watermarkImage && !!cardPdf?.watermarkPdf;
+
+// The native module writes a new cache file. The caller removes that file after sharing;
+// source JPEGs and PDFs are never modified.
+export function markShareImage(uri: string, texts: string[]): Promise<string> {
+  if (!cardPdf?.watermarkImage) throw new Error('Watermarking is not available in this build');
+  return cardPdf.watermarkImage(uri, texts);
+}
+
+export function markSharePdf(uri: string, texts: string[]): Promise<string> {
+  if (!cardPdf?.watermarkPdf) throw new Error('Watermarking is not available in this build');
+  return cardPdf.watermarkPdf(uri, texts);
+}
 
 export const isPdfLocked = (e: unknown) => (e as { code?: string }).code === 'E_PDF_LOCKED';
 

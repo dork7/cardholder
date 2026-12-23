@@ -5,6 +5,33 @@ import UIKit
 // Renders one page of a PDF to a JPEG in the caches folder: the page a PDF card shows as its picture,
 // and the pages of the card view and the page picker. The caller deletes the JPEG.
 public class CardPdfModule: Module {
+  private func drawWatermarks(_ texts: [String], in rect: CGRect) {
+    guard !texts.isEmpty, let context = UIGraphicsGetCurrentContext() else { return }
+    let gap = min(rect.width, rect.height) * 0.14
+    context.saveGState()
+    context.translateBy(x: rect.midX, y: rect.midY)
+    context.rotate(by: -.pi / 7.2)
+    for (index, raw) in texts.enumerated() {
+      let text = String(raw.prefix(80)) as NSString
+      var size = min(rect.width, rect.height) * 0.075
+      var attributes: [NSAttributedString.Key: Any] = [
+        .font: UIFont.boldSystemFont(ofSize: size),
+        .foregroundColor: UIColor.white.withAlphaComponent(0.72),
+        .strokeColor: UIColor(red: 0.08, green: 0.14, blue: 0.12, alpha: 0.68),
+        .strokeWidth: -2.0,
+      ]
+      let measured = text.size(withAttributes: attributes).width
+      if measured > rect.width * 0.84 {
+        size *= rect.width * 0.84 / measured
+        attributes[.font] = UIFont.boldSystemFont(ofSize: size)
+      }
+      let bounds = text.size(withAttributes: attributes)
+      let y = (CGFloat(index) - CGFloat(texts.count - 1) / 2) * gap
+      text.draw(at: CGPoint(x: -bounds.width / 2, y: y - bounds.height / 2), withAttributes: attributes)
+    }
+    context.restoreGState()
+  }
+
   public func definition() -> ModuleDefinition {
     Name("CardPdf")
 
@@ -95,6 +122,70 @@ public class CardPdfModule: Module {
           return
         }
         promise.resolve(out.absoluteString)
+      }
+    }
+
+    AsyncFunction("watermarkImage") { (uri: String, texts: [String], promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        guard let url = URL(string: uri), let image = UIImage(contentsOfFile: url.path) else {
+          promise.reject("E_PDF", "Could not read an image")
+          return
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
+        let marked = renderer.image { _ in
+          image.draw(in: CGRect(origin: .zero, size: image.size))
+          self.drawWatermarks(texts, in: CGRect(origin: .zero, size: image.size))
+        }
+        guard let data = marked.jpegData(compressionQuality: 0.92) else {
+          promise.reject("E_PDF", "Could not encode a marked image")
+          return
+        }
+        let out = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+          .appendingPathComponent("share-watermark-\(UUID().uuidString).jpg")
+        do {
+          try data.write(to: out)
+          promise.resolve(out.absoluteString)
+        } catch {
+          promise.reject("E_PDF", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("watermarkPdf") { (uri: String, texts: [String], promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        guard let url = URL(string: uri), let source = PDFDocument(url: url), !source.isLocked, source.pageCount > 0 else {
+          promise.reject("E_PDF", "Could not read the PDF")
+          return
+        }
+        let bounds = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let renderer = UIGraphicsPDFRenderer(bounds: bounds)
+        let data = renderer.pdfData { context in
+          for index in 0..<source.pageCount {
+            guard let page = source.page(at: index) else { continue }
+            let box = page.bounds(for: .mediaBox).size
+            let turned = page.rotation % 180 != 0
+            let width = turned ? box.height : box.width
+            let height = turned ? box.width : box.height
+            let scale = 1600 / max(width, height)
+            let size = CGSize(width: max(1, (width * scale).rounded()), height: max(1, (height * scale).rounded()))
+            let pageBounds = CGRect(origin: .zero, size: size)
+            context.beginPage(withBounds: pageBounds, pageInfo: [:])
+            UIColor.white.setFill()
+            context.cgContext.fill(pageBounds)
+            page.thumbnail(of: size, for: .mediaBox).draw(in: pageBounds)
+            self.drawWatermarks(texts, in: pageBounds)
+          }
+        }
+        let out = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+          .appendingPathComponent("share-watermark-\(UUID().uuidString).pdf")
+        do {
+          try data.write(to: out)
+          promise.resolve(out.absoluteString)
+        } catch {
+          promise.reject("E_PDF", error.localizedDescription)
+        }
       }
     }
   }

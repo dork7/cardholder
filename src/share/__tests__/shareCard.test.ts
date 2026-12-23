@@ -10,6 +10,7 @@ import {
   PdfUnavailableError,
   shareBackupFile,
   shareCard,
+  shareCardWithWatermarks,
   shareCardMarkdown,
   shareCards,
 } from '../shareCard';
@@ -83,7 +84,19 @@ jest.mock('expo-file-system', () => {
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 // Joins the JPEGs it is given into a fake PDF, outside the share folder like the native module.
 let mockPdfAvailable = true;
+let mockMarkPdfFailure = false;
 jest.mock('../../images/pdf', () => ({
+  markShareImage: async (uri: string, texts: string[]) => {
+    const out = `cache/marked-${uri.split('/').at(-1)}`;
+    mockDisk.set(out, new TextEncoder().encode(`MARKED:${texts.join('|')}:${new TextDecoder().decode(mockDisk.get(uri))}`));
+    return out;
+  },
+  markSharePdf: async (uri: string, texts: string[]) => {
+    if (mockMarkPdfFailure) throw new Error('Watermarking failed');
+    const out = 'cache/marked-document.pdf';
+    mockDisk.set(out, new TextEncoder().encode(`MARKED-PDF:${texts.join('|')}:${new TextDecoder().decode(mockDisk.get(uri))}`));
+    return out;
+  },
   imagesToPdf: (uris: string[]) => {
     if (!mockPdfAvailable) return null;
     const out = 'cache/pdf-made.pdf';
@@ -105,6 +118,7 @@ let shared: { uri: string; bytes?: Uint8Array } | null;
 beforeEach(() => {
   mockDisk.clear();
   mockPdfAvailable = true;
+  mockMarkPdfFailure = false;
   mockPicked = 'picked';
   shared = null;
   shareAsync.mockReset();
@@ -128,6 +142,43 @@ test('a front-only card shares its photo, then removes the copy', async () => {
   await shareCard(store, makeCard({ name: 'Gym' }));
   expect(shared).toEqual({ uri: 'cache/share/Gym-front.jpg', bytes: utf8.encode('JPEG:front') });
   expect(shareAsync).toHaveBeenCalledWith('cache/share/Gym-front.jpg', { mimeType: 'image/jpeg', UTI: 'public.jpeg' });
+  expect(mockDisk.size).toBe(0);
+});
+
+test('front-only marked share includes every chosen watermark and clears the copy', async () => {
+  await shareCardWithWatermarks(store, makeCard({ name: 'Gym' }), ['For Alice', '2026 only']);
+  expect(new TextDecoder().decode(shared?.bytes)).toBe('MARKED:For Alice|2026 only:JPEG:front');
+  expect(shareAsync).toHaveBeenCalledWith('cache/marked-Gym-front.jpg', { mimeType: 'image/jpeg', UTI: 'public.jpeg' });
+  expect(mockDisk.size).toBe(0);
+});
+
+test('both sides are marked before building one outgoing PDF', async () => {
+  await shareCardWithWatermarks(store, makeCard({ name: 'Gym', hasBack: true }), ['Private']);
+  expect(new TextDecoder().decode(shared?.bytes)).toBe('PDF:cache/marked-Gym-front.jpg+cache/marked-Gym-back.jpg');
+  expect(mockDisk.size).toBe(0);
+});
+
+test('a PDF card shares a marked copy and keeps its stored PDF unchanged', async () => {
+  await shareCardWithWatermarks(store, makeCard({ name: 'Policy', pdf: { pageCount: 3, coverPage: 0 } }), ['For Alice', 'Private']);
+  expect(new TextDecoder().decode(shared?.bytes)).toBe('MARKED-PDF:For Alice|Private:%PDF-1.7 policy');
+  expect(store.loadPdf).toHaveBeenCalledTimes(1);
+  expect(mockDisk.size).toBe(0);
+});
+
+test('PDF share marks the whole source document and cleans up after a failed share', async () => {
+  shareAsync.mockRejectedValueOnce(new Error('no share sheet'));
+  await expect(shareCardWithWatermarks(store, makeCard({ pdf: { pageCount: 3, coverPage: 0 } }), ['Private', 'Expires soon']))
+    .rejects.toThrow('no share sheet');
+  expect(shared).toBeNull();
+  expect(shareAsync).toHaveBeenCalledWith('cache/marked-document.pdf', PDF);
+  expect(mockDisk.size).toBe(0);
+});
+
+test('PDF watermark rendering failure does not share the unmarked original', async () => {
+  mockMarkPdfFailure = true;
+  await expect(shareCardWithWatermarks(store, makeCard({ pdf: { pageCount: 3, coverPage: 0 } }), ['Private']))
+    .rejects.toThrow('Watermarking failed');
+  expect(shareAsync).not.toHaveBeenCalled();
   expect(mockDisk.size).toBe(0);
 });
 

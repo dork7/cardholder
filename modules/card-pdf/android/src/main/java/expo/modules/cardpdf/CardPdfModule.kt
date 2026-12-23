@@ -2,7 +2,10 @@ package expo.modules.cardpdf
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.graphics.pdf.PdfRendererPreV
@@ -54,6 +57,37 @@ class CardPdfModule : Module() {
       append(content.text.take(maxLength - length))
       if (length >= maxLength) break
     }
+  }
+
+  // Draw each selected label across the middle of an outgoing copy. A light fill with a dark
+  // outline stays readable over both pale documents and dark photos.
+  private fun drawWatermarks(canvas: Canvas, width: Int, height: Int, texts: List<String>) {
+    if (texts.isEmpty()) return
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.argb(180, 255, 255, 255)
+      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+      textAlign = Paint.Align.CENTER
+    }
+    val outline = Paint(fill).apply {
+      color = Color.argb(170, 20, 35, 30)
+      style = Paint.Style.STROKE
+      strokeWidth = max(2f, width * 0.003f)
+    }
+    val gap = minOf(width, height) * 0.14f
+    val center = (texts.size - 1) / 2f
+    canvas.save()
+    canvas.rotate(-25f, width / 2f, height / 2f)
+    texts.forEachIndexed { index, raw ->
+      val text = raw.take(80)
+      fill.textSize = minOf(width, height) * 0.075f
+      val measured = fill.measureText(text)
+      if (measured > width * 0.84f) fill.textSize *= width * 0.84f / measured
+      outline.textSize = fill.textSize
+      val y = height / 2f + (index - center) * gap
+      canvas.drawText(text, width / 2f, y, outline)
+      canvas.drawText(text, width / 2f, y, fill)
+    }
+    canvas.restore()
   }
 
   override fun definition() = ModuleDefinition {
@@ -128,6 +162,53 @@ class CardPdfModule : Module() {
         Uri.fromFile(out).toString()
       } finally {
         document.close()
+      }
+    }
+
+    AsyncFunction("watermarkImage") { uri: String, texts: List<String> ->
+      val original = BitmapFactory.decodeFile(Uri.parse(uri).path) ?: throw PdfException("Could not read an image")
+      val marked = Bitmap.createBitmap(original.width, original.height, Bitmap.Config.ARGB_8888)
+      try {
+        val canvas = Canvas(marked)
+        canvas.drawBitmap(original, 0f, 0f, null)
+        drawWatermarks(canvas, marked.width, marked.height, texts)
+        val out = File(context.cacheDir, "share-watermark-${UUID.randomUUID()}.jpg")
+        out.outputStream().use { stream -> marked.compress(Bitmap.CompressFormat.JPEG, 92, stream) }
+        Uri.fromFile(out).toString()
+      } finally {
+        original.recycle()
+        marked.recycle()
+      }
+    }
+
+    AsyncFunction("watermarkPdf") { uri: String, texts: List<String> ->
+      openPdf(uri, ::PdfRenderer).use { source ->
+        val document = PdfDocument()
+        try {
+          for (index in 0 until source.pageCount) {
+            source.openPage(index).use { page ->
+              val scale = 1600f / max(page.width, page.height)
+              val width = max(1, (page.width * scale).roundToInt())
+              val height = max(1, (page.height * scale).roundToInt())
+              val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+              try {
+                bitmap.eraseColor(Color.WHITE)
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val outputPage = document.startPage(PdfDocument.PageInfo.Builder(width, height, index + 1).create())
+                outputPage.canvas.drawBitmap(bitmap, 0f, 0f, null)
+                drawWatermarks(outputPage.canvas, width, height, texts)
+                document.finishPage(outputPage)
+              } finally {
+                bitmap.recycle()
+              }
+            }
+          }
+          val out = File(context.cacheDir, "share-watermark-${UUID.randomUUID()}.pdf")
+          out.outputStream().use { document.writeTo(it) }
+          Uri.fromFile(out).toString()
+        } finally {
+          document.close()
+        }
       }
     }
   }
