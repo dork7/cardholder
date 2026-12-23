@@ -17,3 +17,4 @@
 - A payment number on either side now also takes back the other side's automatic name, tags, expiry and document key, and blocks later suggestions (`applyReadText(..., null)`, `applyAnalysis`).
 - Suppression is persisted as `CardText.sensitive`. Reopening such a document restores it for every saved picture (and a PDF's other pages), so adding a back cannot index a security code. Replacing every flagged picture lifts it and leaves the remaining pictures to be read again after saving.
 - `rereadCard` keeps a sensitive document blank: photos are not read again, and PDF reindexing keeps every page blank even when the embedded text layer does not show the number. Batch import saves the flag.
+- Saving before a new picture is read no longer drops suppression: `planSave` keeps `SENSITIVE_TEXT` while the draft is sensitive, and a new PDF cover keeps the flag when its page text is dropped (`src/cards/__tests__/paymentSuppression.test.ts`).
