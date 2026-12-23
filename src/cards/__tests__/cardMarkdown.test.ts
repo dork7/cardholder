@@ -77,3 +77,10 @@ test('backticks in the scanned text cannot close the code block early', () => {
   const md = cardMarkdown(makeCard({ readText: { front: 'a ``` b', back: '' } }), []);
   expect(md).toContain('````text\na ``` b\n````');
 });
+
+test('only the masked number appears for a newly confirmed payment card', () => {
+  const paymentCard = { number: '4111111111111111' };
+  const markdown = cardMarkdown(makeCard({ paymentCard, readText: { front: 'Sensitive text', back: '' } }), []);
+  expect(markdown).toContain('**Card number:** •••• 1111');
+  expect(markdown).not.toMatch(/4111111111111111|Network|Cardholder|Bank|Currency|Sensitive text/);
+});

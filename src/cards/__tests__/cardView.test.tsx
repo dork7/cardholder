@@ -120,6 +120,17 @@ test('tapping the document image opens it full screen', async () => {
   await waitFor(() => expect(screen.getByTestId('staff-view')).toBeTruthy());
 });
 
+test('Details shows only the last four digits of a new payment number until revealed', async () => {
+  const paymentCard = { number: '4111111111111111' };
+  mockCards = [makeCard({ id: 'card1', paymentCard })];
+  await render(<CardView />);
+  await fireEvent.press(screen.getByTestId('view-details'));
+  expect(screen.getByText('•••• 1111')).toBeTruthy();
+  expect(screen.queryByText(paymentCard.number)).toBeNull();
+  await fireEvent.press(screen.getByTestId('payment-card-reveal'));
+  expect(screen.getByText(paymentCard.number)).toBeTruthy();
+});
+
 test('Details still masks and reveals a saved payment card number', async () => {
   const paymentCard = { number: '4111111111111111', network: 'Visa', cardholder: 'Sara', bank: 'HSBC', currency: 'AED' };
   mockCards = [makeCard({ id: 'card1', paymentCard })];

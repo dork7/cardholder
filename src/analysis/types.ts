@@ -32,13 +32,7 @@ export interface Guess<T> {
 }
 
 export interface CardAnalysis {
-  paymentCard?: {
-    number: Guess<string>;
-    network?: Guess<string>;
-    cardholder?: Guess<string>;
-    bank?: Guess<string>;
-    expiresOn?: Guess<string>;
-  };
+  paymentCard?: { number: Guess<string> };
   name?: Guess<string>;
   expiresOn?: Guess<string>; // YYYY-MM-DD
   category?: Guess<Category>;

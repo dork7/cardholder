@@ -1,3 +1,4 @@
+import { paymentEnding } from '../analysis/paymentCard';
 import { displayName } from './display';
 import { Card, Folder } from './types';
 import { strings } from '../strings';
@@ -39,7 +40,7 @@ export function profileDetails(profile: ProfileDetails): [string, string][] {
 export function cardMarkdown(card: Card, folders: readonly Folder[]): string {
   const details: [string, string][] = card.profile ? profileDetails(card.profile) : [];
   if (card.paymentCard) {
-    details.push(['Card number', `•••• ${card.paymentCard.number.slice(-4)}`]);
+    details.push(['Card number', paymentEnding(card.paymentCard.number)]);
     if (card.paymentCard.network) details.push(['Network', card.paymentCard.network]);
     if (card.paymentCard.bank) details.push(['Bank', card.paymentCard.bank]);
     if (card.paymentCard.currency) details.push(['Currency', card.paymentCard.currency]);

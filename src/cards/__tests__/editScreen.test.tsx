@@ -191,23 +191,62 @@ describe('document fields', () => {
     expect(screen.getByTestId('card-name')).toBeTruthy();
   }
 
-  test('a new document stays a document when the photo contains a payment number', async () => {
-    mockAnalyze.mockResolvedValue({
-      paymentCard: { number: { value: paymentCard.number } },
-      name: { value: 'Visa · 1111', confidence: 0.8 },
-      documentKey: 'payment-key', text: paymentCard.number,
-    });
+  const scan = { paymentCard: { number: { value: paymentCard.number } }, text: paymentCard.number };
+  test('a new document asks before saving only the detected number', async () => {
+    mockAnalyze.mockResolvedValue(scan);
     await render(<EditCard />);
     expectDocumentOnly();
     await fireEvent.press(screen.getByTestId('front-library'));
     expectDocumentOnly();
-    expect(screen.getByTestId('card-name').props.value).toBe('');
+    expect(screen.queryByTestId('extract-expiry')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
+    alert.mockImplementation((title, _body, buttons) => {
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(title).toBe('Save card number •••• 1111?');
+      buttons.find((b: { text: string }) => b.text === strings.edit.saveNumber).onPress();
+    });
     await save();
     const fields = mockCreate.mock.calls[0][0];
-    expect(fields.paymentCard).toBeUndefined();
-    expect(fields.documentKey).toBeNull();
-    expect(fields.readText).toEqual({ front: '', back: '' });
+    expect(fields.paymentCard).toEqual({ number: paymentCard.number });
+    expect(fields).toMatchObject({ name: 'Wallet', expiresOn: null, readText: null });
+  });
+
+  test.each(['cancel', 'dismiss'])('%s leaves a detected card unwritten', async (choice) => {
+    mockAnalyze.mockResolvedValue(scan);
+    await fillNewCard();
+    alert.mockImplementation((_title, _body, buttons, options) => {
+      if (choice === 'dismiss') options.onDismiss();
+      else buttons.find((b: { text: string }) => b.text === strings.common.cancel).onPress();
+    });
+    await save();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+    mockAnalyze.mockResolvedValue({});
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await save();
+    expect(mockCreate.mock.calls[0][0].paymentCard).toBeUndefined();
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  test('Save waits for the photo read so a slow number cannot bypass confirmation', async () => {
+    let finish: (a: unknown) => void = () => {};
+    mockAnalyze.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await fillNewCard();
+    expect(screen.getByTestId('save-card')).toBeDisabled();
+    await act(async () => finish(scan));
+    expect(screen.getByTestId('save-card')).toBeEnabled();
+  });
+
+  test('reopening a number-only record never offers legacy fields', async () => {
+    mockParams = { id: 'card1' };
+    mockCards = [makeCard({ paymentCard: { number: paymentCard.number } })];
+    await render(<EditCard />);
+    expect(screen.getByTestId('payment-number').props.value).toBe(paymentCard.number);
+    expect(screen.queryByTestId('payment-bank')).toBeNull();
+    expect(screen.queryByTestId('payment-network')).toBeNull();
+    expect(screen.queryByTestId('extract-expiry')).toBeNull();
   });
 
   test('an existing document has no kind choice or payment fields', async () => {
