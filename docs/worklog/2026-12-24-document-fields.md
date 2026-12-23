@@ -5,3 +5,9 @@
 - A recognized payment photo on an ordinary document skips payment suggestions and marks the side as read with empty search text. That prevents hidden payment fields or the number from entering the draft. Number confirmation is tracked separately in #196.
 - All three new editor tests failed on main and passed after the change.
 - Verified with `npx jest --runInBand` (1,240 tests across 132 suites), `npx tsc --noEmit` and `git diff --check`. All passed.
+
+## Privacy follow-up
+
+- Suppress both sides of search text if either photo contains a payment number. This also applies to batch import, startup backfill, Recreate .md and embedded PDF text.
+- Added both editor read orders, real analysis during reindexing with the number on either side, and a PDF with the number on a later page. The other side's unlabelled security code must stay out of search and Markdown.
+- Verification passed with all 1,245 Jest tests, all 16 focused reindexing tests, TypeScript and the whitespace check.

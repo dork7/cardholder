@@ -1,4 +1,6 @@
 import { fields, images, makeStore } from '../../../test/fixtures';
+import { readPhotoText } from '../../analysis/readPhoto';
+import { cardTextRecognizer } from '../../analysis/recognizer';
 import { base64, utf8 } from '../../crypto/bytes';
 import { indexPdfAfterSave, readUnreadCards, ReadPdfPages, rereadCard, rereadCards } from '../readBackfill';
 import { cardMarkdown } from '../cardMarkdown';
@@ -217,4 +219,34 @@ test('overlapping PDF reads share the same indexing work', async () => {
     rereadCard(store, card, fakeRead, read),
   ])).toEqual([1, true]);
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+test.each([true, false])('reindexing clears both sides if either contains a payment number, front: %s', async (front) => {
+  const { store } = await makeStore();
+  const photos = images('payment', true);
+  const card = await store.create(fields({ readText: { front: 'OLD', back: '123' } }), photos);
+  const recognize = jest.spyOn(cardTextRecognizer, 'recognize').mockImplementation(async (jpeg) => ({
+    lines: [{ text: (jpeg === photos.front.jpegBase64) === front ? '4111 1111 1111 1111' : '123',
+      confidence: 1, box: { x: 0, y: 0, width: 1, height: 1 } }],
+  }));
+  try {
+    await rereadCard(store, card, readPhotoText);
+  } finally {
+    recognize.mockRestore();
+  }
+  const updated = (await store.get(card.id))!;
+  expect(updated.readText).toEqual({ front: '', back: '' });
+  expect(cardMarkdown(updated, [])).not.toContain('123');
+  expect(await searchDocumentDetails([updated], [], '123', new Set())).toEqual([]);
+});
+
+test('a payment number in embedded PDF text suppresses every page when reindexing', async () => {
+  const { store } = await makeStore();
+  const pdfBase64 = base64.encode(utf8.encode('%PDF-1.7 test'));
+  const card = await store.create(fields(), { ...images('cover', true), pdf: { pdfBase64, pageCount: 2, coverPage: 0 } });
+  await rereadCard(store, card, fakeRead, async (_pdf, _read, onPage) => {
+    await onPage(0, '123');
+    await onPage(1, '4111 1111 1111 1111');
+  });
+  expect((await store.get(card.id))?.readText).toEqual({ front: '', back: '', pages: ['', ''] });
 });

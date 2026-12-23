@@ -129,7 +129,8 @@ export async function saveBatch(
       const [front, back] = await Promise.all([read(images.front), read(images.back)]);
       const fields = validateCardFields({
         name: item.name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
-        vertical: looksVertical(images.front.aspect), readText: front || back ? { front, back } : null,
+        vertical: looksVertical(images.front.aspect), readText: front === null || back === null
+          ? { front: '', back: '' } : front || back ? { front, back } : null,
       });
       if (!fields.ok) throw new Error('Invalid document fields');
       saved.push(await store.create(fields.value, images));

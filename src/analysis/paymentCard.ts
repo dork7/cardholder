@@ -54,7 +54,7 @@ export function cardNetwork(number: string): string | undefined {
   return undefined;
 }
 
-export function paymentNumber(lines: readonly OcrLine[]): Guess<string> | undefined {
+export function paymentNumber(lines: readonly Pick<OcrLine, 'text'>[]): Guess<string> | undefined {
   for (const line of lines) {
     for (const match of line.text.matchAll(/\d+(?:[ -]\d+)*/g)) {
       const run = match[0];
