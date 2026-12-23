@@ -368,7 +368,7 @@ export function createCardStore({
         paymentCard: cleanPaymentCard(fields.paymentCard),
         // An editor may have opened before indexing finished. Keep the current pages unless
         // the actual PDF is being written, when even a same-length PDF needs a fresh read.
-        readText: fields.paymentCard ? null : pages ? {
+        readText: fields.paymentCard ? null : fields.readText?.sensitive ? fields.readText : pages ? {
           front: pages[current.pdf?.coverPage ?? 0] ?? '',
           back: (backChanged ? changes.back !== null : current.hasBack) ? pages[1] ?? '' : '',
           pages,

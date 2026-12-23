@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import { frontImage, image, makeCard } from '../../../test/fixtures';
+import { frontImage, image, makeCard, makeStore } from '../../../test/fixtures';
 import EditCard from '../../../app/edit/[id]';
 import { Folder } from '../types';
 import { Removal } from '../../app/undo';
@@ -47,7 +47,7 @@ const mockServices = {
     restore: (...a: unknown[]) => mockRestore(...a),
     createFolder: (...a: unknown[]) => mockCreateFolder(...a),
     listFolders: () => mockListFolders(),
-    loadImage: () => Promise.resolve(null),
+    loadImage: jest.fn(async (): Promise<string | null> => null),
     loadPdf: (id: string) => Promise.resolve(`${id}-pdf`),
   },
 };
@@ -250,6 +250,48 @@ describe('document fields', () => {
     expect(screen.getByTestId('save-card')).toBeDisabled();
     await act(async () => finish(scan));
     expect(screen.getByTestId('save-card')).toBeEnabled();
+  });
+
+  const opposite = {
+    name: { value: 'Security Code 927', confidence: .9 }, text: '927',
+    expiresOn: { value: '2030-01-01', confidence: .9 }, category: { value: 'insurance', confidence: .9 },
+    documentKey: 'a'.repeat(64),
+  };
+  const confirmNumber = () => alert.mockImplementation((_title, _body, buttons) =>
+    buttons.find((b: { text: string }) => b.text === strings.edit.saveNumber)?.onPress());
+
+  test.each(['front', 'back'])('a number on the %s blocks automatic details from the other side', async (side) => {
+    mockAnalyze.mockResolvedValueOnce(side === 'front' ? scan : opposite)
+      .mockResolvedValueOnce(side === 'back' ? scan : opposite);
+    await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.press(screen.getByTestId('back-library'));
+    expect(screen.getByTestId('card-name').props.value).toBe('');
+    confirmNumber();
+    await save();
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({
+      name: '', expiresOn: null, tags: [], documentKey: expect.not.stringMatching(/^a+$/), readText: null,
+    });
+  });
+
+  test('adding a back after reopening a saved number cannot expose its security code', async () => {
+    const { store } = await makeStore();
+    mockAnalyze.mockResolvedValueOnce(scan).mockResolvedValueOnce(opposite);
+    const editor = await render(<EditCard />);
+    await fireEvent.press(screen.getByTestId('front-library'));
+    await fireEvent.changeText(screen.getByTestId('card-name'), 'Wallet');
+    confirmNumber();
+    await save();
+    await editor.unmount();
+    const [fields, images] = mockCreate.mock.calls[0];
+    const saved = await store.create(fields, images);
+    mockCards = [(await store.get(saved.id))!];
+    mockParams = { id: saved.id };
+    mockServices.store.loadImage.mockResolvedValueOnce(await store.loadImage(saved.id, 'front'));
+    await render(<EditCard />);
+    await fireEvent.press(await screen.findByTestId('back-library'));
+    await save();
+    expect(mockUpdate.mock.calls[0][1]).toMatchObject({ name: 'Wallet', tags: [], expiresOn: null, readText: null });
   });
 
   test('reopening a number-only record never offers legacy fields', async () => {

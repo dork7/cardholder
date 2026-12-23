@@ -257,3 +257,19 @@ test('a failed save points at the highest panel with an error', () => {
   expect(firstErrorPanel(['bad-reminder', 'name-too-long'])).toBe('details');
   expect(firstErrorPanel(['bad-expiry', 'front-required'])).toBe('photos');
 });
+
+describe('a document a payment number was seen on', () => {
+  const sensitive = { front: '', back: '', sensitive: true as const };
+
+  test('stays blank when a back is added', () => {
+    const card = makeCard({ hasBack: false, readText: sensitive });
+    const state = applyReadText(editField(formFor(card), { back: image('b') }), 'back', 'Security Code 927');
+    expect(planSave(state.draft, { existing: card })).toMatchObject({ fields: { readText: sensitive } });
+  });
+
+  test('replacing only the front keeps the saved back suppressed', () => {
+    const card = makeCard({ hasBack: true, readText: sensitive });
+    const state = applyReadText(editField(formFor(card), { front: frontImage('f') }), 'front', 'Gym');
+    expect(planSave(state.draft, { existing: card })).toMatchObject({ fields: { readText: sensitive } });
+  });
+});

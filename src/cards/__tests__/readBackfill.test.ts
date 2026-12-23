@@ -235,7 +235,7 @@ test.each([true, false])('reindexing clears both sides if either contains a paym
     recognize.mockRestore();
   }
   const updated = (await store.get(card.id))!;
-  expect(updated.readText).toEqual({ front: '', back: '' });
+  expect(updated.readText).toEqual({ front: '', back: '', sensitive: true });
   expect(cardMarkdown(updated, [])).not.toContain('123');
   expect(await searchDocumentDetails([updated], [], '123', new Set())).toEqual([]);
 });
@@ -248,5 +248,5 @@ test('a payment number in embedded PDF text suppresses every page when reindexin
     await onPage(0, '123');
     await onPage(1, '4111 1111 1111 1111');
   });
-  expect((await store.get(card.id))?.readText).toEqual({ front: '', back: '', pages: ['', ''] });
+  expect((await store.get(card.id))?.readText).toEqual({ front: '', back: '', sensitive: true, pages: ['', ''] });
 });
