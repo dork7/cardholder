@@ -28,7 +28,7 @@ import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 import { UndoBar } from '../src/ui/UndoBar';
 
 export default function NotesScreen() {
-  const { services, refresh, undo } = useApp();
+  const { services, refresh, undo, savedTags = [] } = useApp();
   const router = useRouter();
   const theme = useTheme();
   const spaces = useSpaces();
@@ -165,7 +165,7 @@ export default function NotesScreen() {
         <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
         <TabBar active="notes" action={{ label: strings.notes.add, onPress: () => router.push('/note/new'), testID: 'add-note' }} />
       </>}
-      {tagging && <TagSheet visible title={strings.tags.add} existing={presentTags} onClose={() => setTagging(false)}
+      {tagging && <TagSheet visible title={strings.tags.add} existing={allTags([...notes, { tags: savedTags }])} onClose={() => setTagging(false)}
         onApply={(tags) => { setTagging(false); void runSelection(() => addSelectionTags(services, picked, tags)); }} />}
       {moving && <MoveSelectionSheet items={picked} services={services} undo={undo} refresh={reload}
         clear={clearSelection} close={() => setMoving(false)} />}

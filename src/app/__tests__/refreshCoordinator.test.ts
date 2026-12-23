@@ -12,7 +12,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const snapshot = (cards: Card[]): AppSnapshot => ({ cards, notes: [], folders: [], people: [], spaces: [] });
+const snapshot = (cards: Card[]): AppSnapshot => ({ cards, notes: [], folders: [], people: [], spaces: [], savedTags: [] });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setup() {

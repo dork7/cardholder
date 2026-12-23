@@ -12,27 +12,29 @@ interface Props {
   visible: boolean;
   title: string;
   existing: readonly string[]; // the tags to pick from
+  selected?: readonly string[]; // current tags when replacing a single item's set
+  mode?: 'add' | 'replace';
   onApply: (tags: string[]) => void;
   onClose: () => void;
 }
 
 // A sheet from the bottom for adding tags to one card or to the cards picked in the Documents list: tap any
 // number of the tags already in use, or type new ones, then add them all at once.
-export function TagSheet({ visible, title, existing, onApply, onClose }: Props) {
+export function TagSheet({ visible, title, existing, selected = [], mode = 'add', onApply, onClose }: Props) {
   const theme = useTheme();
   const [chosen, setChosen] = useState<string[]>([]);
   const [typed, setTyped] = useState<string[]>([]); // new tags typed in this sheet, shown with the others
   const [draft, setDraft] = useState('');
 
-  // Each opening starts empty.
+  // Additive sheets start empty; an editor opens with its saved tags selected.
   useEffect(() => {
     if (!visible) return;
-    setChosen([]);
+    setChosen(mode === 'replace' ? [...selected] : []);
     setTyped([]);
     setDraft('');
-  }, [visible]);
+  }, [visible, mode]);
 
-  const options = normalizeTags([...existing, ...typed]);
+  const options = normalizeTags([...existing, ...selected, ...typed]);
   const isChosen = (tag: string) => chosen.some((t) => sameTag(t, tag));
   const toggle = (tag: string) =>
     setChosen((current) => (current.some((t) => sameTag(t, tag)) ? current.filter((t) => !sameTag(t, tag)) : [...current, tag]));
@@ -91,8 +93,8 @@ export function TagSheet({ visible, title, existing, onApply, onClose }: Props) 
               <Pressable
                 key={tag}
                 onPress={() => toggle(tag)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
                 testID={`tag-option-${tag}`}
                 style={({ pressed }) => [
                   styles.chip,
@@ -108,13 +110,13 @@ export function TagSheet({ visible, title, existing, onApply, onClose }: Props) 
         )}
       </ScrollView>
 
+      <Button variant="secondary" label={strings.common.cancel} onPress={onClose} testID="tag-sheet-cancel" />
       <Button
-        label={strings.tags.apply(chosen.length)}
-        disabled={chosen.length === 0}
+        label={mode === 'replace' ? strings.tags.save : strings.tags.apply(chosen.length)}
+        disabled={mode === 'add' && chosen.length === 0}
         onPress={() => onApply(chosen)}
         testID="tag-sheet-apply"
       />
-      <Button variant="secondary" label={strings.common.cancel} onPress={onClose} testID="tag-sheet-cancel" />
     </Sheet>
   );
 }

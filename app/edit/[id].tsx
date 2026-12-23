@@ -64,7 +64,7 @@ import { KeyboardAvoid } from '../../src/ui/KeyboardAvoid';
 export default function EditCard() {
   const { id, space } = useLocalSearchParams<{ id: string; space?: string }>();
   const isNew = id === 'new';
-  const { services, cards, notes = [], people = [], refresh, undo } = useApp();
+  const { services, cards, notes = [], savedTags = [], people = [], refresh, undo } = useApp();
   const existing = isNew ? null : (cards.find((c) => c.id === id) ?? null);
   const router = useRouter();
   const theme = useTheme();
@@ -87,7 +87,7 @@ export default function EditCard() {
   // Keep the editor's chips in place while refresh publishes the card and the native sheet closes.
   const [tagsAtSave, setTagsAtSave] = useState<string[] | null>(null);
   const saving = tagsAtSave !== null;
-  const offeredTags = tagsAtSave ?? normalizeTags([...tagOptions([...cards, ...notes]), ...draft.tags]);
+  const offeredTags = tagsAtSave ?? normalizeTags([...tagOptions([...cards, ...notes, { tags: savedTags }]), ...draft.tags]);
   // How many photos are being read right now, and which read is current for each side: a result for a
   // photo that has since been replaced or removed is dropped.
   const [reading, setReading] = useState(0);

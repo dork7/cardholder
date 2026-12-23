@@ -324,6 +324,7 @@ export const strings = {
     addNew: 'Add',
     none: 'No tags yet. Type one above.',
     apply: (n: number) => (n === 0 ? 'Choose tags' : `Add ${n} ${plural(n, 'tag', 'tags')}`),
+    save: 'Save tags',
     tooManyTitle: 'Too many tags',
     tooMany: (count: number, max: number) =>
       `${count === 1 ? 'The document' : `${count} documents`} would have more than ${max} tags. Choose fewer, or remove a tag from a document first.`,
@@ -528,6 +529,8 @@ export const strings = {
   tagsScreen: {
     title: 'Tags',
     manage: 'Manage tags',
+    add: 'Add tag',
+    addFailed: "Couldn't save the tag. Try again.",
     intro: 'Use tags to find documents and notes. Deleting a tag here removes it from both.',
     empty: 'No tags yet.',
     deleteConfirmTitle: (name: string) => `Delete “${name}”?`,

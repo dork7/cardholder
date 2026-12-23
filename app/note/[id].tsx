@@ -48,7 +48,7 @@ export default function NoteScreen() {
 }
 
 function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { note: Note | null; initialBody?: string; initialDocumentId?: string; initialSpace?: SpaceId }) {
-  const { services, refresh, cards = [], notes = [] } = useApp();
+  const { services, refresh, cards = [], notes = [], savedTags = [] } = useApp();
   const router = useRouter();
   const theme = useTheme();
   const inputStyle = useInputStyle();
@@ -197,14 +197,14 @@ function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { n
             )}
           </Field>
           <Field label={strings.notes.tags}>
-            <TagChips tags={allTags([...cards, ...notes, { tags }])} selected={tags} multiple
+            <TagChips tags={allTags([...cards, ...notes, { tags: [...savedTags, ...tags] }])} selected={tags} multiple
               onPress={(tag) => {
                 if (!tag) return;
                 const next = tags.some((value) => sameTag(value, tag)) ? tags.filter((value) => !sameTag(value, tag)) : [...tags, tag];
                 if (next.length > MAX_TAGS) { Alert.alert(strings.tags.tooManyTitle, strings.notes.tooManyTags(MAX_TAGS)); return; }
                 void changeTags(next);
               }} onAddNew={() => setNamingTag(true)} wrap />
-            {namingTag && <TagNameInput tags={allTags([...cards, ...notes])} onCancel={() => setNamingTag(false)} onSubmit={(tag) => {
+            {namingTag && <TagNameInput tags={allTags([...cards, ...notes, { tags: savedTags }])} onCancel={() => setNamingTag(false)} onSubmit={(tag) => {
               if (tags.length >= MAX_TAGS && !tags.some((value) => sameTag(value, tag))) {
                 Alert.alert(strings.tags.tooManyTitle, strings.notes.tooManyTags(MAX_TAGS));
                 return;

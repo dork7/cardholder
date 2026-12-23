@@ -21,6 +21,7 @@ export interface BackupSnapshot {
   folders: Folder[]; // absent from backups made before folders; read as none
   people?: Person[]; // absent from backups made before family profiles
   spaces?: CustomSpace[]; // absent from backups made before custom Spaces
+  savedTags?: string[]; // standalone tags created in Manage Tags
 }
 
 export type BackupErrorCode = 'not-a-backup' | 'unsupported-version' | 'wrong-passphrase-or-damaged' | 'invalid-contents';
@@ -229,6 +230,10 @@ export function parseSnapshot(value: unknown): BackupSnapshot {
         spaces.some((item) => item.id === space.id || sameSpaceName(item.name, name))) invalid();
     spaces.push({ id: space.id, name, color: space.color });
   }
+  if (value.savedTags !== undefined && (!Array.isArray(value.savedTags) ||
+      value.savedTags.some((tag: unknown) => typeof tag !== 'string'))) invalid();
+  const savedTags = normalizeTags(value.savedTags ?? []);
+  if (savedTags.some((tag) => [...tag].length > TAG_MAX_LENGTH)) invalid();
   const folderIds = new Set(folders.map((f) => f.id));
   const personIds = new Set(people.map((p) => p.id));
   const seen = new Set<string>();
@@ -251,5 +256,6 @@ export function parseSnapshot(value: unknown): BackupSnapshot {
     if (note.documentId && !cardIds.has(note.documentId)) note.documentId = null;
     if (note.spaceId !== undefined) note.spaceId = spaceFor(note.spaceId, spaces).id;
   }
-  return { formatVersion: 1, exportedAt: value.exportedAt, cards, folders, people, notes, ...(spaces.length > 0 && { spaces }) };
+  return { formatVersion: 1, exportedAt: value.exportedAt, cards, folders, people, notes,
+    ...(spaces.length > 0 && { spaces }), ...(savedTags.length > 0 && { savedTags }) };
 }

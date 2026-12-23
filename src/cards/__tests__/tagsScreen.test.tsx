@@ -10,12 +10,17 @@ const mockRefresh = jest.fn();
 let mockCards: Card[] = [];
 let mockNotes: { id: string; tags: string[] }[] = [];
 const mockSetTags = jest.fn();
+const mockAddSavedTag = jest.fn();
+const mockRemoveSavedTag = jest.fn();
+let mockSavedTags: string[] = [];
 
 jest.mock('../../app/AppProvider', () => ({
   useApp: () => ({
-    services: { store: { update: (id: string, fields: CardFields) => mockUpdate(id, fields), removeTagFromRecentlyDeleted: async () => 0 }, notes: { setTags: (id: string, tags: string[]) => mockSetTags(id, tags) } },
+    services: { store: { update: (id: string, fields: CardFields) => mockUpdate(id, fields), removeTagFromRecentlyDeleted: async () => 0,
+      tags: { add: (tag: string) => mockAddSavedTag(tag), remove: (tag: string) => mockRemoveSavedTag(tag) } }, notes: { setTags: (id: string, tags: string[]) => mockSetTags(id, tags) } },
     cards: mockCards,
     notes: mockNotes,
+    savedTags: mockSavedTags,
     refresh: () => mockRefresh(),
   }),
 }));
@@ -31,7 +36,10 @@ beforeEach(() => {
   mockUpdate.mockResolvedValue(undefined);
   mockSetTags.mockResolvedValue(undefined);
   mockNotes = [];
+  mockSavedTags = [];
   mockRefresh.mockResolvedValue(undefined);
+  mockAddSavedTag.mockResolvedValue(undefined);
+  mockRemoveSavedTag.mockResolvedValue(undefined);
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 afterEach(() => alert.mockRestore());
@@ -64,6 +72,22 @@ test('with no tags it says so', async () => {
   mockCards = [makeCard({ id: 'c1', tags: [] })];
   await render(<TagsScreen />);
   expect(screen.getByTestId('no-tags')).toBeTruthy();
+});
+
+test('Manage Tags can create a standalone tag for later use', async () => {
+  await render(<TagsScreen />);
+  await fireEvent.press(screen.getByTestId('manage-add-tag'));
+  await fireEvent.changeText(screen.getByTestId('new-tag-name'), '  Travel plans  ');
+  await fireEvent.press(screen.getByTestId('new-tag-submit'));
+  await waitFor(() => expect(mockAddSavedTag).toHaveBeenCalledWith('Travel plans'));
+  expect(mockRefresh).toHaveBeenCalled();
+});
+
+test('standalone tags appear with zero usage', async () => {
+  mockSavedTags = ['Travel plans'];
+  await render(<TagsScreen />);
+  expect(screen.getByText('Travel plans')).toBeTruthy();
+  expect(screen.getByText(strings.tagsScreen.count(0, 0))).toBeTruthy();
 });
 
 test('deleting a tag asks first, then takes it off every card that has it and keeps their other tags', async () => {

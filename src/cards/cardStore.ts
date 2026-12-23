@@ -8,6 +8,7 @@ import { sortCards } from './listing';
 import { DAY_MS, DEFAULT_REMIND_DAYS, RECENTLY_DELETED_DAYS } from '../config';
 import { parseRemindDays, toCardText } from './validate';
 import { normalizeTags, sameTag, withLegacyCategory } from './tags';
+import { createTagStore, TagStore } from './tagStore';
 import { CustomSpace, isCustomSpaceId, SpaceId, storedSpaceId } from '../spaces/spaces';
 import { createSpaceStore, currentSpaceId, importSpaces, SpaceStore } from '../spaces/spaceStore';
 import { queueLibraryWrite } from '../storage/libraryWrites';
@@ -57,6 +58,7 @@ interface ImportOptions {
 
 export interface CardStore {
   spaces: SpaceStore;
+  tags: TagStore;
   list(): Promise<Card[]>;
   // Every id in use, Recently deleted included, so an import never reuses one.
   ids(): Promise<string[]>;
@@ -294,6 +296,7 @@ export function createCardStore({
   return {
     list: listCards,
     spaces: createSpaceStore(db, aead, now),
+    tags: createTagStore(db, aead, now),
 
     ids,
 

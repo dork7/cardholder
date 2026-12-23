@@ -41,6 +41,7 @@ export interface AppContextValue {
   folders: Folder[];
   people: Person[];
   spaces: CustomSpace[];
+  savedTags: string[];
   refresh(): Promise<void>;
   pdfBackfill: { done: number; total: number } | null;
   stopPdfBackfill(): void;
@@ -73,14 +74,15 @@ const purgeRecentlyDeleted = (services: Services): Promise<number> =>
   });
 
 async function readSnapshot(services: Services): Promise<AppSnapshot> {
-  const [cards, folders, people, notes, spaces] = await Promise.all([
+  const [cards, folders, people, notes, spaces, savedTags] = await Promise.all([
     services.store.list(),
     services.store.listFolders(),
     services.store.listPeople(),
     services.notes.list(),
     services.store.spaces.list(),
+    services.store.tags.list(),
   ]);
-  return { cards, folders, people, notes, spaces };
+  return { cards, folders, people, notes, spaces, savedTags };
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -89,6 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cards, setCards] = useState<Card[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [spaces, setSpaces] = useState<CustomSpace[]>([]);
+  const [savedTags, setSavedTags] = useState<string[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [openImportOnReady, setOpenImportOnReady] = useState(false);
   const [appearance, setAppearanceState] = useState<AppearancePref>('system');
@@ -116,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setFolders(snapshot.folders);
         setPeople(snapshot.people);
         setSpaces(snapshot.spaces);
+        setSavedTags(snapshot.savedTags);
       },
       // Shortcuts follow the cards too; a failure there must not stop reminders being scheduled.
       syncReminders: async (cards, notes, people) => {
@@ -281,6 +285,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             folders,
             people,
             spaces,
+            savedTags,
             refresh,
             pdfBackfill,
             stopPdfBackfill,
@@ -304,6 +309,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       folders,
       people,
       spaces,
+      savedTags,
       refresh,
       pdfBackfill,
       stopPdfBackfill,
