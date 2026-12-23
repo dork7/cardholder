@@ -35,7 +35,7 @@ import { RADIUS, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
 export default function SpacesScreen() {
-  const { cards, folders, notes: allNotes, services, refresh, undo } = useApp();
+  const { cards, folders, notes: allNotes, savedTags = [], services, refresh, undo } = useApp();
   const notes = NOTES_ENABLED ? allNotes : [];
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
@@ -171,7 +171,7 @@ export default function SpacesScreen() {
       {add.sheet}
       <TabBar active="spaces" action={{ label: strings.home.addCard, onPress: add.open, testID: 'showcase-add-button' }} />
     </>}
-    {tagging && <TagSheet visible title={strings.tags.add} existing={allTags([...cards, ...notes])}
+    {tagging && <TagSheet visible title={strings.tags.add} existing={allTags([...cards, ...notes, { tags: savedTags }])}
       onClose={() => setTagging(false)} onApply={(tags) => {
         setTagging(false);
         void run(() => addSelectionTags(services, picked, tags));

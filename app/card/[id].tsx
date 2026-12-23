@@ -26,12 +26,14 @@ import { maskedNumber } from '../../src/analysis/paymentCard';
 import { deleteWithUndo } from '../../src/cards/deleteWithUndo';
 import { expiryLabel, expiryStatus, needsExpiryAlert } from '../../src/cards/expiry';
 import { ExpiryAlert } from '../../src/ui/ExpiryAlert';
-import { exportCardPdf, shareCard, shareCardMarkdown } from '../../src/share/shareCard';
+import { exportCardPdf, shareCard, shareCardMarkdown, shareCardWithWatermarks } from '../../src/share/shareCard';
+import { ShareWatermarkSheet } from '../../src/share/ShareWatermarkSheet';
+import { canWatermark } from '../../src/images/pdf';
 import { useConfirmIdShare } from '../../src/share/useConfirmIdShare';
 import { cardMarkdown } from '../../src/cards/cardMarkdown';
-import { addTags, overTagLimit } from '../../src/cards/batch';
+import { fieldsOf } from '../../src/cards/batch';
 import { removeTagWithUndo } from '../../src/cards/removeTagWithUndo';
-import { hasTag, isId, tagOptions } from '../../src/cards/tags';
+import { isId, tagOptions } from '../../src/cards/tags';
 import { MAX_TAGS, NOTES_ENABLED, PEOPLE_ENABLED } from '../../src/config';
 import { AddTagPill, TagPill } from '../../src/ui/TagPill';
 import { TagSheet } from '../../src/ui/TagSheet';
@@ -54,7 +56,7 @@ import { profileSummary } from '../../src/profiles/ProfileCard';
 export default function CardView() {
   const spaces = useSpaces();
   const { id, show } = useLocalSearchParams<{ id: string; show?: string }>();
-  const { cards, folders, notes = [], people = [], services, refresh, undo, cardBrightness } = useApp();
+  const { cards, folders, notes = [], people = [], savedTags = [], services, refresh, undo, cardBrightness } = useApp();
   const confirmIdShare = useConfirmIdShare();
   const router = useRouter();
   const theme = useTheme();
@@ -84,6 +86,7 @@ export default function CardView() {
   const [tagging, setTagging] = useState(false);
   const [linkingNote, setLinkingNote] = useState(false);
   const [more, setMore] = useState(false);
+  const [watermarkSheet, setWatermarkSheet] = useState(false);
   const [recreating, setRecreating] = useState(false);
   const [targetSpace, setTargetSpace] = useState<SpaceId>();
   const [savingSpace, setSavingSpace] = useState(false);
@@ -182,15 +185,20 @@ export default function CardView() {
   };
 
   // With the Details (.md) view open, Quick share sends that Markdown file only, not the pictures.
-  const share = () =>
-    view === 'details'
-      ? saveMarkdown()
-      : confirmIfId(() =>
-          shareCard(services.store, card).catch((e) => {
-            console.warn('Share failed', e);
-            showError('share', e);
-          }),
-        );
+  const quickShare = () => confirmIfId(() =>
+    shareCard(services.store, card).catch((e) => {
+      console.warn('Share failed', e);
+      showError('share', e);
+    }),
+  );
+  const share = () => view === 'details' ? saveMarkdown() : canWatermark ? setWatermarkSheet(true) : quickShare();
+  const shareMarked = (watermarks: string[]) => {
+    setWatermarkSheet(false);
+    confirmIfId(() => shareCardWithWatermarks(services.store, card, watermarks).catch((e) => {
+      console.warn('Watermarked share failed', e);
+      showError('share', e);
+    }));
+  };
 
   // The whole card as one PDF, even a front-only photo card, straight to the share sheet, which
   // also offers saving it to Files.
@@ -254,13 +262,13 @@ export default function CardView() {
     }
   };
 
-  const addTagsToCard = (tags: string[]) => {
-    if (overTagLimit([card], tags).length > 0) {
+  const replaceCardTags = (tags: string[]) => {
+    if (tags.length > MAX_TAGS) {
       Alert.alert(strings.tags.tooManyTitle, strings.tags.tooMany(1, MAX_TAGS));
       return;
     }
     setTagging(false);
-    void saveTags(() => addTags(services.store, [card], tags));
+    void saveTags(() => services.store.update(card.id, { ...fieldsOf(card), tags }));
   };
 
   const saveTags = async (run: () => Promise<unknown>) => {
@@ -586,6 +594,8 @@ export default function CardView() {
           { key: 'delete', icon: 'trash', variant: 'danger', separate: !!card.profile, label: strings.edit.deleteCard, onPress: () => void deleteCard(), testID: 'delete-card' },
         ]}
       />
+      <ShareWatermarkSheet visible={watermarkSheet} onClose={() => setWatermarkSheet(false)}
+        onQuickShare={() => { setWatermarkSheet(false); quickShare(); }} onShare={shareMarked} />
       <Sheet visible={targetSpace !== undefined} onClose={() => setTargetSpace(undefined)} testID="move-space-sheet">
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.card.moveToSpace}</Text>
         <SpaceField value={targetSpace} onChange={setTargetSpace} />
@@ -595,8 +605,10 @@ export default function CardView() {
       <TagSheet
         visible={tagging}
         title={strings.tags.titleOne}
-        existing={tagOptions([...cards, ...notes]).filter((t) => !hasTag(card, t))}
-        onApply={addTagsToCard}
+        existing={tagOptions([...cards, ...notes, { tags: savedTags }])}
+        selected={card.tags}
+        mode="replace"
+        onApply={replaceCardTags}
         onClose={() => setTagging(false)}
       />
       <Sheet visible={linkingNote} onClose={() => setLinkingNote(false)} testID="link-note-sheet">

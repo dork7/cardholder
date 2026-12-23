@@ -48,6 +48,7 @@ export default function Documents() {
   const {
     cards,
     notes,
+    savedTags = [],
     folders,
     people = [],
     services,
@@ -417,7 +418,7 @@ export default function Documents() {
           <TagSheet
             visible={choosingTags}
             title={strings.home.tagTo(selected.length)}
-            existing={tagOptions([...cards, ...notes])}
+            existing={tagOptions([...cards, ...notes, { tags: savedTags }])}
             onApply={tagSelected}
             onClose={() => setChoosingTags(false)}
           />

@@ -42,7 +42,9 @@ jest.mock('expo-screen-orientation', () => ({
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 // Draws page n as "page-n"; the real renderer needs the native PDF module.
+let mockCanWatermark = false;
 jest.mock('../../images/pdf', () => ({
+  get canWatermark() { return mockCanWatermark; },
   renderPages: async (
     pdf: { pageCount: number },
     _edge: number,
@@ -52,11 +54,13 @@ jest.mock('../../images/pdf', () => ({
   },
 }));
 const mockShareCard = jest.fn((..._a: unknown[]) => Promise.resolve());
+const mockShareMarked = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockShareMarkdown = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockExportPdf = jest.fn((..._a: unknown[]) => Promise.resolve());
 jest.mock('../../share/shareCard', () => ({
   exportCardPdf: (...a: unknown[]) => mockExportPdf(...a),
   shareCard: (...a: unknown[]) => mockShareCard(...a),
+  shareCardWithWatermarks: (...a: unknown[]) => mockShareMarked(...a),
   shareCardMarkdown: (...a: unknown[]) => mockShareMarkdown(...a),
 }));
 jest.mock('../../analysis/readPhoto', () => ({ canReadText: true, readPhotoText: async (jpeg: string) => `TEXT ${jpeg}` }));
@@ -102,11 +106,19 @@ beforeEach(() => {
   mockUndo.end();
   mockWarnIdShare = true;
   mockCardBrightness = true;
+  mockCanWatermark = false;
   mockShow = undefined;
 });
 
 const imageUri = (label: string) => screen.getByLabelText(label).props.source?.uri ?? screen.getByLabelText(label).props.source?.[0]?.uri;
 const render = (element: React.ReactElement) => renderScreen(element, { wrapper: GestureHandlerRootView });
+
+test('tapping the document image opens it full screen', async () => {
+  mockCards = [makeCard({ id: 'card1', name: 'Gym', hasBack: false })];
+  await render(<CardView />);
+  await act(() => fireGestureHandler(getByGestureTestId('image-single-tap'), [{ state: State.ACTIVE }]));
+  await waitFor(() => expect(screen.getByTestId('staff-view')).toBeTruthy());
+});
 
 test('details shows the current Space and lets you move the document', async () => {
   mockCards = [makeCard({ id: 'card1', spaceId: 'family' })];
@@ -287,6 +299,18 @@ describe('actions', () => {
     expect(mockShareCard).not.toHaveBeenCalled();
     await pressInAlert(strings.idShare.share);
     expect(mockShareCard).toHaveBeenCalled();
+  });
+
+  test('a supported build offers reusable watermarks before sharing', async () => {
+    mockCanWatermark = true;
+    await render(<CardView />);
+    await fireEvent.press(screen.getByTestId('share-card'));
+    expect(screen.getByTestId('share-watermark-sheet')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Watermark text'), 'For Alice');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'For Alice' }).props.accessibilityState.selected).toBe(true));
+    await fireEvent.press(screen.getByRole('button', { name: 'Share with watermark' }));
+    expect(mockShareMarked).toHaveBeenCalledWith(mockServices.store, mockCards[0], ['For Alice']);
   });
 
   test('sharing a profile asks before sending its card as an image or PDF', async () => {
@@ -836,19 +860,29 @@ describe('tags', () => {
     expect(screen.queryByTestId('undo-bar')).toBeNull();
   });
 
-  test('+ Tag adds several tags at once: ones used on other cards and new ones typed in', async () => {
+  test('+ Tag opens with assigned tags selected and saves a revised selection', async () => {
     await render(<CardView />);
     await fireEvent.press(screen.getByTestId('add-tag'));
-    // Tags this card already has aren't offered again.
-    expect(screen.queryByTestId('tag-option-work')).toBeNull();
+    expect(screen.getByTestId('tag-option-work').props.accessibilityState.selected).toBe(true);
+    await fireEvent.press(screen.getByTestId('tag-option-family'));
+    expect(screen.getByTestId('tag-option-family').props.accessibilityState.selected).toBe(false);
     await fireEvent.press(screen.getByTestId('tag-option-finance'));
     await fireEvent.changeText(screen.getByTestId('tag-input'), '  Gym  pass ');
     await fireEvent(screen.getByTestId('tag-input'), 'submitEditing');
-    expect(screen.getByText(strings.tags.apply(2))).toBeTruthy();
+    expect(screen.getByText(strings.tags.save)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tag-sheet-apply'));
     await waitFor(() =>
-      expect(mockUpdate).toHaveBeenCalledWith('card1', expect.objectContaining({ tags: ['work', 'family', 'finance', 'Gym pass'] })),
+      expect(mockUpdate).toHaveBeenCalledWith('card1', expect.objectContaining({ tags: ['work', 'finance', 'Gym pass'] })),
     );
+  });
+
+  test('all assigned tags can be removed in the tag picker', async () => {
+    await render(<CardView />);
+    await fireEvent.press(screen.getByTestId('add-tag'));
+    await fireEvent.press(screen.getByTestId('tag-option-work'));
+    await fireEvent.press(screen.getByTestId('tag-option-family'));
+    await fireEvent.press(screen.getByTestId('tag-sheet-apply'));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('card1', expect.objectContaining({ tags: [] })));
   });
 
   test('a card without tags still offers + Tag', async () => {
