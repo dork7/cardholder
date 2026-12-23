@@ -172,7 +172,7 @@ class CardPdfModule : Module() {
         val canvas = Canvas(marked)
         canvas.drawBitmap(original, 0f, 0f, null)
         drawWatermarks(canvas, marked.width, marked.height, texts)
-        val out = File(context.cacheDir, "share-watermark-${UUID.randomUUID()}.jpg")
+        val out = File(File(context.cacheDir, "share").apply { mkdirs() }, "share-watermark-${UUID.randomUUID()}.jpg")
         out.outputStream().use { stream -> marked.compress(Bitmap.CompressFormat.JPEG, 92, stream) }
         Uri.fromFile(out).toString()
       } finally {
@@ -203,7 +203,7 @@ class CardPdfModule : Module() {
               }
             }
           }
-          val out = File(context.cacheDir, "share-watermark-${UUID.randomUUID()}.pdf")
+          val out = File(File(context.cacheDir, "share").apply { mkdirs() }, "share-watermark-${UUID.randomUUID()}.pdf")
           out.outputStream().use { document.writeTo(it) }
           Uri.fromFile(out).toString()
         } finally {

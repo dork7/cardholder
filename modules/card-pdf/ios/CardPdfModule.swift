@@ -142,8 +142,9 @@ public class CardPdfModule: Module {
           promise.reject("E_PDF", "Could not encode a marked image")
           return
         }
-        let out = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-          .appendingPathComponent("share-watermark-\(UUID().uuidString).jpg")
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("share", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let out = dir.appendingPathComponent("share-watermark-\(UUID().uuidString).jpg")
         do {
           try data.write(to: out)
           promise.resolve(out.absoluteString)
@@ -178,8 +179,9 @@ public class CardPdfModule: Module {
             self.drawWatermarks(texts, in: pageBounds)
           }
         }
-        let out = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-          .appendingPathComponent("share-watermark-\(UUID().uuidString).pdf")
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("share", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let out = dir.appendingPathComponent("share-watermark-\(UUID().uuidString).pdf")
         do {
           try data.write(to: out)
           promise.resolve(out.absoluteString)
