@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CardHolder",
+    "name": "Doc Keeper",
     "slug": "cardholder",
     "version": "1.0.0",
     "orientation": "default",
@@ -10,12 +10,12 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.hamza.cardholder",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "CardHolder imports card photos you choose from your library."
+        "NSPhotoLibraryUsageDescription": "Doc Keeper imports card photos you choose from your library."
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#16161D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -23,14 +23,17 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.hamza.cardholder",
       "allowBackup": false,
+      "permissions": ["POST_NOTIFICATIONS"],
       "blockedPermissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      ["expo-iap", { "android": { "store": "play" } }],
       [
         "expo-router",
         {
@@ -44,12 +47,28 @@
             "deploymentTarget": "16.4"
           },
           "android": {
-            "minSdkVersion": 29
+            "minSdkVersion": 29,
+            "useLegacyPackaging": true,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }"
           }
         }
       ],
+      "./plugins/withSmallerApk",
+      "./plugins/withEmergencyProcess",
+      "./plugins/withAndroidDebugDiagnostics",
+      "./plugins/withProcessText",
+      "./plugins/withRecentsScreenshotDisabled",
       "react-native-quick-crypto",
       "expo-notifications",
+      "expo-quick-actions",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Doc Keeper uses Face ID to unlock your cards."
+        }
+      ],
       "expo-sqlite",
       "expo-secure-store",
       [
@@ -62,10 +81,20 @@
       "expo-image",
       "expo-sharing",
       [
-        "llama.rn",
+        "expo-share-intent",
         {
-          "enableEntitlements": false,
-          "enableOpenCL": false
+          "androidIntentFilters": [
+            "text/plain",
+            "application/pdf",
+            "image/jpeg",
+            "image/png",
+            "image/heic"
+          ],
+          "androidMultiIntentFilters": [
+            "application/pdf",
+            "image/*"
+          ],
+          "disableIOS": true
         }
       ]
     ],

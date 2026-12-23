@@ -1,0 +1,7 @@
+{
+  "name": "emergency-info",
+  "version": "0.1.0",
+  "description": "Read-only Android emergency profiles on the lock screen.",
+  "private": true,
+  "license": "UNLICENSED"
+}

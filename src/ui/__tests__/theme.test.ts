@@ -20,6 +20,15 @@ describe.each(Object.entries(palettes))('%s palette', (_, t) => {
     expect(contrast(t.muted, ground)).toBeGreaterThanOrEqual(4.5);
   });
 
+  test('Showcase labels stay legible on the featured gradient and space cards', () => {
+    for (const stop of [t.showcase.start, t.showcase.end]) {
+      expect(contrast(t.showcase.ink, stop)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const ground of [...Object.values(t.showcase.spaces), ...Object.values(t.spaceColors)]) {
+      expect(contrast(t.text, ground)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   test('button labels reach 4.5:1 on the filled accent', () => {
     expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5);
   });
@@ -33,9 +42,28 @@ describe.each(Object.entries(palettes))('%s palette', (_, t) => {
   });
 });
 
+test('ink is off-black, never pure black', () => {
+  for (const t of Object.values(palettes)) {
+    expect(t.text).not.toBe('#000000');
+    expect(t.accent).not.toBe('#000000');
+  }
+});
+
 test('dark mode uses off-white text and lifts surfaces with lighter greys', () => {
   const { dark } = palettes;
   expect(dark.text).not.toBe('#FFFFFF');
   expect(luminance(dark.surface)).toBeGreaterThan(luminance(dark.bg));
   expect(luminance(dark.bannerBg)).toBeGreaterThan(luminance(dark.surface));
+});
+
+test('cream and teal tokens stay distinct across appearances', () => {
+  expect(palettes.dark).toMatchObject({
+    bg: '#171E1B', surface: '#252D29', text: '#F3F0E8', muted: '#BEC8C1',
+    accent: '#6FD3B8', action: '#F2643A', danger: '#FF8A66', blurTint: 'dark',
+    showcase: { start: '#1E2422', end: '#1E2422' },
+  });
+  expect(palettes.dark.border).toBe('#59645D');
+  expect(palettes.light).toMatchObject({
+    bg: '#F3EFE7', surface: '#FFFFFF', text: '#1B1F1D', accent: '#1F6B5C', action: '#F2643A', blurTint: 'light',
+  });
 });

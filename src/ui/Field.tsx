@@ -2,17 +2,24 @@ import { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FONT, Text } from './Text';
 import { useTheme } from './theme';
+import { LiveText } from './LiveText';
+import { RetroIcon, RetroIconName } from './RetroIcon';
 
-export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+// `hint` is a short tag beside the label, e.g. "Suggested" when the value was read from the card.
+export function Field({ label, error, hint, icon, children }: { icon?: RetroIconName; label: string; error?: string; hint?: string; children: ReactNode }) {
   const theme = useTheme();
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+      <View style={styles.labelRow}>
+        {icon && <RetroIcon name={icon} size={24} />}
+        <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+        {hint ? <Text style={[styles.hint, { color: theme.muted }]}>{hint}</Text> : null}
+      </View>
       {children}
       {error ? (
-        <Text style={[styles.error, { color: theme.danger }]} accessibilityLiveRegion="polite">
+        <LiveText style={[styles.error, { color: theme.danger }]}>
           {error}
-        </Text>
+        </LiveText>
       ) : null}
     </View>
   );
@@ -26,7 +33,9 @@ export function useInputStyle() {
 
 const styles = StyleSheet.create({
   field: { gap: 8 },
+  labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
   label: { fontSize: 16, fontWeight: '600' },
+  hint: { fontSize: 14 },
   error: { fontSize: 16 },
-  input: { minHeight: 48, borderBottomWidth: 1, paddingHorizontal: 2, paddingVertical: 10, fontSize: 18, fontFamily: FONT.regular },
+  input: { minHeight: 48, borderBottomWidth: 1, paddingHorizontal: 2, paddingVertical: 10, fontSize: 16, fontFamily: FONT.regular },
 });

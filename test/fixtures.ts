@@ -1,3 +1,4 @@
+import { createNoteStore } from '../src/notes/noteStore';
 import { BackupSnapshot } from '../src/backup/backupFile';
 import { createAead, generateKey } from '../src/crypto/aead';
 import { base64, utf8 } from '../src/crypto/bytes';
@@ -11,13 +12,21 @@ export function makeCard(overrides: Partial<Card> = {}): Card {
   return {
     id: 'card1',
     name: 'Gym',
-    category: 'membership',
     expiresOn: null,
-    pinned: true,
+    remindDaysBefore: 14,
+    tags: [],
+    documentKey: null,
+    folderId: null,
+    personId: null,
+    readText: null,
+    vertical: false,
+    blurPreview: false,
+    pinned: false,
     position: 0,
     hasBack: false,
     frontAspect: 1.586,
     backAspect: null,
+    pdf: null,
     createdAt: 1_000,
     updatedAt: 1_000,
     ...overrides,
@@ -25,7 +34,7 @@ export function makeCard(overrides: Partial<Card> = {}): Card {
 }
 
 export function fields(overrides: Partial<CardFields> = {}): CardFields {
-  return { name: 'Gym', category: 'membership', expiresOn: null, ...overrides };
+  return { name: 'Gym', expiresOn: null, remindDaysBefore: 14, tags: [], documentKey: null, folderId: null, personId: null, readText: null, vertical: false, blurPreview: false, ...overrides };
 }
 
 // Fake "JPEGs": readable markers so tests can check what came back and that nothing leaks.
@@ -53,9 +62,18 @@ export function backupSnapshot(): BackupSnapshot {
     formatVersion: 1,
     exportedAt: 1_700_000_000_000,
     cards: [
-      importEntry('card1', { name: 'Emirates ID', category: 'id', expiresOn: '2027-03-01' }),
+      importEntry('card1', {
+        name: 'Emirates ID',
+        expiresOn: '2027-03-01',
+        tags: ['ID', 'Government'],
+        pinned: true,
+        readText: { front: 'UNITED ARAB EMIRATES', back: '' },
+      }),
       importEntry('card2', { name: 'Gym', pinned: false, position: 0 }, true),
     ],
+    folders: [],
+    people: [],
+    notes: [],
   };
 }
 
@@ -65,12 +83,18 @@ export async function makeStore() {
   const blobs = createMemoryBlobStore();
   let clock = 1_000_000;
   let nextId = 0;
+  const aead = createAead(generateKey());
+  const notes = createNoteStore({ db, aead, now: () => (clock += 1_000), newId: () => `note${++nextId}` });
   const store = createCardStore({
     db,
     blobs,
-    aead: createAead(generateKey()),
+    aead,
     now: () => (clock += 1_000),
     newId: () => `card${++nextId}`,
   });
-  return { db, blobs, store };
+  // Moves the store's clock on, as if that much time passed between calls.
+  const advance = (ms: number) => {
+    clock += ms;
+  };
+  return { db, blobs, store, notes, aead, advance };
 }

@@ -1,13 +1,25 @@
+import { syncEmergencyProfile } from '../profiles/emergencyInfo';
+import { CustomSpace } from '../spaces/spaces';
+import { Note } from '../notes/noteStore';
+import { syncAutoBackup } from '../backup/androidAutoBackup';
+import { AppState } from 'react-native';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Card } from '../cards/types';
+import { canReadText, readPhotoText } from '../analysis/readPhoto';
+import { readUnreadCards } from '../cards/readBackfill';
+import { Card, Folder, Person } from '../cards/types';
 import { secureVault } from '../crypto/secureVault';
-import { isUnlocked } from '../purchases/entitlement';
 import { syncReminders } from '../reminders/scheduler';
+import { loadAppLock, saveAppLock } from '../security/appLock';
+import { syncShortcuts } from '../shortcuts/quickActions';
 import { AppearancePref, applyAppearance, loadAppearance, saveAppearance } from '../ui/appearance';
+import { loadCardBrightness, saveCardBrightness } from '../ui/cardBrightness';
+import { loadWarnIdShare, saveWarnIdShare } from '../share/idWarning';
+import { syncWidget } from '../widget/homeWidget';
 import { createFileBlobStore } from '../storage/fileBlobStore';
 import { openDatabase } from '../storage/openDatabase';
 import { boot, BootDeps, bootFresh, Services } from './boot';
 import { AppSnapshot, createRefreshCoordinator } from './refreshCoordinator';
+import { createUndo, Undo } from './undo';
 
 export type BootPhase =
   | { status: 'loading' }
@@ -25,28 +37,73 @@ interface BootContextValue {
 export interface AppContextValue {
   services: Services;
   cards: Card[];
-  unlocked: boolean;
+  notes: Note[];
+  folders: Folder[];
+  people: Person[];
+  spaces: CustomSpace[];
+  savedTags: string[];
   refresh(): Promise<void>;
+  pdfBackfill: { done: number; total: number } | null;
+  stopPdfBackfill(): void;
+  // The one Undo offer for removals (see undo.ts); home shows it as the Undo bar.
+  undo: Undo;
   openImportOnReady: boolean;
   clearOpenImport(): void;
   appearance: AppearancePref;
   setAppearance(pref: AppearancePref): Promise<void>;
+  appLock: boolean;
+  // Saves the choice only; the caller confirms with the device lock first.
+  setAppLock(on: boolean): Promise<void>;
+  // Whether the counter view turns the screen all the way up.
+  cardBrightness: boolean;
+  setCardBrightness(on: boolean): Promise<void>;
+  // Whether sharing an ID asks first (see share/idWarning.ts).
+  warnIdShare: boolean;
+  setWarnIdShare(on: boolean): Promise<void>;
 }
 
 const BootContext = createContext<BootContextValue | null>(null);
 const AppContext = createContext<AppContextValue | null>(null);
 
+// Erases what has waited 30 days in Recently deleted. Run on start and on coming back to the
+// foreground. A failure only means it is tried again next time.
+const purgeRecentlyDeleted = (services: Services): Promise<number> =>
+  services.store.purgeRecentlyDeleted().catch((e) => {
+    console.warn('Erasing old deleted cards failed', e);
+    return 0;
+  });
+
 async function readSnapshot(services: Services): Promise<AppSnapshot> {
-  const [cards, unlocked] = await Promise.all([services.store.list(), isUnlocked(services.settings)]);
-  return { cards, unlocked };
+  const [cards, folders, people, notes, spaces, savedTags] = await Promise.all([
+    services.store.list(),
+    services.store.listFolders(),
+    services.store.listPeople(),
+    services.notes.list(),
+    services.store.spaces.list(),
+    services.store.tags.list(),
+  ]);
+  return { cards, folders, people, notes, spaces, savedTags };
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<BootPhase>({ status: 'loading' });
+  const [notes, setNotes] = useState<Note[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
-  const [unlocked, setUnlocked] = useState(false);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [spaces, setSpaces] = useState<CustomSpace[]>([]);
+  const [savedTags, setSavedTags] = useState<string[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const [openImportOnReady, setOpenImportOnReady] = useState(false);
   const [appearance, setAppearanceState] = useState<AppearancePref>('system');
+  const [appLock, setAppLockState] = useState(false);
+  const [cardBrightness, setCardBrightnessState] = useState(true);
+  const [warnIdShare, setWarnIdShareState] = useState(true);
+  const [pdfBackfill, setPdfBackfill] = useState<{ done: number; total: number } | null>(null);
+  const stopBackfillRef = useRef(false);
+  const stopPdfBackfill = useCallback(() => {
+    stopBackfillRef.current = true;
+    setPdfBackfill(null);
+  }, []);
   const depsRef = useRef<BootDeps | null>(null);
   const bootingRef = useRef(false);
   const phaseRef = useRef(phase);
@@ -58,18 +115,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     createRefreshCoordinator({
       apply: (snapshot) => {
         setCards(snapshot.cards);
-        setUnlocked(snapshot.unlocked);
+        setNotes(snapshot.notes);
+        setFolders(snapshot.folders);
+        setPeople(snapshot.people);
+        setSpaces(snapshot.spaces);
+        setSavedTags(snapshot.savedTags);
       },
-      syncReminders,
+      // Shortcuts follow the cards too; a failure there must not stop reminders being scheduled.
+      syncReminders: async (cards, notes, people) => {
+        await syncShortcuts(cards).catch((e) => console.warn('Shortcut sync failed', e));
+        await syncReminders(cards, new Date(), notes, people);
+      },
       onSyncError: (e) => console.warn('Reminder sync failed', e),
     }),
   );
 
-  // The saved choice is applied before the first screen draws; reading it never blocks boot.
-  const restoreAppearance = useCallback(async (services: Services) => {
+  // Lives as long as the provider, so the offer survives the screen that made it closing.
+  const [undo] = useState(() => createUndo());
+
+  // Saved preferences are applied before the first screen draws; reading them never blocks boot.
+  const restorePreferences = useCallback(async (services: Services) => {
     const pref = await loadAppearance(services.settings).catch(() => 'system' as const);
     applyAppearance(pref);
     setAppearanceState(pref);
+    // Read before the first screen draws, so a locked app never shows a card first. A failed read
+    // means locked: the lock only ever errs towards asking.
+    setAppLockState(await loadAppLock(services.settings).catch(() => true));
+    setCardBrightnessState(await loadCardBrightness(services.settings).catch(() => true));
+    // A failed read keeps the warning on: it only ever errs towards asking.
+    setWarnIdShareState(await loadWarnIdShare(services.settings).catch(() => true));
   }, []);
 
   const runBoot = useCallback(async () => {
@@ -84,8 +158,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setPhase({ status: 'orphaned' });
         return;
       }
+      await purgeRecentlyDeleted(result.services);
       await coordinator.load(() => readSnapshot(result.services));
-      await restoreAppearance(result.services);
+      await restorePreferences(result.services);
       setPhase({ status: 'ready', services: result.services });
     } catch (e) {
       // The raw error can carry native paths and codes: log it, show only localized copy.
@@ -94,7 +169,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       bootingRef.current = false;
     }
-  }, [coordinator, restoreAppearance]);
+  }, [coordinator, restorePreferences]);
 
   useEffect(() => {
     void runBoot();
@@ -110,11 +185,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!deps) return;
       const services = await bootFresh(deps);
       await coordinator.load(() => readSnapshot(services));
-      await restoreAppearance(services);
+      await restorePreferences(services);
       setOpenImportOnReady(thenImport);
       setPhase({ status: 'ready', services });
     },
-    [coordinator, restoreAppearance],
+    [coordinator, restorePreferences],
   );
 
   const services = phase.status === 'ready' ? phase.services : null;
@@ -122,6 +197,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (services) await coordinator.load(() => readSnapshot(services));
   }, [coordinator, services]);
   const clearOpenImport = useCallback(() => setOpenImportOnReady(false), []);
+
+  useEffect(() => {
+    if (!services) return;
+    const syncBackup = () => void syncAutoBackup(services).catch(() => console.warn('Automatic backup sync failed'));
+    syncBackup();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void purgeRecentlyDeleted(services).then(() => refresh()).catch(() => console.warn('Refresh on return failed'));
+        syncBackup();
+      }
+      // Leaving the app makes the last removal final: Undo is no longer offered when it comes back.
+      if (state === 'background') undo.end();
+    });
+    return () => sub.remove();
+  }, [services, undo, refresh]);
+
+  useEffect(() => {
+    if (services) void syncEmergencyProfile(services.settings, cards).catch(() => console.warn('Emergency profile sync failed'));
+  }, [services, cards]);
+
+  // The home screen widget follows the pinned cards and app lock. Only once the cards are open: before
+  // that the list is empty, and the widget would lose its cards on every launch.
+  useEffect(() => {
+    if (!services) return;
+    const controller = new AbortController();
+    void syncWidget(cards, appLock, services.store, controller.signal).catch(() => console.warn('Widget sync failed'));
+    return () => controller.abort();
+  }, [services, cards, appLock]);
+
+  // Once per launch, after the cards are open: read the cards saved before their text was kept, so
+  // search can find them by what's printed on them (see readBackfill.ts).
+  const readingOldCards = useRef(false);
+  useEffect(() => {
+    if (!services || !canReadText || readingOldCards.current) return;
+    readingOldCards.current = true;
+    readUnreadCards(services.store, readPhotoText, undefined,
+      (done, total) => setPdfBackfill({ done, total }), () => stopBackfillRef.current)
+      .then((updated) => (updated > 0 ? refresh() : undefined))
+      .catch((e) => console.warn('Reading saved cards failed', e))
+      .finally(() => setPdfBackfill(null));
+  }, [services, refresh]);
   const setAppearance = useCallback(
     async (pref: AppearancePref) => {
       // Applied first so the switch is instant; a failed save only means it isn't remembered.
@@ -132,14 +248,83 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [services],
   );
 
+  const setAppLock = useCallback(
+    async (on: boolean) => {
+      if (services) await saveAppLock(services.settings, on);
+      setAppLockState(on);
+    },
+    [services],
+  );
+
+  const setCardBrightness = useCallback(
+    async (on: boolean) => {
+      // Shown at once; a failed save only means it isn't remembered.
+      setCardBrightnessState(on);
+      if (services) await saveCardBrightness(services.settings, on);
+    },
+    [services],
+  );
+
+  const setWarnIdShare = useCallback(
+    async (on: boolean) => {
+      setWarnIdShareState(on);
+      if (services) await saveWarnIdShare(services.settings, on);
+    },
+    [services],
+  );
+
   const bootValue = useMemo(() => ({ phase, startFresh, retry }), [phase, startFresh, retry]);
 
   const appValue = useMemo<AppContextValue | null>(
     () =>
       services
-        ? { services, cards, unlocked, refresh, openImportOnReady, clearOpenImport, appearance, setAppearance }
+        ? {
+            services,
+            cards,
+            notes,
+            folders,
+            people,
+            spaces,
+            savedTags,
+            refresh,
+            pdfBackfill,
+            stopPdfBackfill,
+            undo,
+            openImportOnReady,
+            clearOpenImport,
+            appearance,
+            setAppearance,
+            appLock,
+            setAppLock,
+            cardBrightness,
+            setCardBrightness,
+            warnIdShare,
+            setWarnIdShare,
+          }
         : null,
-    [services, cards, unlocked, refresh, openImportOnReady, clearOpenImport, appearance, setAppearance],
+    [
+      services,
+      cards,
+      notes,
+      folders,
+      people,
+      spaces,
+      savedTags,
+      refresh,
+      pdfBackfill,
+      stopPdfBackfill,
+      undo,
+      openImportOnReady,
+      clearOpenImport,
+      appearance,
+      setAppearance,
+      appLock,
+      setAppLock,
+      cardBrightness,
+      setCardBrightness,
+      warnIdShare,
+      setWarnIdShare,
+    ],
   );
 
   return (

@@ -1,0 +1,5 @@
+# PR #191 shared file cache cleanup
+
+Independent verification found that the parser added in the conflict resolution preferred a shared file's provider `contentUri` over the temporary file created by the native `expo-share-intent` patch. That left the native plaintext copy outside JavaScript cleanup. Restored the parser's use of the native cache path; `copyShared` now copies that path into the app's review cache and deletes the native source in its `finally` block. A regression test reproduces the leak on the previous PR head and verifies deletion after staging.
+
+The previous worklog said Java was unavailable. Homebrew JDK 17 is present at `/opt/homebrew/opt/openjdk@17`; the Kotlin compile was attempted with it, but Gradle stopped during project configuration because Android NDK 27.1.12297006 is not installed and its SDK license is not accepted. Verification otherwise passed: 127 Jest suites, 1,199 tests, TypeScript typecheck, Android Expo export, and a clean install that applied the native patch. A real Google Drive-app share still needs an owner device or AVD.

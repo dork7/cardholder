@@ -1,0 +1,17 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.hamza.cardholder'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.googledriveauth"
+}
+
+dependencies {
+  // Google's Authorization API (Identity.getAuthorizationClient), the replacement for the retired
+  // Google Sign-In library. Uses drive.file for app-created backups and Picker selections. ADR-0010.
+  implementation 'com.google.android.gms:play-services-auth:22.0.0'
+}

@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.hamza.cardholder'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.crashlog"
+  buildFeatures {
+    buildConfig true
+  }
+}
+
+dependencies {
+  implementation 'com.jakewharton.timber:timber:5.0.1'
+}

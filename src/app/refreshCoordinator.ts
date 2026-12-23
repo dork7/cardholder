@@ -1,13 +1,19 @@
-import { Card } from '../cards/types';
+import { Note } from '../notes/noteStore';
+import { Card, Folder, Person } from '../cards/types';
+import { CustomSpace } from '../spaces/spaces';
 
 export interface AppSnapshot {
   cards: Card[];
-  unlocked: boolean;
+  notes: Note[];
+  folders: Folder[];
+  people: Person[];
+  spaces: CustomSpace[];
+  savedTags: string[];
 }
 
 export interface RefreshCoordinatorOptions {
   apply(snapshot: AppSnapshot): void;
-  syncReminders(cards: Card[]): Promise<void>;
+  syncReminders(cards: Card[], notes: Note[], people: Person[]): Promise<void>;
   onSyncError?(error: unknown): void;
 }
 
@@ -24,15 +30,15 @@ export interface RefreshCoordinator {
 //    runs are coalesced into a single follow-up sync that uses the newest cards.
 export function createRefreshCoordinator(options: RefreshCoordinatorOptions): RefreshCoordinator {
   let latest = 0;
-  let pendingCards: Card[] | null = null;
+  let pendingSnapshot: AppSnapshot | null = null;
   let running: Promise<void> | null = null;
 
   const drain = async () => {
-    while (pendingCards) {
-      const cards = pendingCards;
-      pendingCards = null;
+    while (pendingSnapshot) {
+      const snapshot = pendingSnapshot;
+      pendingSnapshot = null;
       try {
-        await options.syncReminders(cards);
+        await options.syncReminders(snapshot.cards, snapshot.notes, snapshot.people);
       } catch (error) {
         options.onSyncError?.(error);
       }
@@ -40,8 +46,8 @@ export function createRefreshCoordinator(options: RefreshCoordinatorOptions): Re
     running = null;
   };
 
-  const requestSync = (cards: Card[]) => {
-    pendingCards = cards;
+  const requestSync = (snapshot: AppSnapshot) => {
+    pendingSnapshot = snapshot;
     if (!running) running = drain();
   };
 
@@ -57,7 +63,7 @@ export function createRefreshCoordinator(options: RefreshCoordinatorOptions): Re
       }
       if (ticket !== latest) return false;
       options.apply(snapshot);
-      requestSync(snapshot.cards);
+      requestSync(snapshot);
       return true;
     },
     async idle() {

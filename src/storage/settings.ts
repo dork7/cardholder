@@ -1,6 +1,22 @@
 import { SqlDb } from './sqlDb';
 
-export type SettingKey = 'keyCheck' | 'unlocked' | 'lastExportAt' | 'backupSnoozedUntil' | 'appearance';
+export type SettingKey =
+  | 'keyCheck'
+  | 'unlocked' // Legacy purchase setting, ignored by current app.
+  | 'lastExportAt'
+  | 'autoBackup'
+  | 'autoBackupError'
+  | 'driveBackup'
+  | 'appearance'
+  | 'gallerySort'
+  | 'galleryExpiring'
+  | 'appLock'
+  | 'emergencyProfile'
+  | 'homeFolderFilter'
+  | 'homeManageFolders'
+  | 'cardBrightness'
+  | 'warnIdShare'
+  | 'seenTips';
 
 export interface Settings {
   get(key: SettingKey): Promise<string | null>;

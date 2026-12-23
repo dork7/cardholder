@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local test data (card photos etc.), never committed; scripts/push-test-files.sh copies it onto emulators and simulators
+/dataSet
+
+# Gradle output of the local native modules
+modules/*/android/build/
+
+# emulator-test skill runs (screenshots of real documents)
+/.e2e-runs

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CardsWidgetProvider builds the grid using RemoteViews. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/doc_keeper_widget"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/doc_keeper_widget_bg"
+  android:orientation="vertical"
+  android:padding="8dp">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <TextView
+      android:id="@+id/doc_keeper_title"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:paddingStart="4dp"
+      android:text="@string/doc_keeper_widget_title"
+      android:textColor="@color/doc_keeper_widget_text"
+      android:textSize="16sp"
+      android:textStyle="bold" />
+    <TextView
+      android:id="@+id/doc_keeper_add"
+      android:layout_width="36dp"
+      android:layout_height="36dp"
+      android:background="@drawable/doc_keeper_widget_add"
+      android:contentDescription="@string/doc_keeper_widget_add"
+      android:gravity="center"
+      android:text="+"
+      android:textColor="@color/doc_keeper_widget_on_accent"
+      android:textSize="22sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/doc_keeper_message"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp"
+    android:text="@string/doc_keeper_widget_empty"
+    android:textColor="@color/doc_keeper_widget_muted"
+    android:textSize="13sp" />
+
+  <LinearLayout
+    android:id="@+id/doc_keeper_grid"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical" />
+</LinearLayout>
