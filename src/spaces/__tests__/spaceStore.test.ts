@@ -35,6 +35,31 @@ test('deleting a Space moves current and deleted documents plus notes to Persona
   expect(await phone.notes.get('note')).toMatchObject({ body: 'Call tomorrow', documentId: current.id, spaceId: 'personal' });
 });
 
+test('deleting a Space with documents moves its current documents to Recently deleted and keeps notes in Personal', async () => {
+  const phone = await makeStore();
+  const space = await phone.store.spaces.save(null, 'Trips', 'blue');
+  const current = await phone.store.create(fields({ name: 'Passport', spaceId: space.id }), images('passport'));
+  const previouslyDeleted = await phone.store.create(fields({ name: 'Old pass', spaceId: space.id }), images('old'));
+  await phone.store.moveToRecentlyDeleted(previouslyDeleted.id);
+  const elsewhere = await phone.store.create(fields({ name: 'Other', spaceId: 'home' }), images('other'));
+  await phone.notes.save('in-space', { title: 'Packing', body: 'Socks', spaceId: space.id });
+  await phone.notes.setDocument('in-space', current.id);
+  await phone.notes.save('elsewhere', { title: 'Reminder', body: 'Renew', spaceId: 'home' });
+  await phone.notes.setDocument('elsewhere', current.id);
+
+  await phone.store.spaces.remove(space.id, 'delete');
+
+  expect(await phone.store.spaces.list()).toEqual([]);
+  expect(await phone.store.get(current.id)).toBeNull();
+  expect(await phone.store.get(elsewhere.id)).toMatchObject({ spaceId: 'home' });
+  expect(await phone.store.listRecentlyDeleted()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: current.id, spaceId: 'personal' }),
+    expect.objectContaining({ id: previouslyDeleted.id, spaceId: 'personal' }),
+  ]));
+  expect(await phone.notes.get('in-space')).toMatchObject({ spaceId: 'personal', documentId: null });
+  expect(await phone.notes.get('elsewhere')).toMatchObject({ spaceId: 'home', documentId: null });
+});
+
 test.each(['merge', 'replace'] as const)('a backup %s retains custom Spaces and their assignments', async (mode) => {
   const source = await makeStore();
   const space = await source.store.spaces.save(null, 'Collection', 'rose');

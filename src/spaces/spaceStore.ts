@@ -58,19 +58,42 @@ export function createSpaceStore(db: SqlDb, aead: Aead, now: () => number) {
     return entry;
   });
 
-  const remove = (id: CustomSpaceId) => queueLibraryWrite(db, () => db.withTransactionAsync(async () => {
+  const remove = (id: CustomSpaceId, documents: 'keep' | 'delete' = 'keep') => queueLibraryWrite(db, () => db.withTransactionAsync(async () => {
     const spaces = await list();
     if (!spaces.some((space) => space.id === id)) return;
     const at = now();
-    // Preserve all parts of the sealed record, including fields written by newer app versions.
-    for (const table of ['cards', 'notes'] as const) {
-      const records = await db.getAllAsync<{ id: string; payload: Uint8Array }>(`SELECT id, payload FROM ${table}`, []);
-      for (const record of records) {
-        const fields = JSON.parse(utf8.decode(aead.open(record.payload)));
-        if (fields.spaceId !== id) continue;
-        const payload = aead.seal(utf8.encode(JSON.stringify({ ...fields, spaceId: 'personal' })));
-        await db.runAsync(`UPDATE ${table} SET payload = ? WHERE id = ?`, [payload, record.id]);
+    // All records are reassigned before the Space disappears, including ones already in Recently
+    // deleted, so restoring a document later always returns it to a real Space.
+    const cardRows = await db.getAllAsync<{ id: string; payload: Uint8Array; deleted_at: number | null }>('SELECT id, payload, deleted_at FROM cards', []);
+    const deletedIds = new Set<string>();
+    for (const row of cardRows) {
+      const fields = JSON.parse(utf8.decode(aead.open(row.payload)));
+      if (fields.spaceId !== id) continue;
+      const payload = aead.seal(utf8.encode(JSON.stringify({ ...fields, spaceId: 'personal' })));
+      if (documents === 'delete' && row.deleted_at === null) {
+        deletedIds.add(row.id);
+        await db.runAsync('UPDATE cards SET payload = ?, deleted_at = ? WHERE id = ?', [payload, at, row.id]);
+      } else {
+        await db.runAsync('UPDATE cards SET payload = ? WHERE id = ?', [payload, row.id]);
       }
+    }
+    let notesChanged = false;
+    const noteRows = await db.getAllAsync<{ id: string; payload: Uint8Array }>('SELECT id, payload FROM notes', []);
+    for (const row of noteRows) {
+      const fields = JSON.parse(utf8.decode(aead.open(row.payload)));
+      const inSpace = fields.spaceId === id;
+      const linkedToDeleted = deletedIds.has(fields.documentId);
+      if (!inSpace && !linkedToDeleted) continue;
+      const payload = aead.seal(utf8.encode(JSON.stringify({
+        ...fields,
+        ...(inSpace && { spaceId: 'personal' }),
+        ...(linkedToDeleted && { documentId: null }),
+      })));
+      await db.runAsync('UPDATE notes SET payload = ? WHERE id = ?', [payload, row.id]);
+      notesChanged = true;
+    }
+    if (notesChanged) {
+      await db.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES ('notesChangedAt', ?)", [String(at)]);
     }
     await writeSpaces(db, aead, spaces.filter((space) => space.id !== id), at);
   }));

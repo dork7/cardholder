@@ -107,7 +107,11 @@ export const strings = {
     saveFailed: 'Couldn’t save this space.',
     deleteFailed: 'Couldn’t delete this space.',
     confirmDelete: (name: string) => `Delete ${name}?`,
-    confirmMove: 'The documents and notes in this space will move to Personal.',
+    deleteChoice: 'Keep the documents and notes in Personal, or move the documents to Recently deleted. Notes will stay in Personal.',
+    keepDocuments: 'Keep documents',
+    deleteDocumentsToo: 'Delete documents too',
+    confirmDeleteDocuments: (count: number) => `Move ${count} ${count === 1 ? 'document' : 'documents'} to Recently deleted?`,
+    confirmDeleteDocumentsBody: `You can restore these documents for ${RECENTLY_DELETED_DAYS} days. Notes will move to Personal and links to deleted documents will be removed.`,
   },
   librarySearch: {
     title: 'Search library',

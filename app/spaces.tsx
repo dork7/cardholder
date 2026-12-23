@@ -19,9 +19,12 @@ import { shareCards } from '../src/share/shareCard';
 import { useConfirmIdShare } from '../src/share/useConfirmIdShare';
 import { strings } from '../src/strings';
 import { Button } from '../src/ui/Button';
+import { BottomSheet } from '../src/ui/BottomSheet';
 import { ConfirmSheet } from '../src/ui/ConfirmSheet';
+import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { LibrarySelectionBar } from '../src/ui/LibrarySelectionBar';
 import { LiveText } from '../src/ui/LiveText';
+import { Text } from '../src/ui/Text';
 import { TagSheet } from '../src/ui/TagSheet';
 import { UndoBar } from '../src/ui/UndoBar';
 import { showError } from '../src/ui/errorAlert';
@@ -45,7 +48,7 @@ export default function SpacesScreen() {
   const selected = find(space);
   const custom = 'color' in selected ? selected : null;
   const [form, setForm] = useState<'new' | CustomSpace | null>(null);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<'choice' | 'delete' | null>(null);
   const [error, setError] = useState<string>();
   const removing = useRef(false);
   const [query, setQuery] = useState('');
@@ -64,20 +67,20 @@ export default function SpacesScreen() {
     setError(undefined);
     router.setParams({ space: id });
   };
-  const removeSpace = async () => {
+  const removeSpace = async (documents: 'keep' | 'delete') => {
     if (!custom || removing.current) return;
     removing.current = true;
     setBusy(true);
     setError(undefined);
     try {
-      await services.store.spaces.remove(custom.id);
+      await services.store.spaces.remove(custom.id, documents);
       select('personal');
       await refresh();
     } catch {
       setError(strings.spaces.deleteFailed);
     } finally {
       setBusy(false);
-      setConfirm(false);
+      setConfirm(null);
       removing.current = false;
     }
   };
@@ -86,6 +89,7 @@ export default function SpacesScreen() {
     notes: spaceNotes.filter(({ id }) => selection.keys.has(`note:${id}`)),
   };
   const count = picked.cards.length + picked.notes.length;
+  const documentsInSpace = cards.filter((card) => find(card.spaceId).id === selected.id).length;
   const allPinned = count > 0 && [...picked.cards, ...picked.notes].every((item) => item.pinned);
   const rowSelection = (key: string) => ({
     active: selection.active, selected: selection.keys.has(key), disabled: busy && selection.active,
@@ -121,7 +125,7 @@ export default function SpacesScreen() {
       <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label="Settings" onPress={() => router.push('/settings')} />
     </ShowcaseHeader>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+    <KeyboardAvoid><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <SpaceCarousel cards={cards} notes={notes} selected={selected.id}
         onSelect={select} onNew={() => setForm('new')} />
       <ShowcaseSectionHeading title={selected.name} />
@@ -139,14 +143,24 @@ export default function SpacesScreen() {
           <EmptySection>{query ? 'No matching notes.' : 'No notes in this space yet.'}</EmptySection>}
       </View>}
       {error && <LiveText style={{ color: theme.danger }}>{error}</LiveText>}
-      {custom && <Button variant="danger" label={strings.spaces.deleteSpace} onPress={() => setConfirm(true)} />}
-    </ScrollView>
+      {custom && <Button variant="danger" label={strings.spaces.deleteSpace} onPress={() => setConfirm('choice')} />}
+    </ScrollView></KeyboardAvoid>
     {form && <SpaceForm space={form === 'new' ? undefined : form} onClose={() => setForm(null)} onSaved={(saved) => {
       setForm(null);
       select(saved.id);
     }} />}
-    {custom && <ConfirmSheet visible={confirm} title={strings.spaces.confirmDelete(custom.name)} body={strings.spaces.confirmMove}
-      confirmLabel={strings.spaces.deleteSpace} onConfirm={removeSpace} onCancel={() => { if (!removing.current) setConfirm(false); }} busy={busy} />}
+    {custom && <BottomSheet visible={confirm === 'choice'} title={strings.spaces.confirmDelete(custom.name)}
+      onClose={() => { if (!removing.current) setConfirm(null); }} testID="space-delete-choice">
+      <Text style={{ color: theme.text }}>{strings.spaces.deleteChoice}</Text>
+      <Button variant="secondary" label={strings.common.cancel} onPress={() => setConfirm(null)} testID="space-delete-cancel" />
+      <Button variant="secondary" label={strings.spaces.keepDocuments} disabled={busy}
+        onPress={() => void removeSpace('keep')} testID="space-delete-keep" />
+      {documentsInSpace > 0 && <Button variant="danger" label={strings.spaces.deleteDocumentsToo} disabled={busy}
+        onPress={() => setConfirm('delete')} testID="space-delete-with-documents" />}
+    </BottomSheet>}
+    {custom && <ConfirmSheet visible={confirm === 'delete'} title={strings.spaces.confirmDeleteDocuments(documentsInSpace)}
+      body={strings.spaces.confirmDeleteDocumentsBody} confirmLabel={strings.spaces.deleteDocumentsToo}
+      onConfirm={() => void removeSpace('delete')} onCancel={() => { if (!removing.current) setConfirm('choice'); }} busy={busy} />}
     {selection.active ? <LibrarySelectionBar count={count} allPinned={allPinned} busy={busy} clear={selection.clear}
       pin={() => void run(() => setSelectionPinned(services, picked, !allPinned))} tag={() => setTagging(true)}
       move={() => setMoving(true)}
