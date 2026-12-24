@@ -597,7 +597,7 @@ export default function EditCard() {
               onFullPhoto={originals.front ? () => void cropWholePhoto('front') : undefined}
               onPdf={canPickPdf ? () => void attachPdf() : undefined}
               pdfLabel={pdfInfo ? strings.edit.replacePdf : undefined}
-              error={errorText('front-required')}
+              error={draft.front ? undefined : errorText('front-required')}
               vertical={draft.vertical}
               testIDPrefix="front"
             />
