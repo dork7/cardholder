@@ -35,6 +35,10 @@ import { RADIUS, TYPE, useTheme } from '../src/ui/theme';
 
 const s = strings.batchAdd;
 
+function hasInvalidTags(item: BatchDefaults) {
+  return parseTags(item.tags.split(',')) === null;
+}
+
 export default function BatchAddScreen() {
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
@@ -192,6 +196,11 @@ export default function BatchAddScreen() {
     router.replace(space ? `/edit/new?space=${space}` : '/edit/new');
   };
   const save = () => run(async () => {
+    const invalid = items.findIndex(hasInvalidTags);
+    if (invalid !== -1) {
+      goTo(invalid, true);
+      return;
+    }
     setMessage(s.progress(0, items.length));
     const result = await saveBatch(services.store, items, (done) => setMessage(s.progress(done, items.length)), batchImages,
       async (image) => {
@@ -312,7 +321,7 @@ function BatchFields({ value, onChange, people, disabled }: {
   const inputStyle = useInputStyle();
   return <>
     <Field label={strings.tagsScreen.title} hint={s.tagHint}
-      error={parseTags(value.tags.split(',')) ? undefined : strings.edit.errors['bad-tags']}>
+      error={hasInvalidTags(value) ? strings.edit.errors['bad-tags'] : undefined}>
       <TextInput value={value.tags} onChangeText={(tags) => onChange({ tags, personId: value.personId, spaceId: value.spaceId })}
         editable={!disabled} accessibilityLabel={strings.tagsScreen.title} style={inputStyle} testID="batch-tags" />
     </Field>

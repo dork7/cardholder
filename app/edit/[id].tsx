@@ -407,7 +407,7 @@ export default function EditCard() {
       const tag = resolveTag(newTag, offeredTags);
       if (tag === null) {
         setNewTagRefused(true);
-        showFirstError(['bad-tags']);
+        revealNewTag();
         return;
       }
       if (!addTag(tag)) return;

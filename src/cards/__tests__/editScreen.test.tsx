@@ -722,7 +722,7 @@ describe("the card's tags", () => {
     expect(isOn('ID')).toBe(true);
   });
 
-  test('the whole new tag box, buttons included, is scrolled above the keyboard', async () => {
+  test('the whole new tag box stays above the keyboard on repeated saves with an invalid tag', async () => {
     const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 400, height } } });
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
     await fillNewCard();
@@ -733,6 +733,17 @@ describe("the card's tags", () => {
     // The keyboard opens: 300 pt of the form are left, and the box ends at 500 + 200 + 120 + 180.
     await fireEvent(screen.getByTestId('edit-scroll'), 'layout', layout(0, 300));
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ y: 1000 + 16 - 300 }));
+
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'A tag name longer than twenty four');
+    await save();
+    await fireEvent(screen.getByTestId('new-tag'), 'layout', layout(120, 210));
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ y: 1030 + 16 - 300 }));
+    await fireEvent.scroll(screen.getByTestId('edit-scroll'), { nativeEvent: { contentOffset: { x: 0, y: 746 } } });
+    scrollTo.mockClear();
+    await save();
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(screen.getByText(strings.edit.tagNameError)).toBeTruthy();
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   test('a tag typed but not added yet is saved with the document', async () => {
