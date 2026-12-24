@@ -15,6 +15,7 @@ import { checkPhotoQuality } from '../src/images/photoQuality';
 import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
 import { importIssuesText } from '../src/share/documentImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
+import { parseTags } from '../src/cards/validate';
 import { SpaceField } from '../src/spaces/SpaceField';
 import { storedSpaceId } from '../src/spaces/spaces';
 import { strings } from '../src/strings';
@@ -288,7 +289,8 @@ function BatchFields({ value, onChange, people, disabled }: {
 }) {
   const inputStyle = useInputStyle();
   return <>
-    <Field label={strings.tagsScreen.title} hint={s.tagHint}>
+    <Field label={strings.tagsScreen.title} hint={s.tagHint}
+      error={parseTags(value.tags.split(',')) ? undefined : strings.edit.errors['bad-tags']}>
       <TextInput value={value.tags} onChangeText={(tags) => onChange({ tags, personId: value.personId, spaceId: value.spaceId })}
         editable={!disabled} accessibilityLabel={strings.tagsScreen.title} style={inputStyle} testID="batch-tags" />
     </Field>

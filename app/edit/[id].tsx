@@ -13,7 +13,7 @@ import { displayName } from '../../src/cards/display';
 import { deleteWithUndo } from '../../src/cards/deleteWithUndo';
 import { FrontImage, looksVertical, PdfDocument } from '../../src/cards/types';
 import { findDuplicate } from '../../src/cards/duplicates';
-import { allTags, hasTag, normalizeTags, sameTag, tagOptions } from '../../src/cards/tags';
+import { allTags, hasTag, normalizeTags, resolveTag, sameTag, tagOptions } from '../../src/cards/tags';
 import { suggestedTag } from '../../src/analysis/documentType';
 import {
   applyAnalysis,
@@ -60,6 +60,7 @@ import { ActionFooter, Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
 import { useConfirmDiscard } from '../../src/ui/useConfirmDiscard';
+import { recordDocumentVisit } from '../../src/showcase/documentVisits';
 import { SpaceField } from '../../src/spaces/SpaceField';
 import { useSpaces } from '../../src/spaces/useSpaces';
 import { LiveText } from '../../src/ui/LiveText';
@@ -118,7 +119,8 @@ export default function EditCard() {
   const [busy, setBusy] = useState<string | null>(null);
   const [namingPerson, setNamingPerson] = useState(false);
   const [personName, setPersonName] = useState('');
-  const [namingTag, setNamingTag] = useState(false);
+  const [newTag, setNewTag] = useState<string | null>(null); // the name being typed; null while the field is closed
+  const [newTagRefused, setNewTagRefused] = useState(false);
   const writing = useRef(false); // synchronous guard: state updates land a render too late for a fast double tap
   const photoQuality = useRef<Record<'front' | 'back', { image: string; result: Promise<PhotoProblem | null>; accepted: boolean; camera: boolean } | null>>({ front: null, back: null });
   const existingFront = useCardImage(existing ?? undefined, 'front');
@@ -133,13 +135,29 @@ export default function EditCard() {
   const errorText = (e: SaveError) => (errors.includes(e) ? strings.edit.errors[e] : undefined);
   // Closing with unsaved changes asks first; saving or deleting leaves without asking.
   const initialDraft = useRef(draft).current;
-  const leave = useConfirmDiscard(hasChanges(initialDraft, draft));
+  const leave = useConfirmDiscard(hasChanges(initialDraft, draft) || !!newTag?.trim());
   // Where each panel sits in the scroll, so a Save that fails can bring its first error into view.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const panelY = useRef<Partial<Record<FormPanel, number>>>({});
   const reduceMotion = useReducedMotion();
   const onPanelLayout = (panel: FormPanel) => (e: { nativeEvent: { layout: { y: number } } }) => {
     panelY.current[panel] = e.nativeEvent.layout.y;
+  };
+  // The new tag box opens low in the form with the keyboard over it, so it is scrolled until its
+  // buttons show too: with only the name in view, Save looks like the way to add the tag.
+  const visible = useRef({ y: 0, height: 0 });
+  const tagsY = useRef(0);
+  const newTagBox = useRef<{ y: number; height: number } | null>(null);
+  const revealNewTag = () => {
+    if (!newTagBox.current) return;
+    const bottom = (panelY.current.details ?? 0) + tagsY.current + newTagBox.current.y + newTagBox.current.height + 16;
+    if (bottom <= visible.current.y + visible.current.height) return;
+    scroll.current?.scrollTo({ y: Math.max(0, bottom - visible.current.height), animated: !reduceMotion });
+  };
+  const closeNewTag = () => {
+    newTagBox.current = null;
+    setNewTag(null);
+    setNewTagRefused(false);
   };
   const showFirstError = (found: SaveError[]) => {
     const first = firstErrorPanel(found);
@@ -367,16 +385,41 @@ export default function EditCard() {
     setOriginal('back', null);
   };
 
+  // False when the document is already at the limit, which is said here rather than at Save.
+  const addTag = (tag: string): boolean => {
+    if (!hasTag(draft, tag)) {
+      if (draft.tags.length >= MAX_TAGS) {
+        Alert.alert(strings.tags.tooManyTitle, strings.tags.tooMany(1, MAX_TAGS));
+        return false;
+      }
+      update({ tags: [...draft.tags, tag] });
+    }
+    return true;
+  };
+
   const detectedNumber = pendingPaymentNumber(form);
   const replacingNumber = !!detectedNumber && detectedNumber !== draft.paymentCard?.number;
   const save = async () => {
     if (writing.current || reading > 0 || busy) return;
+    // A tag typed but not added yet counts as added, so Save never drops it.
+    let toSave = draft;
+    if (newTag?.trim()) {
+      const tag = resolveTag(newTag, offeredTags);
+      if (tag === null) {
+        setNewTagRefused(true);
+        showFirstError(['bad-tags']);
+        return;
+      }
+      if (!addTag(tag)) return;
+      if (!hasTag(draft, tag)) toSave = { ...draft, tags: [...draft.tags, tag] };
+      closeNewTag();
+    }
     writing.current = true;
     if (detectedNumber && !await askPaymentNumber(detectedNumber, !!draft.paymentCard && replacingNumber)) {
       writing.current = false;
       return;
     }
-    const plan = planSave(detectedNumber ? confirmPaymentNumber(draft, detectedNumber) : draft, { existing });
+    const plan = planSave(detectedNumber ? confirmPaymentNumber(toSave, detectedNumber) : toSave, { existing });
     if (plan.kind === 'invalid') {
       writing.current = false;
       setErrors(plan.errors);
@@ -437,7 +480,7 @@ export default function EditCard() {
   };
 
   const write = async (plan: Extract<SavePlan, { kind: 'create' | 'update' }>) => {
-    setTagsAtSave(offeredTags);
+    setTagsAtSave(normalizeTags([...offeredTags, ...plan.fields.tags]));
     // The store write is the only step that can fail the save. Once it has succeeded the card exists,
     // so `saving` stays true (Save can't write it again) and the follow-ups below are best-effort.
     try {
@@ -450,6 +493,10 @@ export default function EditCard() {
       const saved = plan.kind === 'create'
         ? await services.store.create(fields, plan.images)
         : await services.store.update(plan.id, fields, plan.changes);
+      // Adding a document that replaces a saved one still makes it the latest.
+      if (isNew && plan.kind === 'update') {
+        await recordDocumentVisit(services.db, saved.id).catch((e) => console.warn('Recording the replaced document as recent failed', e));
+      }
       if (saved.pdf && (plan.kind === 'create' || plan.changes.pdf ||
           saved.readText?.pages?.length !== saved.pdf.pageCount)) {
         void indexPdfAfterSave(services.store, saved, readPhotoText, refresh)
@@ -521,7 +568,12 @@ export default function EditCard() {
     <Screen>
       <KeyboardAvoid>
         <Stack.Screen options={{ title: isNew ? strings.edit.newTitle : strings.edit.editTitle }} />
-        <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="edit-scroll"
+          scrollEventThrottle={16} onScroll={(e) => { visible.current.y = e.nativeEvent.contentOffset.y; }}
+          onLayout={(e) => {
+            visible.current.height = e.nativeEvent.layout.height;
+            revealNewTag();
+          }}>
           {/* Three panels, not one per field: photos, details, expiry. */}
           <Panel style={styles.group} onLayout={onPanelLayout('photos')}>
             {isNew && !draft.front && (
@@ -619,7 +671,7 @@ export default function EditCard() {
               </LiveText>
             )}
           </Panel>
-          <Panel style={styles.group} onLayout={onPanelLayout('details')}>
+          <Panel style={styles.group} onLayout={onPanelLayout('details')} testID="edit-details">
             <SpaceField value={draft.spaceId} onChange={(spaceId) => update({ spaceId })} />
             <Field label={strings.edit.name} error={errorText('name-too-long')} hint={suggestedHint('name')}>
               <TextInput
@@ -665,37 +717,39 @@ export default function EditCard() {
                 </Field>
               </>}
             </>}
-            <Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
-              {namingTag ? (
+            <View testID="edit-tags" onLayout={(e) => { tagsY.current = e.nativeEvent.layout.y; }}><Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
+              <TagChips
+                tags={offeredTags}
+                selected={draft.tags}
+                onPress={(tag) => {
+                  if (!tag) return;
+                  if (hasTag(draft, tag)) update({ tags: draft.tags.filter((t) => !sameTag(t, tag)) });
+                  else addTag(tag);
+                }}
+                onAddNew={newTag === null ? () => setNewTag('') : undefined}
+                multiple
+                wrap
+              />
+              {/* Below the chips, not in their place, so the tags already picked stay in view. */}
+              {newTag !== null && (
                 <TagNameInput
                   tags={offeredTags}
+                  onChangeName={(name) => {
+                    setNewTag(name);
+                    setNewTagRefused(false);
+                  }}
+                  invalid={newTagRefused}
                   onSubmit={(tag) => {
-                    if (!hasTag(draft, tag) && draft.tags.length >= MAX_TAGS) {
-                      Alert.alert(strings.tags.tooManyTitle, strings.tags.tooMany(1, MAX_TAGS));
-                      return;
-                    }
-                    if (!hasTag(draft, tag)) update({ tags: [...draft.tags, tag] });
-                    setNamingTag(false);
+                    if (addTag(tag)) closeNewTag();
                   }}
-                  onCancel={() => setNamingTag(false)}
-                />
-              ) : (
-                <TagChips
-                  tags={offeredTags}
-                  selected={draft.tags}
-                  onPress={(tag) => {
-                    if (!tag) return;
-                    if (hasTag(draft, tag)) return update({ tags: draft.tags.filter((t) => !sameTag(t, tag)) });
-                    // The cap is checked here, like the tag sheet does, rather than at Save.
-                    if (draft.tags.length >= MAX_TAGS) return Alert.alert(strings.tags.tooManyTitle, strings.tags.tooMany(1, MAX_TAGS));
-                    update({ tags: [...draft.tags, tag] });
+                  onCancel={closeNewTag}
+                  onLayout={(e) => {
+                    newTagBox.current = e.nativeEvent.layout;
+                    revealNewTag();
                   }}
-                  onAddNew={() => setNamingTag(true)}
-                  multiple
-                  wrap
                 />
               )}
-            </Field>
+            </Field></View>
             {PEOPLE_ENABLED && <Field label={strings.people.person}>
               {namingPerson ? <View style={{ gap: 8 }}>
                 <TextInput value={personName} onChangeText={setPersonName} maxLength={PERSON_NAME_MAX_LENGTH} autoFocus autoCorrect={false} autoCapitalize="words"

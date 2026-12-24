@@ -11,6 +11,7 @@ import { normalizeTags, sameTag, withLegacyCategory } from './tags';
 import { createTagStore, TagStore } from './tagStore';
 import { CustomSpace, isCustomSpaceId, SpaceId, storedSpaceId } from '../spaces/spaces';
 import { createSpaceStore, currentSpaceId, importSpaces, SpaceStore } from '../spaces/spaceStore';
+import { recordDocumentVisit } from '../showcase/documentVisits';
 import { queueLibraryWrite } from '../storage/libraryWrites';
 import { cleanPaymentCard } from '../analysis/paymentCard';
 import { personName, samePersonName } from '../people/names';
@@ -339,6 +340,8 @@ export function createCardStore({
         updatedAt: t,
       };
       await db.runAsync(INSERT_SQL, [card.id, card.pinned ? 1 : 0, card.position, card.folderId, card.personId, seal(card), t, t]);
+      // A new document leads Recently visited before it is first opened.
+      await recordDocumentVisit(db, id, t).catch((e) => console.warn('Recording the new document as recent failed', e));
       return card;
     }),
 

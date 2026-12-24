@@ -37,7 +37,7 @@ function optionalText(v: unknown): string | null {
 }
 
 // Missing means none: cards and backups from before tags have no `tags` at all.
-function parseTags(v: unknown, maxTags = MAX_TAGS, maxLength = TAG_MAX_LENGTH): string[] | null {
+export function parseTags(v: unknown, maxTags = MAX_TAGS, maxLength = TAG_MAX_LENGTH): string[] | null {
   if (v === undefined) return [];
   if (!Array.isArray(v) || !v.every((t) => typeof t === 'string')) return null;
   const tags = normalizeTags(v);

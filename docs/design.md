@@ -54,7 +54,7 @@ Tags group documents and notes. A document may also belong to one person, whose 
 
 ## Speed at the counter (≤ 2 taps from an unlocked home screen)
 
-**Home** opens with My favorites, Recently visited, Notes and Spaces. Favorites shows the documents the user pinned, in pin order. Recently visited shows the three newest visits recorded on this device. Notes previews the two latest edits. Space cards show both document and note counts.
+**Home** opens with My favorites, Recently visited, Notes and Spaces. Favorites shows the documents the user pinned, in pin order. Recently visited shows the three newest visits recorded on this device; adding a document counts as its first visit, so it leads the list at once. Notes previews the two latest edits. Space cards show both document and note counts.
 
 The floating bar has **Home**, **Documents**, **Notes**, and **Spaces**. The Add button opens a choice between a document and a note. Settings remains available from the main screens. Details and editors are full-screen and omit the bottom bar.
 

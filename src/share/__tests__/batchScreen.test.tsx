@@ -91,6 +91,15 @@ test('reviews the selection, applies shared settings, and saves an individual ov
   expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(mockBack.mock.invocationCallOrder[0]);
 });
 
+test('a batch tag that is too long says so on the field', async () => {
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Boat, A tag name longer than twenty four');
+  expect(screen.getByText(strings.edit.errors['bad-tags'])).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Boat, Travel');
+  expect(screen.queryByText(strings.edit.errors['bad-tags'])).toBeNull();
+});
+
 test('changing the batch Space updates existing files and files added later', async () => {
   mockPick.mockResolvedValueOnce([first]).mockResolvedValueOnce([second]);
   await render(<BatchAddScreen />);

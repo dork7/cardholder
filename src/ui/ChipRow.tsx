@@ -8,7 +8,8 @@ export interface Chip {
   onPress: () => void;
   selected?: boolean; // a choice; leave undefined for an action like "Manage"
   testID?: string;
-  swatch?: string;
+  tint?: string; // fills the chip while it is selected, instead of the accent
+  swatch?: string; // a color sample drawn in the chip; only for choosing a color, since it looks like a checkbox
 }
 
 // A scrolling row of square chips, styled like TagChips. The choices are radios in one group; an
@@ -44,6 +45,7 @@ function ChipButton({ chip }: { chip: Chip }) {
   const theme = useTheme();
   const action = chip.selected === undefined;
   const selected = chip.selected === true;
+  const tint = chip.tint ?? chip.swatch;
   return (
     <Pressable
       onPress={chip.onPress}
@@ -55,13 +57,13 @@ function ChipButton({ chip }: { chip: Chip }) {
         styles.chip,
         action
           ? { borderColor: theme.rosette, backgroundColor: theme.glass }
-          : { backgroundColor: selected ? (chip.swatch ?? theme.accent) : theme.glass,
+          : { backgroundColor: selected ? (tint ?? theme.accent) : theme.glass,
               borderColor: selected ? theme.accent : theme.border },
       ]}
     >
       {chip.swatch && <View style={[styles.swatch, { backgroundColor: chip.swatch, borderColor: theme.rosette }]} />}
       <Text
-        style={[styles.text, { color: selected && !chip.swatch ? theme.onAccent : theme.text,
+        style={[styles.text, { color: selected && !tint ? theme.onAccent : theme.text,
           fontWeight: selected || action ? '700' : '400' }]}
       >
         {chip.label}

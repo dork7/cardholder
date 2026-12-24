@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import { frontImage, image, makeCard, makeStore } from '../../../test/fixtures';
 import EditCard from '../../../app/edit/[id]';
 import { Folder } from '../types';
@@ -39,7 +39,9 @@ jest.mock('expo-router', () => ({
 // Stable like the real provider's memoised value; a fresh object per render would reload the PDF forever.
 const mockRestore = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockOffer = jest.fn((_removal: Removal) => {});
+const mockRunAsync = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockServices = {
+  db: { runAsync: (...a: unknown[]) => mockRunAsync(...a) },
   store: {
     create: (...a: unknown[]) => mockCreate(...a),
     update: (...a: unknown[]) => mockUpdate(...a),
@@ -222,6 +224,8 @@ describe('document fields', () => {
     await save();
     expect(mockUpdate.mock.calls[0][1]).toMatchObject({ paymentCard, expiresOn: '2031-02-28' });
     expect(mockCreate).not.toHaveBeenCalled();
+    // The document just added leads Recently visited, though it took over a saved one.
+    expect(mockRunAsync).toHaveBeenCalledWith(expect.stringContaining('document_visits'), [expect.any(Number), makeCard().id]);
   });
 
   test.each(['cancel', 'dismiss'])('%s leaves a detected card unwritten', async (choice) => {
@@ -707,6 +711,66 @@ describe("the card's tags", () => {
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ['Vehicle', 'Insurance'] }), expect.anything());
   });
 
+  test('the chips stay on screen, and can be picked, while a new tag is being typed', async () => {
+    await fillNewCard();
+    await fireEvent.press(chip('Insurance'));
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    expect(screen.getByTestId('new-tag-name')).toBeTruthy();
+    expect(screen.queryByTestId('tag-add')).toBeNull();
+    expect(isOn('Insurance')).toBe(true);
+    await fireEvent.press(chip('ID'));
+    expect(isOn('ID')).toBe(true);
+  });
+
+  test('the whole new tag box, buttons included, is scrolled above the keyboard', async () => {
+    const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 400, height } } });
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    await fillNewCard();
+    await fireEvent(screen.getByTestId('edit-details'), 'layout', layout(500, 400));
+    await fireEvent(screen.getByTestId('edit-tags'), 'layout', layout(200, 150));
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent(screen.getByTestId('new-tag'), 'layout', layout(120, 180));
+    // The keyboard opens: 300 pt of the form are left, and the box ends at 500 + 200 + 120 + 180.
+    await fireEvent(screen.getByTestId('edit-scroll'), 'layout', layout(0, 300));
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ y: 1000 + 16 - 300 }));
+  });
+
+  test('a tag typed but not added yet is saved with the document', async () => {
+    await fillNewCard();
+    await fireEvent.press(chip('ID'));
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'Boat papers');
+    expect(mockGuard.on).toBe(true);
+    await save();
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ['ID', 'Boat papers'] }), expect.anything());
+  });
+
+  test('a typed tag that is too long or one too many stops the save instead of being dropped', async () => {
+    await fillNewCard();
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'A tag name longer than twenty four');
+    await save();
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(screen.getByText(strings.edit.tagNameError)).toBeTruthy();
+    for (let i = 0; i < 8; i++) {
+      if (!screen.queryByTestId('new-tag-name')) await fireEvent.press(screen.getByTestId('tag-add'));
+      await fireEvent.changeText(screen.getByTestId('new-tag-name'), `tag ${i}`);
+      await fireEvent.press(screen.getByTestId('new-tag-submit'));
+    }
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'ninth');
+    await save();
+    expect(alert).toHaveBeenLastCalledWith(strings.tags.tooManyTitle, strings.tags.tooMany(1, 8));
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test('an open but blank new tag does not stop the save', async () => {
+    await fillNewCard();
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await save();
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: [] }), expect.anything());
+  });
+
   test('a blank name says so and adds nothing', async () => {
     await fillNewCard();
     await fireEvent.press(screen.getByTestId('tag-add'));
@@ -744,6 +808,7 @@ describe("the card's tags", () => {
     }
     expect(alert).toHaveBeenLastCalledWith(strings.tags.tooManyTitle, strings.tags.tooMany(1, 8));
     expect(screen.getByTestId('new-tag-name').props.value).toBe('tag 8');
+    await fireEvent.press(screen.getByTestId('new-tag-cancel'));
     await save();
     expect(screen.queryByText(strings.edit.errors['bad-tags'])).toBeNull();
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: Array.from({ length: 8 }, (_, i) => `tag ${i}`) }), expect.anything());

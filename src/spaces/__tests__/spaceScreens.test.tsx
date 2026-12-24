@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import SpacesScreen from '../../../app/spaces';
 import { fields, images, makeStore } from '../../../test/fixtures';
 import { createUndo } from '../../app/undo';
 import { Card } from '../../cards/types';
 import { strings } from '../../strings';
+import { palettes } from '../../ui/theme';
 import { SpaceField } from '../SpaceField';
 import { CustomSpace, SpaceId } from '../spaces';
 
@@ -93,6 +94,19 @@ test('deleting documents with a Space requires a second confirmation', async () 
   await fireEvent.press(screen.getByTestId('confirm-action'));
   expect(await mockPhone.store.get(card.id)).toBeNull();
   expect(await mockPhone.store.listRecentlyDeleted()).toEqual(expect.arrayContaining([expect.objectContaining({ id: card.id, spaceId: 'personal' })]));
+});
+
+test('the Space picker shows names without checkbox-like squares and fills the chosen Space with its color', async () => {
+  await render(<SpaceField value="family" onChange={jest.fn()} />);
+  const family = screen.getByRole('radio', { name: 'Family' });
+  const travel = screen.getByRole('radio', { name: 'Travel' });
+  for (const chip of [family, travel]) {
+    expect(chip.children).toHaveLength(1);
+    expect(within(chip).getByText(chip.props.accessibilityLabel)).toBeTruthy();
+  }
+  expect(family).toBeChecked();
+  expect(family).toHaveStyle({ backgroundColor: palettes.light.showcase.spaces.family });
+  expect(travel).not.toBeChecked();
 });
 
 test('a new Space created in a picker is selected in that form', async () => {

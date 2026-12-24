@@ -6,7 +6,7 @@ import { useApp } from '../src/app/AppProvider';
 import { displayName } from '../src/cards/display';
 import { splitPinned } from '../src/cards/listing';
 import { Card } from '../src/cards/types';
-import { listDocumentVisits, DocumentVisit } from '../src/showcase/documentVisits';
+import { listDocumentVisits, DocumentVisit, visitLabel } from '../src/showcase/documentVisits';
 import { ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { DocumentArtwork, EmptySection, ShowcaseDocumentRow, ShowcaseNoteRow, ShowcaseSectionHeading, SpaceCarousel } from '../src/showcase/ShowcaseLibrary';
 import { useSpaces } from '../src/spaces/useSpaces';
@@ -74,7 +74,7 @@ export default function Home() {
       <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
         <ShowcaseSectionHeading title={strings.home.recentTitle} onPress={() => router.replace('/documents?mode=recent')} />
         {recent.length ? recent.map(({ card, visitedAt }) => (
-          <ShowcaseDocumentRow key={card.id} card={card} subtitle={strings.home.opened(formatActivityAgo(visitedAt, now))} />
+          <ShowcaseDocumentRow key={card.id} card={card} subtitle={visitLabel(card, visitedAt, now)} />
         )) : <EmptySection>{strings.home.recentEmpty}</EmptySection>}
       </View>
       {NOTES_ENABLED && <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
