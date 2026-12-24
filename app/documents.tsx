@@ -36,10 +36,9 @@ import { useTooltip } from '../src/ui/Tooltip';
 import { LiveText } from '../src/ui/LiveText';
 import { GestureTip, useGestureTips } from '../src/ui/GestureTip';
 import { SortSheet } from '../src/ui/SortSheet';
-import { DocumentVisit, listDocumentVisits } from '../src/showcase/documentVisits';
+import { DocumentVisit, listDocumentVisits, visitLabel } from '../src/showcase/documentVisits';
 import { ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
-import { formatActivityAgo } from '../src/time/dates';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
 const isExpiryChoice = (value: unknown): value is 'on' | 'off' => value === 'on' || value === 'off';
@@ -271,7 +270,7 @@ export default function Documents() {
                 cards={modeCards}
                 {...listActions}
                 meta={mode === 'recent'
-                  ? (card, at) => `${strings.home.opened(formatActivityAgo(visitedAt.get(card.id)!, at.getTime()))}${strings.home.metaSeparator}${metaLine(card, at)}`
+                  ? (card, at) => `${visitLabel(card, visitedAt.get(card.id)!, at.getTime())}${strings.home.metaSeparator}${metaLine(card, at)}`
                   : undefined}
               />
             ) : (

@@ -60,6 +60,7 @@ import { ActionFooter, Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
 import { useConfirmDiscard } from '../../src/ui/useConfirmDiscard';
+import { recordDocumentVisit } from '../../src/showcase/documentVisits';
 import { SpaceField } from '../../src/spaces/SpaceField';
 import { useSpaces } from '../../src/spaces/useSpaces';
 import { LiveText } from '../../src/ui/LiveText';
@@ -450,6 +451,10 @@ export default function EditCard() {
       const saved = plan.kind === 'create'
         ? await services.store.create(fields, plan.images)
         : await services.store.update(plan.id, fields, plan.changes);
+      // Adding a document that replaces a saved one still makes it the latest.
+      if (isNew && plan.kind === 'update') {
+        await recordDocumentVisit(services.db, saved.id).catch((e) => console.warn('Recording the replaced document as recent failed', e));
+      }
       if (saved.pdf && (plan.kind === 'create' || plan.changes.pdf ||
           saved.readText?.pages?.length !== saved.pdf.pageCount)) {
         void indexPdfAfterSave(services.store, saved, readPhotoText, refresh)

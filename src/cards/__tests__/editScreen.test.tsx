@@ -39,7 +39,9 @@ jest.mock('expo-router', () => ({
 // Stable like the real provider's memoised value; a fresh object per render would reload the PDF forever.
 const mockRestore = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockOffer = jest.fn((_removal: Removal) => {});
+const mockRunAsync = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockServices = {
+  db: { runAsync: (...a: unknown[]) => mockRunAsync(...a) },
   store: {
     create: (...a: unknown[]) => mockCreate(...a),
     update: (...a: unknown[]) => mockUpdate(...a),
@@ -222,6 +224,8 @@ describe('document fields', () => {
     await save();
     expect(mockUpdate.mock.calls[0][1]).toMatchObject({ paymentCard, expiresOn: '2031-02-28' });
     expect(mockCreate).not.toHaveBeenCalled();
+    // The document just added leads Recently visited, though it took over a saved one.
+    expect(mockRunAsync).toHaveBeenCalledWith(expect.stringContaining('document_visits'), [expect.any(Number), makeCard().id]);
   });
 
   test.each(['cancel', 'dismiss'])('%s leaves a detected card unwritten', async (choice) => {

@@ -119,10 +119,18 @@ test('Home shows the three latest available visits and two latest notes with act
   expect(mockPush).toHaveBeenLastCalledWith('/note-view/1');
 });
 
+test('a document that was just added leads Recently visited and says so', async () => {
+  const now = Date.now();
+  mockCards = [makeCard({ id: 'old', name: 'Old' }), makeCard({ id: 'new', name: 'New', createdAt: now })];
+  mockVisits = [{ id: 'new', visitedAt: now }, { id: 'old', visitedAt: now - 120_000 }];
+  await render(<Home />);
+  expect(screen.getAllByText(/^(Added|Opened) /).map((row) => row.props.children)).toEqual(['Added just now', 'Opened 2 minutes ago']);
+});
+
 test('the empty dashboard offers real library, search, space and creation routes', async () => {
   await render(<Home />);
   expect(screen.getByText('Pin a document to keep it here.')).toBeTruthy();
-  expect(screen.getByText('Open a document to see it here.')).toBeTruthy();
+  expect(screen.getByText(strings.home.recentEmpty)).toBeTruthy();
   expect(screen.getByText('Write a note to keep it close.')).toBeTruthy();
   expect(screen.getByText('Choose a space to add documents and notes.')).toBeTruthy();
 

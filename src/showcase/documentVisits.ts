@@ -1,4 +1,7 @@
+import { Card } from '../cards/types';
+import { strings } from '../strings';
 import { SqlDb } from '../storage/sqlDb';
+import { formatActivityAgo } from '../time/dates';
 
 export interface DocumentVisit {
   id: string;
@@ -21,4 +24,10 @@ export function listDocumentVisits(db: SqlDb): Promise<DocumentVisit[]> {
        WHERE cards.deleted_at IS NULL ORDER BY visits.visited_at DESC, visits.id`,
     [],
   );
+}
+
+// Saving a new document counts as its first visit, so it says "Added" until it is opened.
+export function visitLabel(card: Pick<Card, 'createdAt'>, visitedAt: number, now: number): string {
+  const ago = formatActivityAgo(visitedAt, now);
+  return visitedAt === card.createdAt ? strings.home.added(ago) : strings.home.opened(ago);
 }

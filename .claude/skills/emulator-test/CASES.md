@@ -17,7 +17,7 @@ Pickers (photo, PDF, file, folder) are system UI: drive them through `ui.mjs scr
 - A-02 — discard — type a name, `id:close-edit` — "Discard changes?"; "Keep editing" stays, "Discard" leaves
 - A-03 — add photo front + back — `id:front-library` → pick ID front; `id:back-library` → pick back — both previews; "Suggested from the photo" when OCR fills fields
 - A-04 — OCR never overwrites typed name — type a name first, then pick a photo — typed name kept
-- A-05 — space — `id:assign-space-family` — chip selected; the saved document shows "Family space" on detail
+- A-05 — space — `id:assign-space-family` — chip selected and filled with the space's color, with no checkbox-like square in any chip; the saved document shows "Family space" on detail
 - A-06 — tags — `id:tag-add` → `id:new-tag-name` "travel" → `id:new-tag-submit` — chip `id:tag-chip-travel` selected
 - A-07 — bad tag name — 25+ chars — "Type a name of up to 24 characters."
 - A-08 — 9th tag — add 9 tags — "Too many tags"
@@ -40,7 +40,7 @@ Pickers (photo, PDF, file, folder) are system UI: drive them through `ui.mjs scr
 ## H — Documents tab
 Needs 3+ documents with tags, a person, one expiring within 30 days and one PDF. The list is on `id:tab-documents` (`link documents`); home is the showcase screen. Pinned documents move out of the list into `id:pinned-section`, so select them by `id:pinned-*`.
 - H-01 — list — `link documents` — "All documents", "N documents", rows `id:row-*`; no view switcher
-- H-02 — showcase home — `link ""` — `id:showcase-favorites` lists pinned documents; Recently visited lists opened ones; `id:space-carousel` shows document and note counts per space
+- H-02 — showcase home — `link ""` — `id:showcase-favorites` lists pinned documents; Recently visited lists opened ones, and a document just added comes first with "Added just now"; `id:space-carousel` shows document and note counts per space
 - H-03 — space browse — `id:browse-space-personal` — the space's documents and notes; `id:space-search` narrows them
 - H-04 — documents tip — first visit shows `id:documents-tip`; `id:documents-tip-dismiss` hides it for good
 - H-05 — sort and filter — `id:sort-chip` → `id:sort-expiry`, `id:sort-added`, `id:filter-expiring` — order changes; only expiring documents; "Nothing expires in the next 30 days." when none

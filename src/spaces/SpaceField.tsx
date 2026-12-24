@@ -13,7 +13,7 @@ export function SpaceField({ value, onChange }: { value?: SpaceId; onChange(id: 
   const theme = useTheme();
   const selected = spaces.find(value).id;
   const choices: Chip[] = spaces.all.map((space) => ({
-    key: space.id, label: space.name, swatch: spaceTint(space, theme),
+    key: space.id, label: space.name, tint: spaceTint(space, theme),
     selected: selected === space.id, onPress: () => onChange(space.id), testID: `assign-space-${space.id}`,
   }));
   choices.push({ key: 'new', label: strings.spaces.newSpace, onPress: () => setCreating(true), testID: 'assign-new-space' });

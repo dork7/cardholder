@@ -22,6 +22,17 @@ test('reopening moves a document to the top, pinning leaves visits alone, and de
   expect(await listDocumentVisits(db)).toEqual([{ id: second.id, visitedAt: 20 }]);
 });
 
+test('a newly added document is the latest visit until another document is opened', async () => {
+  const { db, store } = await makeStore();
+  const older = await store.create(fields(), images('older'));
+  const added = await store.create(fields(), images('added'));
+  expect(await listDocumentVisits(db)).toEqual([
+    { id: added.id, visitedAt: added.createdAt }, { id: older.id, visitedAt: older.createdAt },
+  ]);
+  await recordDocumentVisit(db, older.id, added.createdAt + 1);
+  expect((await listDocumentVisits(db)).map((visit) => visit.id)).toEqual([older.id, added.id]);
+});
+
 test('upgrading existing records uses Personal for absent or unknown assignments', async () => {
   const { db, store, notes, aead, blobs } = await makeStore();
   const card = await store.create(fields({ tags: ['Insurance'] }), images('old'));
