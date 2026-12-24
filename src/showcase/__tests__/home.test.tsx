@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import Home from '../../../app/index';
 import { makeCard } from '../../../test/fixtures';
@@ -14,16 +14,18 @@ jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_
 let mockCards: Card[];
 let mockNotes: Note[];
 let mockVisits: DocumentVisit[];
+let mockRecentTags: string[];
 let mockOpenImport = false;
 const mockClearOpenImport = jest.fn(() => { mockOpenImport = false; });
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockSetPinned = jest.fn(() => Promise.resolve());
+const mockMarkUsed = jest.fn((_tag: string) => Promise.resolve());
 const mockRefresh = jest.fn(() => Promise.resolve());
 const mockUndo = createUndo();
 const mockServices = {
   db: { getAllAsync: () => Promise.resolve(mockVisits) },
-  store: { setPinned: mockSetPinned },
+  store: { setPinned: mockSetPinned, tags: { recent: () => Promise.resolve(mockRecentTags), markUsed: mockMarkUsed } },
 };
 
 jest.mock('expo-router', () => {
@@ -44,6 +46,7 @@ beforeEach(() => {
   mockCards = [];
   mockNotes = [];
   mockVisits = [];
+  mockRecentTags = [];
   mockOpenImport = false;
 });
 afterEach(() => jest.restoreAllMocks());
@@ -165,4 +168,32 @@ test('space cards tell a screen reader their name and live counts', async () => 
   await render(<Home />);
   expect(screen.getByTestId('browse-space-travel').props.accessibilityLabel).toBe('Travel space, 2 documents, 1 note');
   expect(screen.getByTestId('browse-space-home').props.accessibilityLabel).toBe('Home space, 0 documents, 0 notes');
+});
+
+test('Home offers the three most recently used tags, each opening its documents', async () => {
+  mockCards = [makeCard({ id: 'a', tags: ['ID', 'Travel', 'Work', 'Car & home'] })];
+  mockRecentTags = ['Car & home', 'Work', 'ID', 'Travel'];
+  await render(<Home />);
+  const recent = within(screen.getByTestId('recent-tags'));
+  expect(recent.getAllByRole('button').map((chip) => chip.props.accessibilityLabel)).toEqual(['Car & home', 'Work', 'ID']);
+  await fireEvent.press(recent.getByRole('button', { name: 'Car & home' }));
+  expect(mockReplace).toHaveBeenLastCalledWith({ pathname: '/documents', params: { tag: 'Car & home' } });
+  expect(mockMarkUsed).toHaveBeenCalledWith('Car & home');
+});
+
+test('the recent tags follow the documents, and are hidden when there are none', async () => {
+  mockCards = [makeCard({ id: 'a', tags: ['ID', 'Travel'] })];
+  mockRecentTags = ['Travel', 'ID'];
+  const view = await render(<Home />);
+  expect(screen.getByRole('button', { name: 'Travel' })).toBeTruthy();
+
+  mockCards = [makeCard({ id: 'a', tags: ['ID', 'Trips'] })];
+  mockRecentTags = ['Trips', 'Travel', 'ID'];
+  await act(async () => { await view.rerender(<Home />); });
+  expect(screen.queryByRole('button', { name: 'Travel' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Trips' })).toBeTruthy();
+
+  mockCards = [makeCard({ id: 'a', tags: [] })];
+  await act(async () => { await view.rerender(<Home />); });
+  expect(screen.queryByTestId('recent-tags')).toBeNull();
 });

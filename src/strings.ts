@@ -183,6 +183,7 @@ export const strings = {
     sortRecent: 'Recently visited', // the fixed order of the Recently visited list
     showAll: 'Show all documents',
     favoritesEmpty: 'Pin a document to keep it here.',
+    recentTags: 'Recent tags',
     recentEmpty: 'Add or open a document to see it here.',
     notesEmpty: 'Write a note to keep it close.',
     spacesEmpty: 'Choose a space to add documents and notes.',
