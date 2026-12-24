@@ -500,6 +500,16 @@ describe('saving', () => {
   });
 });
 
+test('adding a front clears the missing photo error before saving again', async () => {
+  await render(<EditCard />);
+  await save();
+  const message = strings.edit.errors['front-required'];
+  expect(screen.getByText(message)).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId('front-library'));
+  expect(screen.queryByText(message)).toBeNull();
+});
+
 test('the back photo is offered only once there is a front', async () => {
   await render(<EditCard />);
   expect(screen.queryByTestId('back-library')).toBeNull();
