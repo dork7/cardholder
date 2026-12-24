@@ -154,6 +154,47 @@ public class CardPdfModule: Module {
       }
     }
 
+    // JPEGs → one JPEG, top to bottom at the width of the widest, shrunk so neither side passes `maxEdge`.
+    AsyncFunction("stackImages") { (uris: [String], maxEdge: Double, promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        let images = uris.compactMap { URL(string: $0).flatMap { UIImage(contentsOfFile: $0.path) } }
+        guard !images.isEmpty, images.count == uris.count, images.allSatisfy({ $0.size.width > 0 && $0.size.height > 0 }) else {
+          promise.reject("E_PDF", "Could not read an image")
+          return
+        }
+        let widest = images.map { $0.size.width }.max() ?? 1
+        let fullHeights = images.map { $0.size.height * widest / $0.size.width }
+        let scale = min(1, CGFloat(maxEdge) / max(widest, fullHeights.reduce(0, +)))
+        let width = max(1, (widest * scale).rounded(.down))
+        let heights = fullHeights.map { max(1, ($0 * scale).rounded(.down)) }
+        let size = CGSize(width: width, height: heights.reduce(0, +))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let stacked = UIGraphicsImageRenderer(size: size, format: format).image { context in
+          UIColor.white.setFill()
+          context.fill(CGRect(origin: .zero, size: size))
+          var top: CGFloat = 0
+          for (image, height) in zip(images, heights) {
+            image.draw(in: CGRect(x: 0, y: top, width: width, height: height))
+            top += height
+          }
+        }
+        guard let data = stacked.jpegData(compressionQuality: 0.92) else {
+          promise.reject("E_PDF", "Could not encode the merged image")
+          return
+        }
+        let out = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+          .appendingPathComponent("merged-\(UUID().uuidString).jpg")
+        do {
+          try data.write(to: out)
+          promise.resolve(out.absoluteString)
+        } catch {
+          promise.reject("E_PDF", error.localizedDescription)
+        }
+      }
+    }
+
     AsyncFunction("watermarkPdf") { (uri: String, texts: [String], promise: Promise) in
       DispatchQueue.global(qos: .userInitiated).async {
         guard let url = URL(string: uri), let source = PDFDocument(url: url), !source.isLocked, source.pageCount > 0 else {

@@ -828,6 +828,9 @@ export const strings = {
     replace: 'Replace file',
     remove: 'Remove file',
     pair: 'Use as front and back',
+    merge: 'Merge into one',
+    merging: 'Merging photos…',
+    mergeFailed: 'Couldn’t merge the photos. Both are still here.',
     save: 'Save documents',
     progress: (complete: number, total: number) => `Processed ${complete} of ${total} files`,
     results: (saved: number, remaining: number) =>

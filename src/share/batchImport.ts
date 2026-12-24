@@ -12,7 +12,7 @@ import { validateCardFields } from '../cards/validate';
 import { IMAGE_MAX_EDGE, IMAGE_QUALITY, NAME_MAX_LENGTH } from '../config';
 import { base64 } from '../crypto/bytes';
 import { cropFullPhoto, discardFile, makeThumbnail } from '../images/capture';
-import { canPickPdf, PDF_BACK_PAGE, readPdf, renderCover, renderPdfPage } from '../images/pdf';
+import { canPickPdf, PDF_BACK_PAGE, readPdf, renderCover, renderPdfPage, stackImages } from '../images/pdf';
 import { SpaceId } from '../spaces/spaces';
 import { fileKind, SharedFile } from './sharedIn';
 import { copyShared } from './sharedFiles';
@@ -24,6 +24,8 @@ export type BatchItem = BatchDefaults & {
   rotation: number;
   cropped: FrontImage | null;
   imported?: boolean;
+  // Found on a photo before it was merged; the merged picture may be too small to show it.
+  paymentNumber?: string;
 };
 
 export function batchItem(file: SharedFile, defaults: BatchDefaults, imported = false): BatchItem {
@@ -58,18 +60,22 @@ export async function pickBatchPhotos() {
   }
 }
 
-async function withPhotoPath<T>(item: BatchItem, work: (uri: string) => Promise<T>) {
-  if (!item.cropped) return work(item.file.path);
+// `work` gets a plaintext copy of the picture, deleted when it is done.
+async function withCopy<T>(jpegBase64: string, work: (uri: string) => Promise<T>): Promise<T> {
   const dir = new Directory(Paths.cache, 'batch-edits');
   dir.create({ intermediates: true, idempotent: true });
   const copy = new File(dir, `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
   try {
     copy.create();
-    await copy.write(base64.decode(item.cropped.jpegBase64));
+    await copy.write(base64.decode(jpegBase64));
     return await work(copy.uri);
   } finally {
     discardFile(copy.uri);
   }
+}
+
+function withPhotoPath<T>(item: BatchItem, work: (uri: string) => Promise<T>): Promise<T> {
+  return item.cropped ? withCopy(item.cropped.jpegBase64, work) : work(item.file.path);
 }
 
 export async function cropBatchPhoto(item: BatchItem): Promise<FrontImage | null> {
@@ -110,6 +116,30 @@ export async function batchImages(item: BatchItem): Promise<NewCardImages> {
   return { front, back, pdf };
 }
 
+const readImage = async (image: { jpegBase64: string } | null): Promise<CardAnalysis> =>
+  canReadText && image ? await analyzeImage(image.jpegBase64).catch(() => ({})) : {};
+
+// Two photos → one, the first on top, with the crops and turns made in the review. The caller
+// deletes the original files.
+export async function mergeBatchPhotos(first: BatchItem, second: BatchItem): Promise<BatchItem> {
+  const top = await batchPhoto(first);
+  const bottom = await batchPhoto(second);
+  const path = await withCopy(top.jpegBase64, (a) => withCopy(bottom.jpegBase64, (b) => stackImages([a, b])));
+  const read = await Promise.all([readImage(top), readImage(bottom)]);
+  const paymentNumber = first.paymentNumber ?? second.paymentNumber
+    ?? read.find(({ paymentCard }) => paymentCard)?.paymentCard?.number.value;
+  const seen = new Set<string>();
+  const tags = `${first.tags},${second.tags}`.split(',').map((tag) => tag.trim()).filter((tag) => {
+    const key = tag.toLowerCase();
+    return !!tag && !seen.has(key) && seen.add(key);
+  }).join(', ');
+  return {
+    file: { path, mimeType: 'image/jpeg' }, name: first.name || second.name, tags,
+    personId: first.personId ?? second.personId, spaceId: first.spaceId, rotation: 0, cropped: null,
+    ...(paymentNumber && { paymentNumber }),
+  };
+}
+
 export async function saveBatch(
   store: Pick<CardStore, 'create'>,
   items: readonly BatchItem[],
@@ -128,10 +158,8 @@ export async function saveBatch(
     try {
       const images = await readImages(item);
       if (!images.pdf && !await acceptPhoto(images.front)) throw new Error('Photo needs review');
-      const read = async (image: FrontImage | NewCardImages['back']): Promise<CardAnalysis> => canReadText && image
-        ? await analyzeImage(image.jpegBase64).catch(() => ({})) : {};
-      const [front, back] = await Promise.all([read(images.front), read(images.back)]);
-      const number = (front.paymentCard ?? back.paymentCard)?.number.value;
+      const [front, back] = await Promise.all([readImage(images.front), readImage(images.back)]);
+      const number = item.paymentNumber ?? (front.paymentCard ?? back.paymentCard)?.number.value;
       if (number && !await confirmNumber(number)) throw new Error('Payment number not confirmed');
       const fields = validateCardFields({
         name: item.name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,

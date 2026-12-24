@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
@@ -23,6 +24,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.util.UUID
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private class PdfException(message: String, cause: Throwable? = null) : CodedException("E_PDF", message, cause)
@@ -178,6 +180,40 @@ class CardPdfModule : Module() {
       } finally {
         original.recycle()
         marked.recycle()
+      }
+    }
+
+    // JPEGs → one JPEG, top to bottom at the width of the widest, shrunk so neither side passes `maxEdge`.
+    AsyncFunction("stackImages") { uris: List<String>, maxEdge: Int ->
+      val sizes = uris.map { uri ->
+        BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(Uri.parse(uri).path, it) }
+      }
+      if (sizes.isEmpty() || sizes.any { it.outWidth <= 0 || it.outHeight <= 0 }) throw PdfException("Could not read an image")
+      val widest = sizes.maxOf { it.outWidth }.toFloat()
+      val fullHeights = sizes.map { it.outHeight * widest / it.outWidth }
+      val scale = min(1f, maxEdge / max(widest, fullHeights.sum()))
+      val width = max(1, (widest * scale).toInt())
+      val heights = fullHeights.map { max(1, (it * scale).toInt()) }
+      val stacked = Bitmap.createBitmap(width, heights.sum(), Bitmap.Config.ARGB_8888)
+      try {
+        val canvas = Canvas(stacked)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        var top = 0
+        uris.forEachIndexed { index, uri ->
+          val bitmap = BitmapFactory.decodeFile(Uri.parse(uri).path) ?: throw PdfException("Could not read an image")
+          try {
+            canvas.drawBitmap(bitmap, null, Rect(0, top, width, top + heights[index]), paint)
+          } finally {
+            bitmap.recycle()
+          }
+          top += heights[index]
+        }
+        val out = File(context.cacheDir, "merged-${UUID.randomUUID()}.jpg")
+        out.outputStream().use { stream -> stacked.compress(Bitmap.CompressFormat.JPEG, 92, stream) }
+        Uri.fromFile(out).toString()
+      } finally {
+        stacked.recycle()
       }
     }
 
