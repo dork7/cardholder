@@ -162,6 +162,7 @@ Same needs as section G: a **Google Play** system image signed in to the Drive t
 - X-06 — share in text — `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'hello' com.hamza.cardholder` — `/note/new` with "hello"
 - X-07 — process text — `am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT 'hello' com.hamza.cardholder` — new note with the text
 - X-08 — widget [manual] — add "Pinned cards" widget to the launcher — pinned documents, "+" opens Add; with app lock on "Locked. Tap to open."
+- X-10 — widget "+" with the app closed (needs X-08's widget) — swipe the app away, tap "+", then Close; repeat and save a photo; then open the app, go Home, `adb shell am kill com.hamza.cardholder`, tap "+" — New document opens every time; Close and saving both return to Home
 - X-09 — expiry reminder [manual] — needs the clock moved to 09:00 on a reminder day (`adb root` + `adb shell date`, only on non-Play images) — "<name> expires in N days"; tap opens the document
 
 ## L — App lock
