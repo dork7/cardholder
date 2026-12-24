@@ -10,9 +10,9 @@ import { indexPdfAfterSave } from '../src/cards/readBackfill';
 import { PEOPLE_ENABLED } from '../src/config';
 import { dataUri } from '../src/hooks/useCardImage';
 import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
-import { readPdf, renderCover } from '../src/images/pdf';
+import { canMergePhotos, readPdf, renderCover } from '../src/images/pdf';
 import { checkPhotoQuality } from '../src/images/photoQuality';
-import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
+import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPhotos, PhotoUnreadError, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
 import { importIssuesText } from '../src/share/documentImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
 import { parseTags } from '../src/cards/validate';
@@ -55,6 +55,7 @@ export default function BatchAddScreen() {
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState<string>();
+  const [mergeMessage, setMergeMessage] = useState<string>();
   const [importMessage, setImportMessage] = useState<string>();
   const [driveEnabled, setDriveEnabled] = useState(false);
   const current = items[selected];
@@ -159,13 +160,30 @@ export default function BatchAddScreen() {
     if (!own(files) || !files.length) return;
     const [file] = files;
     discard(item.file.path);
-    update(item.file.path, (previous) => ({ ...previous, file, cropped: null, rotation: 0 }));
+    update(item.file.path, (previous) => ({ ...previous, file, cropped: null, rotation: 0, paymentNumber: undefined }));
   });
   const remove = (item: BatchItem) => {
     discard(item.file.path);
     setItems((previous) => previous.filter((entry) => entry.file.path !== item.file.path));
     goTo(Math.min(selected, Math.max(0, items.length - 2)), false);
   };
+  const bothPhotos = items.length === 2 && items.every((item) => fileKind(item.file) === 'photo');
+  const merge = () => run(async () => {
+    const [first, second] = items;
+    setMergeMessage(s.merging);
+    try {
+      const merged = await mergeBatchPhotos(first, second);
+      if (!own([merged.file])) return;
+      discard(first.file.path);
+      discard(second.file.path);
+      setItems([merged]);
+      goTo(0, false);
+      setMergeMessage(undefined);
+    } catch (e) {
+      console.warn('Merging photos failed', e);
+      if (mounted.current) setMergeMessage(e instanceof PhotoUnreadError ? s.mergeUnread : s.mergeFailed);
+    }
+  });
   const useBothSides = () => {
     const paths = items.map((item) => item.file.path);
     for (const path of paths) owned.current.delete(path);
@@ -226,6 +244,12 @@ export default function BatchAddScreen() {
               <Text numberOfLines={1} style={{ fontSize: TYPE.caption }}>{item.name || index + 1}</Text>
             </Pressable>)}
           </ScrollView>
+          {bothPhotos && <View style={styles.actions}>
+            {canMergePhotos && <Button variant="secondary" label={s.merge} disabled={busy} onPress={merge} testID="batch-merge" />}
+            {items.every((item) => !item.imported && !item.cropped && !item.rotation && !item.paymentNumber)
+              && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
+          </View>}
+          {bothPhotos && !!mergeMessage && <LiveText style={{ color: theme.text }} testID="batch-merge-status">{mergeMessage}</LiveText>}
         </>}
         {current && <Panel style={styles.group}>
           <Field label={s.name}>
@@ -252,8 +276,6 @@ export default function BatchAddScreen() {
         <Button label={s.photoLibrary} variant="secondary" disabled={busy} onPress={() => choose(true)} />
         {driveEnabled && <Button label={strings.documentImport.drive} variant="secondary" disabled={busy} onPress={chooseDrive} testID="batch-drive" />}
         {!!items.length && <Button variant="secondary" label={s.defaults} disabled={busy} onPress={() => setEditingDefaults(true)} />}
-        {items.length === 2 && items.every((item) => !item.imported && fileKind(item.file) === 'photo' && !item.cropped && !item.rotation)
-          && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
         {!!importMessage && <LiveText style={{ color: theme.text }} testID="batch-import-status">{importMessage}</LiveText>}
         {!!message && <LiveText style={{ color: theme.text }} testID="batch-status">{message}</LiveText>}
         {items.length > 0 && <Button label={s.save} disabled={busy} onPress={save} testID="batch-save" />}

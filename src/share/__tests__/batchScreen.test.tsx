@@ -6,6 +6,7 @@ import { createSettings } from '../../storage/settings';
 import { PDF_MAX_BYTES } from '../../config';
 import { utf8 } from '../../crypto/bytes';
 import { strings } from '../../strings';
+import { PhotoUnreadError } from '../batchImport';
 import { takePendingShared } from '../sharedIn';
 
 let mockPhone: Awaited<ReturnType<typeof makeStore>> & { settings: ReturnType<typeof createSettings> };
@@ -38,6 +39,7 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 const mockPick = jest.fn();
+const mockMerge = jest.fn();
 const mockDisablePrevention = jest.fn();
 const mockPreventRemove = jest.fn((_prevent: boolean) => mockDisablePrevention);
 jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
@@ -49,9 +51,11 @@ jest.mock('expo-router', () => ({
 jest.mock('../../app/AppProvider', () => ({
   useApp: () => ({ cards: [], services: mockPhone, unlocked: false, refresh: mockRefresh }),
 }));
+jest.mock('../../images/pdf', () => ({ ...jest.requireActual('../../images/pdf'), canMergePhotos: true }));
 jest.mock('../batchImport', () => ({
   ...jest.requireActual('../batchImport'),
   pickBatchFiles: () => mockPick(),
+  mergeBatchPhotos: (...items: unknown[]) => mockMerge(...items),
   batchImages: jest.fn(async (item) => ({
     ...mockImages(item.name),
     ...(item.file.mimeType === 'application/pdf' && { pdf: { pdfBase64: 'UERG', pageCount: 1, coverPage: 0 } }),
@@ -121,6 +125,58 @@ test('two photos still offer the original front and back workflow', async () => 
   expect(takePendingShared()).toEqual({ kind: 'photos', paths: [first.path, second.path] });
 });
 
+
+const third = { path: 'file:///tmp/third.jpg', fileName: 'third.jpg', mimeType: 'image/jpeg' };
+const merged = { path: 'file:///cache/merged.jpg', mimeType: 'image/jpeg' };
+
+test('exactly two photos can be merged into one, which stays in the review and is saved once', async () => {
+  mockPick.mockResolvedValueOnce([first]).mockResolvedValueOnce([second]);
+  mockMerge.mockImplementation(async (a, b) => ({ ...a, file: merged, name: `${a.name} and ${b.name}` }));
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(screen.queryByTestId('batch-merge')).toBeNull();
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(screen.getByRole('button', { name: strings.batchAdd.pair })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.merge }));
+  expect(mockMerge).toHaveBeenCalledWith(expect.objectContaining({ file: first }), expect.objectContaining({ file: second }));
+  expect(screen.getByTestId('batch-name').props.value).toBe('first and second');
+  expect(screen.queryByTestId('batch-item-1')).toBeNull();
+  expect(screen.queryByTestId('batch-merge')).toBeNull();
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect((await mockPhone.store.list()).map(({ name }) => name)).toEqual(['first and second']);
+});
+
+test('a merge that fails keeps both photos and says so', async () => {
+  mockMerge.mockRejectedValue(new Error('no memory'));
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-merge'));
+  expect(screen.getByTestId('batch-merge-status')).toHaveTextContent(strings.batchAdd.mergeFailed);
+  expect(screen.getByTestId('batch-item-1')).toBeTruthy();
+});
+
+test('a merge stopped because a photo could not be read says why and keeps both photos', async () => {
+  mockMerge.mockRejectedValue(new PhotoUnreadError());
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-merge'));
+  expect(screen.getByTestId('batch-merge-status')).toHaveTextContent(strings.batchAdd.mergeUnread);
+  expect(screen.getByTestId('batch-item-1')).toBeTruthy();
+});
+
+test('merging is not offered for a PDF or for three photos', async () => {
+  mockPick.mockResolvedValueOnce([first, { path: 'file:///tmp/a.pdf', fileName: 'a.pdf', mimeType: 'application/pdf' }]);
+  const view = await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(screen.queryByTestId('batch-merge')).toBeNull();
+  await view.unmount();
+  mockPick.mockResolvedValueOnce([first, second, third]);
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(screen.queryByTestId('batch-merge')).toBeNull();
+});
 
 async function driveMode(mode: 'encrypted' | 'readable') {
   await mockPhone.settings.set('driveBackup', JSON.stringify({

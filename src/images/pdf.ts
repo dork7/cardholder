@@ -19,6 +19,7 @@ interface CardPdfModule {
   imagesToPdf(jpegUris: string[]): Promise<string>;
   watermarkImage?(uri: string, texts: string[]): Promise<string>;
   watermarkPdf?(uri: string, texts: string[]): Promise<string>;
+  stackImages?(uris: string[], maxEdge: number): Promise<string>;
 }
 
 // modules/card-pdf; missing in builds made before it was added, which then hide the PDF option.
@@ -36,6 +37,14 @@ export function markShareImage(uri: string, texts: string[]): Promise<string> {
 export function markSharePdf(uri: string, texts: string[]): Promise<string> {
   if (!cardPdf?.watermarkPdf) throw new Error('Watermarking is not available in this build');
   return cardPdf.watermarkPdf(uri, texts);
+}
+
+export const canMergePhotos = !!cardPdf?.stackImages;
+
+// JPEG files → one JPEG, top to bottom at the same width, in the cache folder. The caller deletes it.
+export function stackImages(uris: string[]): Promise<string> {
+  if (!cardPdf?.stackImages) throw new Error('Merging photos is not available in this build');
+  return cardPdf.stackImages(uris, IMAGE_MAX_EDGE);
 }
 
 export const isPdfLocked = (e: unknown) => (e as { code?: string }).code === 'E_PDF_LOCKED';
