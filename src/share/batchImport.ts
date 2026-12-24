@@ -120,13 +120,42 @@ export async function batchImages(item: BatchItem): Promise<NewCardImages> {
 const readImage = async (image: { jpegBase64: string } | null): Promise<CardAnalysis> =>
   canReadText && image ? await analyzeImage(image.jpegBase64).catch(() => ({})) : {};
 
+// A photo could not be read, so nobody knows whether it shows a payment number.
+export class PhotoUnreadError extends Error {
+  constructor() {
+    super('Photo could not be read before merging');
+    this.name = 'PhotoUnreadError';
+  }
+}
+
+async function readBeforeMerge(image: FrontImage): Promise<CardAnalysis> {
+  if (!canReadText) return {};
+  try {
+    return await analyzeImage(image.jpegBase64);
+  } catch {
+    throw new PhotoUnreadError();
+  }
+}
+
+// Fails unless the file is a picture that opens, because the originals are deleted next.
+async function checkPicture(path: string): Promise<void> {
+  try {
+    (await ImageManipulator.manipulate(path).renderAsync()).release();
+  } catch (e) {
+    discardFile(path);
+    throw e;
+  }
+}
+
 // Two photos → one, the first on top, with the crops and turns made in the review. The caller
-// deletes the original files.
+// deletes the original files. Both are read first, at full size: a number too small to read once
+// merged would otherwise be saved without asking, and the text around it indexed.
 export async function mergeBatchPhotos(first: BatchItem, second: BatchItem): Promise<BatchItem> {
   const top = await batchPhoto(first);
   const bottom = await batchPhoto(second);
+  const read = await Promise.all([readBeforeMerge(top), readBeforeMerge(bottom)]);
   const path = await withCopy(top.jpegBase64, (a) => withCopy(bottom.jpegBase64, (b) => stackImages([a, b])));
-  const read = await Promise.all([readImage(top), readImage(bottom)]);
+  await checkPicture(path);
   const paymentNumber = first.paymentNumber ?? second.paymentNumber
     ?? read.find(({ paymentCard }) => paymentCard)?.paymentCard?.number.value;
   const seen = new Set<string>();

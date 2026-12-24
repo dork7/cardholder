@@ -6,6 +6,7 @@ import { createSettings } from '../../storage/settings';
 import { PDF_MAX_BYTES } from '../../config';
 import { utf8 } from '../../crypto/bytes';
 import { strings } from '../../strings';
+import { PhotoUnreadError } from '../batchImport';
 import { takePendingShared } from '../sharedIn';
 
 let mockPhone: Awaited<ReturnType<typeof makeStore>> & { settings: ReturnType<typeof createSettings> };
@@ -152,6 +153,16 @@ test('a merge that fails keeps both photos and says so', async () => {
   await fireEvent.press(screen.getByTestId('batch-choose'));
   await fireEvent.press(screen.getByTestId('batch-merge'));
   expect(screen.getByTestId('batch-merge-status')).toHaveTextContent(strings.batchAdd.mergeFailed);
+  expect(screen.getByTestId('batch-item-1')).toBeTruthy();
+});
+
+test('a merge stopped because a photo could not be read says why and keeps both photos', async () => {
+  mockMerge.mockRejectedValue(new PhotoUnreadError());
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-merge'));
+  expect(screen.getByTestId('batch-merge-status')).toHaveTextContent(strings.batchAdd.mergeUnread);
   expect(screen.getByTestId('batch-item-1')).toBeTruthy();
 });
 

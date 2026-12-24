@@ -211,7 +211,14 @@ class CardPdfModule : Module() {
         }
         // The app empties this folder at launch, in case it was closed before the picture was saved.
         val out = File(File(context.cacheDir, "shared").apply { mkdirs() }, "merged-${UUID.randomUUID()}.jpg")
-        out.outputStream().use { stream -> stacked.compress(Bitmap.CompressFormat.JPEG, 92, stream) }
+        try {
+          // compress reports a failed encode by returning false, not by throwing.
+          val encoded = out.outputStream().use { stream -> stacked.compress(Bitmap.CompressFormat.JPEG, 92, stream) }
+          if (!encoded) throw PdfException("Could not encode the merged image")
+        } catch (e: Exception) {
+          out.delete()
+          throw e
+        }
         Uri.fromFile(out).toString()
       } finally {
         stacked.recycle()

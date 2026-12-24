@@ -831,6 +831,7 @@ export const strings = {
     merge: 'Merge into one',
     merging: 'Merging photos…',
     mergeFailed: 'Couldn’t merge the photos. Both are still here.',
+    mergeUnread: 'Couldn’t check the photos for a payment card number, so they weren’t merged. Both are still here. Try again.',
     save: 'Save documents',
     progress: (complete: number, total: number) => `Processed ${complete} of ${total} files`,
     results: (saved: number, remaining: number) =>

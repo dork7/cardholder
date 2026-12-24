@@ -1,13 +1,18 @@
 import { frontImage, makeStore } from '../../../test/fixtures';
 import { cardTextRecognizer } from '../../analysis/recognizer';
-import { batchItem, mergeBatchPhotos, saveBatch } from '../batchImport';
+import { batchItem, mergeBatchPhotos, PhotoUnreadError, saveBatch } from '../batchImport';
 
 const mockStack = jest.fn();
 const mockDiscard = jest.fn();
 const mockWrite = jest.fn();
+const mockDecode = jest.fn();
+const mockRelease = jest.fn();
 jest.mock('../../images/pdf', () => ({ canPickPdf: true, canMergePhotos: true, stackImages: (uris: string[]) => mockStack(uris) }));
 jest.mock('../../images/capture', () => ({ discardFile: (path: string) => mockDiscard(path) }));
 jest.mock('../../analysis/readPhoto', () => ({ ...jest.requireActual('../../analysis/readPhoto'), canReadText: true }));
+jest.mock('expo-image-manipulator', () => ({
+  ImageManipulator: { manipulate: (path: string) => ({ renderAsync: () => mockDecode(path) }) },
+}));
 jest.mock('react-native-image-crop-picker', () => ({}));
 jest.mock('expo-file-system', () => ({
   Directory: class { create() {} },
@@ -31,6 +36,7 @@ const read = (text: (jpeg: string) => string) => jest.spyOn(cardTextRecognizer, 
 beforeEach(() => {
   jest.clearAllMocks();
   mockStack.mockResolvedValue('file:///cache/merged.jpg');
+  mockDecode.mockResolvedValue({ release: mockRelease });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -71,4 +77,38 @@ test('a payment number on either photo is confirmed and suppresses the text, eve
   const { saved } = await saveBatch(store, [merged], () => {}, image, undefined, confirm);
   expect(confirm.mock.calls).toEqual([[number], [number]]);
   expect(saved[0]).toMatchObject({ paymentCard: { number }, readText: null, expiresOn: null });
+});
+
+test('a merged file that is not a readable picture fails the merge and is deleted, leaving the originals', async () => {
+  read(() => 'Lease');
+  mockDecode.mockRejectedValue(new Error('Loading bitmap failed'));
+  await expect(mergeBatchPhotos(photo('one'), photo('two'))).rejects.toThrow('Loading bitmap failed');
+  expect(mockDecode).toHaveBeenCalledWith('file:///cache/merged.jpg');
+  const deleted = mockDiscard.mock.calls.map(([path]) => path);
+  expect(deleted).toContain('file:///cache/merged.jpg');
+  expect(deleted).not.toContain('file:///tmp/one.jpg');
+  expect(deleted).not.toContain('file:///tmp/two.jpg');
+});
+
+test('photos that could not be read for a payment number are not merged', async () => {
+  const second = photo('two');
+  read(() => 'Lease').mockImplementation(async (jpeg) => {
+    if (jpeg === second.cropped.jpegBase64) throw new Error('OCR failed');
+    return { lines: [] };
+  });
+  await expect(mergeBatchPhotos(photo('one'), second)).rejects.toThrow(PhotoUnreadError);
+  expect(mockStack).not.toHaveBeenCalled();
+});
+
+test('a reading that never finishes also stops the merge', async () => {
+  jest.useFakeTimers();
+  try {
+    read(() => '').mockImplementation(() => new Promise(() => {}));
+    const result = expect(mergeBatchPhotos(photo('one'), photo('two'))).rejects.toThrow(PhotoUnreadError);
+    await jest.advanceTimersByTimeAsync(60_000);
+    await result;
+    expect(mockStack).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
 });

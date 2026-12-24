@@ -12,7 +12,7 @@ import { dataUri } from '../src/hooks/useCardImage';
 import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
 import { canMergePhotos, readPdf, renderCover } from '../src/images/pdf';
 import { checkPhotoQuality } from '../src/images/photoQuality';
-import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPhotos, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
+import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPhotos, PhotoUnreadError, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
 import { importIssuesText } from '../src/share/documentImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
 import { parseTags } from '../src/cards/validate';
@@ -181,7 +181,7 @@ export default function BatchAddScreen() {
       setMergeMessage(undefined);
     } catch (e) {
       console.warn('Merging photos failed', e);
-      if (mounted.current) setMergeMessage(s.mergeFailed);
+      if (mounted.current) setMergeMessage(e instanceof PhotoUnreadError ? s.mergeUnread : s.mergeFailed);
     }
   });
   const useBothSides = () => {

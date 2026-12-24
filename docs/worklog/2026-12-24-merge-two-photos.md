@@ -9,9 +9,11 @@
 
 - **Use as front and back** moved from the bottom of the form to directly under the thumbnails, next to Merge into one, so both choices are in view as soon as two photos are picked.
 
+The merged file is checked before the two photos are deleted: Android rejects a failed JPEG encode, and the app then opens the file to make sure it is a picture. If either fails, the file is deleted and both photos stay.
+
 ## Payment numbers
 
-Merging two tall photos halves their size, which can make a small number unreadable. So both photos are read before they are merged, and a number found there is asked about at saving, as usual. Once it is saved, no other text from the picture is kept. A merged picture that carries a number does not offer Use as front and back, because that would lose the number.
+Merging two tall photos halves their size, which can make a small number unreadable. So both photos are read before they are merged, and a number found there is asked about at saving, as usual. If either photo can't be read, or reading takes too long, they are not merged and a message says why. Once it is saved, no other text from the picture is kept. A merged picture that carries a number does not offer Use as front and back, because that would lose the number.
 
 ## Emulator check
 
@@ -30,6 +32,6 @@ Android 15 with Google Play, debug build, synthetic photos.
 | Temporary merged files after saving | none left |
 | App killed with a merged picture unsaved, then opened again | the temporary file is deleted at launch |
 
-A failed merge, a PDF in the review, and a number that can only be read before merging are covered by Jest only. The iPhone code has only been checked for syntax, not built or run.
+A failed merge, an unreadable merged file, a photo that can't be read, a PDF in the review, and a number that can only be read before merging are covered by Jest only. The iPhone code has only been checked for syntax, not built or run.
 
 Screenshots are in `assets/2026-12-24-merge-two-photos/`.
