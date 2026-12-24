@@ -3,6 +3,7 @@ import { createSettings } from '../../storage/settings';
 import { decodeBackup } from '../backupFile';
 import { base64 } from '../../crypto/bytes';
 import { androidAutoBackup, androidDriveBackup, syncAutoBackup } from '../androidAutoBackup';
+import { loadAutoBackup } from '../autoBackup';
 import { Services } from '../../app/boot';
 
 var mockTask: () => Promise<number>;
@@ -105,6 +106,23 @@ test('foreground catch-up registers a missed schedule and saves a due backup', a
   mockWrites.clear();
   await syncAutoBackup(mockServices);
   expect(mockWrites.size).toBe(1);
+});
+
+// Closing the folder picker makes the app active, so a sync starts while enable() is still running (#205).
+test('a sync on return to the app while backup is being turned on leaves it on', async () => {
+  const enabling = androidAutoBackup(mockServices).enable('weekly', 'content://folder', 'long enough');
+  await Promise.all([enabling, syncAutoBackup(mockServices)]);
+  expect(await loadAutoBackup(mockServices.settings)).toMatchObject({ frequency: 'weekly', folder: 'content://folder' });
+  expect([...mockSecrets.values()]).toEqual(['long enough']);
+  expect(mockSchedule).toHaveBeenLastCalledWith('doc-keeper-auto-backup', { minimumInterval: 10080 });
+  expect(mockWrites.size).toBe(1);
+});
+
+test('a sync with backup off still clears a leftover passphrase', async () => {
+  await androidAutoBackup(mockServices).enable('weekly', 'content://folder', 'long enough');
+  await mockServices.settings.remove('autoBackup');
+  await syncAutoBackup(mockServices);
+  expect(mockSecrets.size).toBe(0);
 });
 
 test('Drive backup shares the background task, which stays while either backup is on', async () => {

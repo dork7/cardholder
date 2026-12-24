@@ -125,9 +125,10 @@ if (canAutoBackup) TaskManager.defineTask(TASK, async () => {
 // Repair a missed registration on launch, or unregister after Start fresh cleared settings.
 export async function syncAutoBackup(services: Services): Promise<void> {
   if (!canAutoBackup) return;
+  // First, so the settings are read after any setup still being saved.
+  await androidAutoBackup(services).clearIfOff();
   const config = await loadAutoBackup(services.settings);
   const drive = await loadDriveBackup(services.settings).catch(() => null);
-  if (!config) await androidAutoBackup(services).disable();
   if (!config && !drive) return;
   if (!(await TaskManager.isTaskRegisteredAsync(TASK))) await reschedule(services);
   await services.noteEditors.flushAll();
