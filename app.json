@@ -60,6 +60,7 @@
       "./plugins/withAndroidDebugDiagnostics",
       "./plugins/withProcessText",
       "./plugins/withRecentsScreenshotDisabled",
+      "./plugins/withLaunchLink",
       "react-native-quick-crypto",
       "expo-notifications",
       "expo-quick-actions",

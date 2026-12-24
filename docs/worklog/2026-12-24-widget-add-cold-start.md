@@ -1,0 +1,5 @@
+# Adding from the home screen widget when the app is closed (#215, #217)
+
+- **#215, stuck on "Saving…":** the widget's link started the app with New document as the only screen. Save and Close both go back, and there was nothing to go back to. The root layout now sets `unstable_settings.anchor` to `index`, so Expo Router puts Home under any screen a link opens at launch. This also covers the edit and document links, which had the same dead Close button.
+- **#217, Home instead of New document:** when Android has ended the app but kept it in recent apps, it reopens the activity with the intent it was first started with and passes the link to `onNewIntent` before JavaScript is running. React Native reads the starting link from the activity's intent, so the link was lost. `plugins/withLaunchLink` makes `MainActivity` keep the new intent. It is a native change, so it needs a new build.
+- **Tests:** `src/app/__tests__/deepLinkBack.test.tsx` runs the real root layout in Expo Router; `plugins/__tests__/launchLinkTransform.test.js` covers the native change.
