@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import { frontImage, image, makeCard, makeStore } from '../../../test/fixtures';
 import EditCard from '../../../app/edit/[id]';
 import { Folder } from '../types';
@@ -720,6 +720,19 @@ describe("the card's tags", () => {
     expect(isOn('Insurance')).toBe(true);
     await fireEvent.press(chip('ID'));
     expect(isOn('ID')).toBe(true);
+  });
+
+  test('the whole new tag box, buttons included, is scrolled above the keyboard', async () => {
+    const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 400, height } } });
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    await fillNewCard();
+    await fireEvent(screen.getByTestId('edit-details'), 'layout', layout(500, 400));
+    await fireEvent(screen.getByTestId('edit-tags'), 'layout', layout(200, 150));
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent(screen.getByTestId('new-tag'), 'layout', layout(120, 180));
+    // The keyboard opens: 300 pt of the form are left, and the box ends at 500 + 200 + 120 + 180.
+    await fireEvent(screen.getByTestId('edit-scroll'), 'layout', layout(0, 300));
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ y: 1000 + 16 - 300 }));
   });
 
   test('a tag typed but not added yet is saved with the document', async () => {

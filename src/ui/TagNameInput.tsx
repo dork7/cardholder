@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { LayoutChangeEvent, StyleSheet, TextInput, View } from 'react-native';
 import { resolveTag } from '../cards/tags';
 import { strings } from '../strings';
 import { Button } from './Button';
@@ -12,10 +12,11 @@ interface Props {
   onCancel: () => void;
   onChangeName?: (name: string) => void; // for a form that also takes the typed name when it is saved
   invalid?: boolean; // that form refused the name
+  onLayout?: (e: LayoutChangeEvent) => void;
 }
 
 // Typing a tag that isn't in the list. Cancel on the left, the action on the right.
-export function TagNameInput({ tags, onSubmit, onCancel, onChangeName, invalid = false }: Props) {
+export function TagNameInput({ tags, onSubmit, onCancel, onChangeName, invalid = false, onLayout }: Props) {
   const theme = useTheme();
   const inputStyle = useInputStyle();
   const [name, setName] = useState('');
@@ -28,7 +29,7 @@ export function TagNameInput({ tags, onSubmit, onCancel, onChangeName, invalid =
   };
 
   return (
-    <View style={styles.box}>
+    <View style={styles.box} onLayout={onLayout} testID="new-tag">
       <Field label={strings.edit.newTag} error={error || invalid ? strings.edit.tagNameError : undefined}>
         <TextInput
           testID="new-tag-name"

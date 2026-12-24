@@ -143,6 +143,22 @@ export default function EditCard() {
   const onPanelLayout = (panel: FormPanel) => (e: { nativeEvent: { layout: { y: number } } }) => {
     panelY.current[panel] = e.nativeEvent.layout.y;
   };
+  // The new tag box opens low in the form with the keyboard over it, so it is scrolled until its
+  // buttons show too: with only the name in view, Save looks like the way to add the tag.
+  const visible = useRef({ y: 0, height: 0 });
+  const tagsY = useRef(0);
+  const newTagBox = useRef<{ y: number; height: number } | null>(null);
+  const revealNewTag = () => {
+    if (!newTagBox.current) return;
+    const bottom = (panelY.current.details ?? 0) + tagsY.current + newTagBox.current.y + newTagBox.current.height + 16;
+    if (bottom <= visible.current.y + visible.current.height) return;
+    scroll.current?.scrollTo({ y: Math.max(0, bottom - visible.current.height), animated: !reduceMotion });
+  };
+  const closeNewTag = () => {
+    newTagBox.current = null;
+    setNewTag(null);
+    setNewTagRefused(false);
+  };
   const showFirstError = (found: SaveError[]) => {
     const first = firstErrorPanel(found);
     const y = first && panelY.current[first];
@@ -396,7 +412,7 @@ export default function EditCard() {
       }
       if (!addTag(tag)) return;
       if (!hasTag(draft, tag)) toSave = { ...draft, tags: [...draft.tags, tag] };
-      setNewTag(null);
+      closeNewTag();
     }
     writing.current = true;
     if (detectedNumber && !await askPaymentNumber(detectedNumber, !!draft.paymentCard && replacingNumber)) {
@@ -552,7 +568,12 @@ export default function EditCard() {
     <Screen>
       <KeyboardAvoid>
         <Stack.Screen options={{ title: isNew ? strings.edit.newTitle : strings.edit.editTitle }} />
-        <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="edit-scroll"
+          scrollEventThrottle={16} onScroll={(e) => { visible.current.y = e.nativeEvent.contentOffset.y; }}
+          onLayout={(e) => {
+            visible.current.height = e.nativeEvent.layout.height;
+            revealNewTag();
+          }}>
           {/* Three panels, not one per field: photos, details, expiry. */}
           <Panel style={styles.group} onLayout={onPanelLayout('photos')}>
             {isNew && !draft.front && (
@@ -650,7 +671,7 @@ export default function EditCard() {
               </LiveText>
             )}
           </Panel>
-          <Panel style={styles.group} onLayout={onPanelLayout('details')}>
+          <Panel style={styles.group} onLayout={onPanelLayout('details')} testID="edit-details">
             <SpaceField value={draft.spaceId} onChange={(spaceId) => update({ spaceId })} />
             <Field label={strings.edit.name} error={errorText('name-too-long')} hint={suggestedHint('name')}>
               <TextInput
@@ -696,7 +717,7 @@ export default function EditCard() {
                 </Field>
               </>}
             </>}
-            <Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
+            <View testID="edit-tags" onLayout={(e) => { tagsY.current = e.nativeEvent.layout.y; }}><Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
               <TagChips
                 tags={offeredTags}
                 selected={draft.tags}
@@ -719,15 +740,16 @@ export default function EditCard() {
                   }}
                   invalid={newTagRefused}
                   onSubmit={(tag) => {
-                    if (addTag(tag)) setNewTag(null);
+                    if (addTag(tag)) closeNewTag();
                   }}
-                  onCancel={() => {
-                    setNewTag(null);
-                    setNewTagRefused(false);
+                  onCancel={closeNewTag}
+                  onLayout={(e) => {
+                    newTagBox.current = e.nativeEvent.layout;
+                    revealNewTag();
                   }}
                 />
               )}
-            </Field>
+            </Field></View>
             {PEOPLE_ENABLED && <Field label={strings.people.person}>
               {namingPerson ? <View style={{ gap: 8 }}>
                 <TextInput value={personName} onChangeText={setPersonName} maxLength={PERSON_NAME_MAX_LENGTH} autoFocus autoCorrect={false} autoCapitalize="words"
