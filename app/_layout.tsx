@@ -26,6 +26,10 @@ import { useTheme } from '../src/ui/theme';
 // Before the first render, so a crash anywhere after this is recorded (src/diagnostics/).
 installDiagnostics();
 
+// A link can start the app on any screen: the home screen widget opens New document or a document.
+// Home goes underneath, so that saving, Close and Back always have a screen to return to.
+export const unstable_settings = { anchor: 'index' };
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(FONTS);
   useEffect(() => {
