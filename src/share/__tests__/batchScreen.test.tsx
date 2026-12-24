@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import BatchAddScreen from '../../../app/batch-add';
 import { images as mockImages, makeStore } from '../../../test/fixtures';
@@ -30,6 +30,7 @@ jest.mock('expo-file-system', () => ({
   File: class {
     uri: string;
     constructor(parent: unknown, name?: string) { this.uri = name ? `file:///cache/${name}` : String(parent); }
+    copy() {}
     create() {}
     write() {}
   },
@@ -42,7 +43,9 @@ const mockPick = jest.fn();
 const mockMerge = jest.fn();
 const mockDisablePrevention = jest.fn();
 const mockPreventRemove = jest.fn((_prevent: boolean) => mockDisablePrevention);
-jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
+const mockPickPhotos = jest.fn();
+const mockSuggest = jest.fn();
+jest.mock('react-native-image-crop-picker', () => ({ openPicker: () => mockPickPhotos() }));
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ space: 'travel' }),
   useRouter: () => ({ back: mockBack, replace: mockReplace }),
@@ -56,6 +59,7 @@ jest.mock('../batchImport', () => ({
   ...jest.requireActual('../batchImport'),
   pickBatchFiles: () => mockPick(),
   mergeBatchPhotos: (...items: unknown[]) => mockMerge(...items),
+  suggestBatchName: (item: unknown) => mockSuggest(item),
   batchImages: jest.fn(async (item) => ({
     ...mockImages(item.name),
     ...(item.file.mimeType === 'application/pdf' && { pdf: { pdfBase64: 'UERG', pageCount: 1, coverPage: 0 } }),
@@ -70,9 +74,75 @@ beforeEach(async () => {
   const phone = await makeStore();
   mockPhone = { ...phone, settings: createSettings(phone.db) };
   mockPick.mockResolvedValue([first, second]);
+  mockSuggest.mockResolvedValue(undefined);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
+
+// What react-native-image-crop-picker reports on Android: its cache copy, named for the moment of picking.
+const pickedPhotos = (...filenames: string[]) => mockPickPhotos.mockResolvedValueOnce(filenames.map((filename) => ({
+  path: `file:///storage/emulated/0/Android/data/app/cache/temp/${filename}`, mime: 'image/jpeg', filename,
+})));
+const pickerCopy = (offset = 0) => `${Date.now() - offset}.jpg`;
+const nameField = () => screen.getByTestId('batch-name');
+
+test('a photo library copy offers the name read off the photo, while real names are kept', async () => {
+  pickedPhotos(pickerCopy(), 'test-library.jpg', '1500000000000.jpg');
+  mockSuggest.mockResolvedValueOnce('City Library');
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.photoLibrary }));
+  expect(nameField().props.value).toBe('City Library');
+  expect(screen.getByText(strings.edit.suggested)).toBeTruthy();
+  // Only the unnamed photo is read for a name.
+  expect(mockSuggest).toHaveBeenCalledTimes(1);
+  expect(mockSuggest.mock.calls[0][0]).toMatchObject({ name: '' });
+  await fireEvent.press(screen.getByTestId('batch-item-1'));
+  expect(nameField().props.value).toBe('test-library');
+  expect(screen.queryByText(strings.edit.suggested)).toBeNull();
+  await fireEvent.press(screen.getByTestId('batch-item-2'));
+  expect(nameField().props.value).toBe('1500000000000');
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect((await mockPhone.store.list()).map(({ name }) => name).sort()).toEqual(['1500000000000', 'City Library', 'test-library']);
+});
+
+test('two library photos each get their own suggestion, and the user can edit or clear one', async () => {
+  pickedPhotos(pickerCopy(2), pickerCopy(1));
+  mockSuggest.mockResolvedValueOnce('City Library').mockResolvedValueOnce('Gym Pass');
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.photoLibrary }));
+  expect(nameField().props.value).toBe('City Library');
+  await fireEvent.changeText(nameField(), '');
+  expect(nameField().props.value).toBe('');
+  expect(screen.queryByText(strings.edit.suggested)).toBeNull();
+  await fireEvent.press(screen.getByTestId('batch-item-1'));
+  expect(nameField().props.value).toBe('Gym Pass');
+  await fireEvent.press(screen.getByTestId('batch-item-0'));
+  expect(nameField().props.value).toBe('');
+});
+
+test('a suggestion that arrives after the user typed never overwrites their name', async () => {
+  pickedPhotos(pickerCopy());
+  let finish: (name: string) => void = () => {};
+  mockSuggest.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.photoLibrary }));
+  // Blank and editable while the photo is read.
+  expect(nameField().props.value).toBe('');
+  expect(nameField().props.editable).toBe(true);
+  await fireEvent.changeText(nameField(), 'My card');
+  await act(async () => finish('City Library'));
+  expect(nameField().props.value).toBe('My card');
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect((await mockPhone.store.list()).map(({ name }) => name)).toEqual(['My card']);
+});
+
+test('Choose from Files keeps even a timestamp-shaped filename', async () => {
+  mockPick.mockResolvedValueOnce([{ ...first, fileName: pickerCopy() }]);
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(nameField().props.value).toMatch(/^\d{13}$/);
+  expect(mockSuggest).not.toHaveBeenCalled();
+});
 
 test('reviews the selection, applies shared settings, and saves an individual override', async () => {
   await render(<BatchAddScreen />);

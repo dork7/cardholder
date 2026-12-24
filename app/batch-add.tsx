@@ -12,7 +12,10 @@ import { dataUri } from '../src/hooks/useCardImage';
 import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
 import { canMergePhotos, readPdf, renderCover } from '../src/images/pdf';
 import { checkPhotoQuality } from '../src/images/photoQuality';
-import { batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPhotos, PhotoUnreadError, pickBatchFiles, pickBatchPhotos, saveBatch } from '../src/share/batchImport';
+import {
+  applyNameSuggestion, batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPhotos, PhotoUnreadError,
+  pickBatchFiles, pickBatchPhotos, saveBatch, suggestBatchName,
+} from '../src/share/batchImport';
 import { importIssuesText } from '../src/share/documentImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
 import { parseTags } from '../src/cards/validate';
@@ -139,14 +142,26 @@ export default function BatchAddScreen() {
     setSelected(index);
     pager.current?.scrollToOffset({ offset: width * index, animated });
   };
+  // Photos without a name of their own are read one at a time, while the review stays usable,
+  // and offered the name the photo's text suggests.
+  const suggestNames = (added: readonly BatchItem[]) => void (async () => {
+    for (const item of added) {
+      if (item.name) continue;
+      const name = await suggestBatchName(item);
+      if (!mounted.current) return;
+      if (name) update(item.file.path, (previous) => applyNameSuggestion(previous, name));
+    }
+  })();
   const choose = (photos = false) => run(async () => {
     const { files, failed: unavailable } = photos ? await pickBatchPhotos() : { files: await pickBatchFiles(true), failed: 0 };
     if (!own(files)) return;
+    const added = files.map((file) => batchItem(file, defaults));
     setItems((previous) => {
       const paths = new Set(previous.map((item) => item.file.path));
-      return [...previous, ...files.filter((file) => !paths.has(file.path)).map((file) => batchItem(file, defaults))];
+      return [...previous, ...added.filter((item) => !paths.has(item.file.path))];
     });
     if (unavailable) setMessage(s.unreadable(unavailable));
+    suggestNames(added);
   });
   const chooseDrive = () => run(async () => {
     try {
@@ -261,8 +276,8 @@ export default function BatchAddScreen() {
           {bothPhotos && !!mergeMessage && <LiveText style={{ color: theme.text }} testID="batch-merge-status">{mergeMessage}</LiveText>}
         </>}
         {current && <Panel style={styles.group}>
-          <Field label={s.name}>
-            <TextInput value={current.name} onChangeText={(name) => update(current.file.path, (item) => ({ ...item, name }))}
+          <Field label={s.name} hint={current.nameSuggested ? strings.edit.suggested : undefined}>
+            <TextInput value={current.name} onChangeText={(name) => update(current.file.path, (item) => ({ ...item, name, nameEdited: true, nameSuggested: false }))}
               editable={!busy} accessibilityLabel={s.name} style={inputStyle} testID="batch-name" />
           </Field>
           <BatchFields value={current} people={people} disabled={busy}

@@ -1,9 +1,9 @@
-import { fields, images, makeStore } from '../../../test/fixtures';
+import { fields, frontImage, images, makeStore } from '../../../test/fixtures';
 import { indexPdfAfterSave, readUnreadCards, rereadCard, ReadPdfPages } from '../../cards/readBackfill';
 import { cardMarkdown } from '../../cards/cardMarkdown';
 import { cardTextRecognizer } from '../../analysis/recognizer';
 import { readPhotoText } from '../../analysis/readPhoto';
-import { batchItem, saveBatch } from '../batchImport';
+import { applyNameSuggestion, batchItem, isPickerCopyName, saveBatch, suggestBatchName } from '../batchImport';
 
 jest.mock('../../analysis/readPhoto', () => ({ ...jest.requireActual('../../analysis/readPhoto'), canReadText: true }));
 jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
@@ -95,5 +95,67 @@ test('a payment number on the rendered cover suppresses even an incomplete PDF t
     expect(cardMarkdown(reopened, [])).not.toMatch(/Visa|927/);
   } finally {
     recognize.mockRestore();
+  }
+});
+
+const reads = (...texts: string[]) => jest.spyOn(cardTextRecognizer, 'recognize').mockResolvedValue({
+  lines: texts.map((text, i) => ({ text, confidence: 1, box: { x: 0, y: i * 0.1, width: 1, height: 0.1 } })),
+});
+const unnamed = () => ({ ...sample('unnamed'), name: '', cropped: frontImage('unnamed') });
+
+describe('photo picker copy names', () => {
+  const now = 1798144701828;
+  test.each([
+    [`${now}.jpg`, true],
+    [`${now - 60_000}.JPEG`, true],
+    [`${now - 23 * 60 * 60 * 1000}.png`, true],
+    // Real names, including numbers that are not the moment of picking, are kept.
+    ['City Library.jpg', false],
+    ['IMG_20261225_101500.jpg', false],
+    [`${now}`, false],
+    [`${Math.floor(now / 1000)}.jpg`, false],
+    ['1500000000000.jpg', false],
+    [`${now - 2 * 24 * 60 * 60 * 1000}.jpg`, false],
+    [`${now + 60 * 60 * 1000}.jpg`, false],
+    [`${now}1.jpg`, false],
+    [undefined, false],
+  ])('%s → %s', (fileName, expected) => {
+    expect(isPickerCopyName(fileName, now)).toBe(expected);
+  });
+});
+
+test('a suggestion fills a blank name the user has not touched and never replaces their typing', () => {
+  const blank = unnamed();
+  expect(applyNameSuggestion(blank, 'City Library')).toMatchObject({ name: 'City Library', nameSuggested: true });
+  expect(applyNameSuggestion(blank, '  ')).toBe(blank);
+  expect(applyNameSuggestion(blank, undefined)).toBe(blank);
+  const typed = { ...blank, name: 'My card', nameEdited: true };
+  expect(applyNameSuggestion(typed, 'City Library')).toBe(typed);
+  const cleared = { ...blank, nameEdited: true };
+  expect(applyNameSuggestion(cleared, 'City Library')).toBe(cleared);
+  expect(applyNameSuggestion(sample('test-library'), 'City Library').name).toBe('test-library');
+});
+
+test('suggests the name the single-photo editor reads off the photo, and none for a payment card', async () => {
+  reads('CITY LIBRARY', 'Member 4821');
+  expect(await suggestBatchName(unnamed())).toBe('City Library');
+  reads('4111 1111 1111 1111', 'CITY BANK');
+  expect(await suggestBatchName(unnamed())).toBeUndefined();
+  jest.spyOn(cardTextRecognizer, 'recognize').mockRejectedValue(new Error('OCR failed'));
+  expect(await suggestBatchName(unnamed())).toBeUndefined();
+  jest.restoreAllMocks();
+});
+
+test('saving an untouched blank name uses the name read off the photo, never over a cleared one', async () => {
+  const { store } = await makeStore();
+  reads('CITY LIBRARY');
+  try {
+    const untouched = unnamed();
+    const cleared = { ...unnamed(), file: { ...untouched.file, path: 'file:///tmp/cleared.jpg' }, nameEdited: true };
+    const typed = { ...unnamed(), file: { ...untouched.file, path: 'file:///tmp/typed.jpg' }, name: 'My card', nameEdited: true };
+    const result = await saveBatch(store, [untouched, cleared, typed], () => {}, async (item) => images(item.file.path));
+    expect(result.saved.map(({ name }) => name)).toEqual(['City Library', '', 'My card']);
+  } finally {
+    jest.restoreAllMocks();
   }
 });

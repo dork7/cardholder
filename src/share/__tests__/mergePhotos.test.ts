@@ -112,3 +112,15 @@ test('a reading that never finishes also stops the merge', async () => {
     jest.useRealTimers();
   }
 });
+
+test('two unnamed photos merge under the name read off them, unless the user cleared one', async () => {
+  read((jpeg) => (jpeg === frontImage('two').jpegBase64 ? 'CITY LIBRARY' : 'x'));
+  const blank = (name: string) => ({ ...photo(name), name: '' });
+  expect(await mergeBatchPhotos(blank('one'), blank('two'))).toMatchObject({ name: 'City Library', nameSuggested: true });
+  const typed = { ...blank('one'), name: 'Mine', nameEdited: true };
+  const kept = await mergeBatchPhotos(typed, blank('two'));
+  expect(kept).toMatchObject({ name: 'Mine', nameEdited: true });
+  expect(kept.nameSuggested).toBeUndefined();
+  const cleared = await mergeBatchPhotos({ ...blank('one'), nameEdited: true }, blank('two'));
+  expect(cleared).toMatchObject({ name: '', nameEdited: true });
+});
