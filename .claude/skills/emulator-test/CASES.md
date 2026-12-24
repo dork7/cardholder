@@ -36,6 +36,7 @@ Pickers (photo, PDF, file, folder) are system UI: drive them through `ui.mjs scr
 - A-21 — edit existing — `link edit/<id>`, change the name, `id:save-card` ("Save changes") — new name on home and detail
 - A-22 — bad ids — `link card/xyz`, `link edit/xyz`, `link note/xyz` — "This document no longer exists." / "This note is no longer available."
 - A-23 — take photo [manual] — `id:front-camera` — system camera; capture needs the emulator's virtual scene
+- A-24 — merge two photos — New document → "Multiple files" → "Choose from photo library" → two photos → `id:batch-merge` — one picture with the first photo on top, `id:batch-item-1` gone; `id:batch-save` saves one document and search finds text from both photos. With one photo, three photos or a PDF in the review the button is not there
 
 ## H — Documents tab
 Needs 3+ documents with tags, a person, one expiring within 30 days and one PDF. The list is on `id:tab-documents` (`link documents`); home is the showcase screen. Pinned documents move out of the list into `id:pinned-section`, so select them by `id:pinned-*`.
