@@ -151,7 +151,7 @@ test('a merge that fails keeps both photos and says so', async () => {
   await render(<BatchAddScreen />);
   await fireEvent.press(screen.getByTestId('batch-choose'));
   await fireEvent.press(screen.getByTestId('batch-merge'));
-  expect(screen.getByTestId('batch-status')).toHaveTextContent(strings.batchAdd.mergeFailed);
+  expect(screen.getByTestId('batch-merge-status')).toHaveTextContent(strings.batchAdd.mergeFailed);
   expect(screen.getByTestId('batch-item-1')).toBeTruthy();
 });
 

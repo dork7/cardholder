@@ -184,8 +184,10 @@ public class CardPdfModule: Module {
           promise.reject("E_PDF", "Could not encode the merged image")
           return
         }
-        let out = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-          .appendingPathComponent("merged-\(UUID().uuidString).jpg")
+        // The app empties this folder at launch, in case it was closed before the picture was saved.
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("shared", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let out = dir.appendingPathComponent("merged-\(UUID().uuidString).jpg")
         do {
           try data.write(to: out)
           promise.resolve(out.absoluteString)

@@ -62,7 +62,8 @@ export async function pickBatchPhotos() {
 
 // `work` gets a plaintext copy of the picture, deleted when it is done.
 async function withCopy<T>(jpegBase64: string, work: (uri: string) => Promise<T>): Promise<T> {
-  const dir = new Directory(Paths.cache, 'batch-edits');
+  // Emptied at launch by clearShared, in case the app is closed part-way.
+  const dir = new Directory(Paths.cache, 'shared');
   dir.create({ intermediates: true, idempotent: true });
   const copy = new File(dir, `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
   try {

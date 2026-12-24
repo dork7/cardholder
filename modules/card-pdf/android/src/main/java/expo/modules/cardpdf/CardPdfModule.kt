@@ -209,7 +209,8 @@ class CardPdfModule : Module() {
           }
           top += heights[index]
         }
-        val out = File(context.cacheDir, "merged-${UUID.randomUUID()}.jpg")
+        // The app empties this folder at launch, in case it was closed before the picture was saved.
+        val out = File(File(context.cacheDir, "shared").apply { mkdirs() }, "merged-${UUID.randomUUID()}.jpg")
         out.outputStream().use { stream -> stacked.compress(Bitmap.CompressFormat.JPEG, 92, stream) }
         Uri.fromFile(out).toString()
       } finally {

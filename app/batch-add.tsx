@@ -55,6 +55,7 @@ export default function BatchAddScreen() {
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState<string>();
+  const [mergeMessage, setMergeMessage] = useState<string>();
   const [importMessage, setImportMessage] = useState<string>();
   const [driveEnabled, setDriveEnabled] = useState(false);
   const current = items[selected];
@@ -169,7 +170,7 @@ export default function BatchAddScreen() {
   const bothPhotos = items.length === 2 && items.every((item) => fileKind(item.file) === 'photo');
   const merge = () => run(async () => {
     const [first, second] = items;
-    setMessage(s.merging);
+    setMergeMessage(s.merging);
     try {
       const merged = await mergeBatchPhotos(first, second);
       if (!own([merged.file])) return;
@@ -177,10 +178,10 @@ export default function BatchAddScreen() {
       discard(second.file.path);
       setItems([merged]);
       goTo(0, false);
-      setMessage(undefined);
+      setMergeMessage(undefined);
     } catch (e) {
       console.warn('Merging photos failed', e);
-      if (mounted.current) setMessage(s.mergeFailed);
+      if (mounted.current) setMergeMessage(s.mergeFailed);
     }
   });
   const useBothSides = () => {
@@ -243,6 +244,12 @@ export default function BatchAddScreen() {
               <Text numberOfLines={1} style={{ fontSize: TYPE.caption }}>{item.name || index + 1}</Text>
             </Pressable>)}
           </ScrollView>
+          {bothPhotos && <View style={styles.actions}>
+            {canMergePhotos && <Button variant="secondary" label={s.merge} disabled={busy} onPress={merge} testID="batch-merge" />}
+            {items.every((item) => !item.imported && !item.cropped && !item.rotation && !item.paymentNumber)
+              && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
+          </View>}
+          {bothPhotos && !!mergeMessage && <LiveText style={{ color: theme.text }} testID="batch-merge-status">{mergeMessage}</LiveText>}
         </>}
         {current && <Panel style={styles.group}>
           <Field label={s.name}>
@@ -269,9 +276,6 @@ export default function BatchAddScreen() {
         <Button label={s.photoLibrary} variant="secondary" disabled={busy} onPress={() => choose(true)} />
         {driveEnabled && <Button label={strings.documentImport.drive} variant="secondary" disabled={busy} onPress={chooseDrive} testID="batch-drive" />}
         {!!items.length && <Button variant="secondary" label={s.defaults} disabled={busy} onPress={() => setEditingDefaults(true)} />}
-        {bothPhotos && canMergePhotos && <Button variant="secondary" label={s.merge} disabled={busy} onPress={merge} testID="batch-merge" />}
-        {bothPhotos && items.every((item) => !item.imported && !item.cropped && !item.rotation && !item.paymentNumber)
-          && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
         {!!importMessage && <LiveText style={{ color: theme.text }} testID="batch-import-status">{importMessage}</LiveText>}
         {!!message && <LiveText style={{ color: theme.text }} testID="batch-status">{message}</LiveText>}
         {items.length > 0 && <Button label={s.save} disabled={busy} onPress={save} testID="batch-save" />}
