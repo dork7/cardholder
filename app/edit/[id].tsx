@@ -13,7 +13,7 @@ import { displayName } from '../../src/cards/display';
 import { deleteWithUndo } from '../../src/cards/deleteWithUndo';
 import { FrontImage, looksVertical, PdfDocument } from '../../src/cards/types';
 import { findDuplicate } from '../../src/cards/duplicates';
-import { allTags, hasTag, normalizeTags, sameTag, tagOptions } from '../../src/cards/tags';
+import { allTags, hasTag, normalizeTags, resolveTag, sameTag, tagOptions } from '../../src/cards/tags';
 import { suggestedTag } from '../../src/analysis/documentType';
 import {
   applyAnalysis,
@@ -119,7 +119,8 @@ export default function EditCard() {
   const [busy, setBusy] = useState<string | null>(null);
   const [namingPerson, setNamingPerson] = useState(false);
   const [personName, setPersonName] = useState('');
-  const [namingTag, setNamingTag] = useState(false);
+  const [newTag, setNewTag] = useState<string | null>(null); // the name being typed; null while the field is closed
+  const [newTagRefused, setNewTagRefused] = useState(false);
   const writing = useRef(false); // synchronous guard: state updates land a render too late for a fast double tap
   const photoQuality = useRef<Record<'front' | 'back', { image: string; result: Promise<PhotoProblem | null>; accepted: boolean; camera: boolean } | null>>({ front: null, back: null });
   const existingFront = useCardImage(existing ?? undefined, 'front');
@@ -134,7 +135,7 @@ export default function EditCard() {
   const errorText = (e: SaveError) => (errors.includes(e) ? strings.edit.errors[e] : undefined);
   // Closing with unsaved changes asks first; saving or deleting leaves without asking.
   const initialDraft = useRef(draft).current;
-  const leave = useConfirmDiscard(hasChanges(initialDraft, draft));
+  const leave = useConfirmDiscard(hasChanges(initialDraft, draft) || !!newTag?.trim());
   // Where each panel sits in the scroll, so a Save that fails can bring its first error into view.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const panelY = useRef<Partial<Record<FormPanel, number>>>({});
@@ -368,16 +369,41 @@ export default function EditCard() {
     setOriginal('back', null);
   };
 
+  // False when the document is already at the limit, which is said here rather than at Save.
+  const addTag = (tag: string): boolean => {
+    if (!hasTag(draft, tag)) {
+      if (draft.tags.length >= MAX_TAGS) {
+        Alert.alert(strings.tags.tooManyTitle, strings.tags.tooMany(1, MAX_TAGS));
+        return false;
+      }
+      update({ tags: [...draft.tags, tag] });
+    }
+    return true;
+  };
+
   const detectedNumber = pendingPaymentNumber(form);
   const replacingNumber = !!detectedNumber && detectedNumber !== draft.paymentCard?.number;
   const save = async () => {
     if (writing.current || reading > 0 || busy) return;
+    // A tag typed but not added yet counts as added, so Save never drops it.
+    let toSave = draft;
+    if (newTag?.trim()) {
+      const tag = resolveTag(newTag, offeredTags);
+      if (tag === null) {
+        setNewTagRefused(true);
+        showFirstError(['bad-tags']);
+        return;
+      }
+      if (!addTag(tag)) return;
+      if (!hasTag(draft, tag)) toSave = { ...draft, tags: [...draft.tags, tag] };
+      setNewTag(null);
+    }
     writing.current = true;
     if (detectedNumber && !await askPaymentNumber(detectedNumber, !!draft.paymentCard && replacingNumber)) {
       writing.current = false;
       return;
     }
-    const plan = planSave(detectedNumber ? confirmPaymentNumber(draft, detectedNumber) : draft, { existing });
+    const plan = planSave(detectedNumber ? confirmPaymentNumber(toSave, detectedNumber) : toSave, { existing });
     if (plan.kind === 'invalid') {
       writing.current = false;
       setErrors(plan.errors);
@@ -438,7 +464,7 @@ export default function EditCard() {
   };
 
   const write = async (plan: Extract<SavePlan, { kind: 'create' | 'update' }>) => {
-    setTagsAtSave(offeredTags);
+    setTagsAtSave(normalizeTags([...offeredTags, ...plan.fields.tags]));
     // The store write is the only step that can fail the save. Once it has succeeded the card exists,
     // so `saving` stays true (Save can't write it again) and the follow-ups below are best-effort.
     try {
@@ -671,33 +697,34 @@ export default function EditCard() {
               </>}
             </>}
             <Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
-              {namingTag ? (
+              <TagChips
+                tags={offeredTags}
+                selected={draft.tags}
+                onPress={(tag) => {
+                  if (!tag) return;
+                  if (hasTag(draft, tag)) update({ tags: draft.tags.filter((t) => !sameTag(t, tag)) });
+                  else addTag(tag);
+                }}
+                onAddNew={newTag === null ? () => setNewTag('') : undefined}
+                multiple
+                wrap
+              />
+              {/* Below the chips, not in their place, so the tags already picked stay in view. */}
+              {newTag !== null && (
                 <TagNameInput
                   tags={offeredTags}
+                  onChangeName={(name) => {
+                    setNewTag(name);
+                    setNewTagRefused(false);
+                  }}
+                  invalid={newTagRefused}
                   onSubmit={(tag) => {
-                    if (!hasTag(draft, tag) && draft.tags.length >= MAX_TAGS) {
-                      Alert.alert(strings.tags.tooManyTitle, strings.tags.tooMany(1, MAX_TAGS));
-                      return;
-                    }
-                    if (!hasTag(draft, tag)) update({ tags: [...draft.tags, tag] });
-                    setNamingTag(false);
+                    if (addTag(tag)) setNewTag(null);
                   }}
-                  onCancel={() => setNamingTag(false)}
-                />
-              ) : (
-                <TagChips
-                  tags={offeredTags}
-                  selected={draft.tags}
-                  onPress={(tag) => {
-                    if (!tag) return;
-                    if (hasTag(draft, tag)) return update({ tags: draft.tags.filter((t) => !sameTag(t, tag)) });
-                    // The cap is checked here, like the tag sheet does, rather than at Save.
-                    if (draft.tags.length >= MAX_TAGS) return Alert.alert(strings.tags.tooManyTitle, strings.tags.tooMany(1, MAX_TAGS));
-                    update({ tags: [...draft.tags, tag] });
+                  onCancel={() => {
+                    setNewTag(null);
+                    setNewTagRefused(false);
                   }}
-                  onAddNew={() => setNamingTag(true)}
-                  multiple
-                  wrap
                 />
               )}
             </Field>

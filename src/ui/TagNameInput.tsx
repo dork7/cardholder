@@ -10,10 +10,12 @@ interface Props {
   tags: readonly string[]; // a typed name that matches one of these picks it instead
   onSubmit: (tag: string) => void;
   onCancel: () => void;
+  onChangeName?: (name: string) => void; // for a form that also takes the typed name when it is saved
+  invalid?: boolean; // that form refused the name
 }
 
 // Typing a tag that isn't in the list. Cancel on the left, the action on the right.
-export function TagNameInput({ tags, onSubmit, onCancel }: Props) {
+export function TagNameInput({ tags, onSubmit, onCancel, onChangeName, invalid = false }: Props) {
   const theme = useTheme();
   const inputStyle = useInputStyle();
   const [name, setName] = useState('');
@@ -27,13 +29,14 @@ export function TagNameInput({ tags, onSubmit, onCancel }: Props) {
 
   return (
     <View style={styles.box}>
-      <Field label={strings.edit.newTag} error={error ? strings.edit.tagNameError : undefined}>
+      <Field label={strings.edit.newTag} error={error || invalid ? strings.edit.tagNameError : undefined}>
         <TextInput
           testID="new-tag-name"
           value={name}
           onChangeText={(v) => {
             setName(v);
             setError(false);
+            onChangeName?.(v);
           }}
           onSubmitEditing={submit}
           placeholder={strings.edit.newTagPlaceholder}

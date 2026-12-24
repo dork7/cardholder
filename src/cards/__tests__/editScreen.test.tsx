@@ -711,6 +711,53 @@ describe("the card's tags", () => {
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ['Vehicle', 'Insurance'] }), expect.anything());
   });
 
+  test('the chips stay on screen, and can be picked, while a new tag is being typed', async () => {
+    await fillNewCard();
+    await fireEvent.press(chip('Insurance'));
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    expect(screen.getByTestId('new-tag-name')).toBeTruthy();
+    expect(screen.queryByTestId('tag-add')).toBeNull();
+    expect(isOn('Insurance')).toBe(true);
+    await fireEvent.press(chip('ID'));
+    expect(isOn('ID')).toBe(true);
+  });
+
+  test('a tag typed but not added yet is saved with the document', async () => {
+    await fillNewCard();
+    await fireEvent.press(chip('ID'));
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'Boat papers');
+    expect(mockGuard.on).toBe(true);
+    await save();
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ['ID', 'Boat papers'] }), expect.anything());
+  });
+
+  test('a typed tag that is too long or one too many stops the save instead of being dropped', async () => {
+    await fillNewCard();
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'A tag name longer than twenty four');
+    await save();
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(screen.getByText(strings.edit.tagNameError)).toBeTruthy();
+    for (let i = 0; i < 8; i++) {
+      if (!screen.queryByTestId('new-tag-name')) await fireEvent.press(screen.getByTestId('tag-add'));
+      await fireEvent.changeText(screen.getByTestId('new-tag-name'), `tag ${i}`);
+      await fireEvent.press(screen.getByTestId('new-tag-submit'));
+    }
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'ninth');
+    await save();
+    expect(alert).toHaveBeenLastCalledWith(strings.tags.tooManyTitle, strings.tags.tooMany(1, 8));
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test('an open but blank new tag does not stop the save', async () => {
+    await fillNewCard();
+    await fireEvent.press(screen.getByTestId('tag-add'));
+    await save();
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: [] }), expect.anything());
+  });
+
   test('a blank name says so and adds nothing', async () => {
     await fillNewCard();
     await fireEvent.press(screen.getByTestId('tag-add'));
@@ -748,6 +795,7 @@ describe("the card's tags", () => {
     }
     expect(alert).toHaveBeenLastCalledWith(strings.tags.tooManyTitle, strings.tags.tooMany(1, 8));
     expect(screen.getByTestId('new-tag-name').props.value).toBe('tag 8');
+    await fireEvent.press(screen.getByTestId('new-tag-cancel'));
     await save();
     expect(screen.queryByText(strings.edit.errors['bad-tags'])).toBeNull();
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: Array.from({ length: 8 }, (_, i) => `tag ${i}`) }), expect.anything());
