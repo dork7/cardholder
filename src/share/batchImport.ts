@@ -26,11 +26,36 @@ export type BatchItem = BatchDefaults & {
   imported?: boolean;
   // Found on a photo before it was merged; the merged picture may be too small to show it.
   paymentNumber?: string;
+  // `name` holds what was read off the photo, not something the user typed.
+  nameSuggested?: boolean;
+  // The user typed in Document name. Nothing read off the photo replaces it, even a blank.
+  nameEdited?: boolean;
 };
 
+const clampName = (name: string) => [...name.trim()].slice(0, NAME_MAX_LENGTH).join('');
+
 export function batchItem(file: SharedFile, defaults: BatchDefaults, imported = false): BatchItem {
-  const name = (file.fileName ?? '').replace(/\.[^.]+$/, '').trim();
-  return { ...defaults, file, name: [...name].slice(0, NAME_MAX_LENGTH).join(''), rotation: 0, cropped: null, ...(imported && { imported }) };
+  const name = (file.fileName ?? '').replace(/\.[^.]+$/, '');
+  return { ...defaults, file, name: clampName(name), rotation: 0, cropped: null, ...(imported && { imported }) };
+}
+
+// On Android the photo picker copies each photo into its cache as `<System.currentTimeMillis()>.<ext>`
+// and reports that copy's name, not the photo's. Such a name is 13 digits that read as the moment
+// of picking. Any other name, including other numbers, is the photo's own and is kept.
+const PICKED_WITHIN_MS = 24 * 60 * 60 * 1000;
+export function isPickerCopyName(fileName: string | undefined, now = Date.now()): boolean {
+  const match = /^(\d{13})\.[a-z0-9]+$/i.exec(fileName ?? '');
+  if (!match) return false;
+  const picked = Number(match[1]);
+  return picked > now - PICKED_WITHIN_MS && picked <= now + 60_000;
+}
+
+// The single-photo editor's rule: a name read off the photo fills a blank Document name the user
+// has not touched, and never replaces anything they typed.
+export function applyNameSuggestion(item: BatchItem, suggestion: string | undefined): BatchItem {
+  const name = clampName(suggestion ?? '');
+  if (!name || item.name || item.nameEdited) return item;
+  return { ...item, name, nameSuggested: true };
 }
 
 export async function pickBatchFiles(multiple: boolean): Promise<SharedFile[]> {
@@ -53,10 +78,11 @@ export async function pickBatchPhotos() {
       path: photo.path, mimeType: photo.mime, fileName: photo.filename,
     }])));
     const files = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
-    // Android can supply a Unix timestamp instead of a title. Keep the extension for
-    // the cache copy above, but leave Document name blank for these library photos.
+    // The cache copy above kept the extension. A picker copy's name is not the photo's, so
+    // Document name starts blank and is suggested from the photo's text (suggestBatchName).
+    const now = Date.now();
     for (const file of files) {
-      if (/^\d{10}(?:\d{3})?(?:\.[^.]+)?$/.test(file.fileName ?? '')) delete file.fileName;
+      if (isPickerCopyName(file.fileName, now)) delete file.fileName;
     }
     return { files, failed: selected.length - files.length };
   } catch (e) {
@@ -125,6 +151,19 @@ export async function batchImages(item: BatchItem): Promise<NewCardImages> {
 const readImage = async (image: { jpegBase64: string } | null): Promise<CardAnalysis> =>
   canReadText && image ? await analyzeImage(image.jpegBase64).catch(() => ({})) : {};
 
+const suggestedName = (analyses: readonly CardAnalysis[]) =>
+  analyses.some(({ paymentCard }) => paymentCard) ? undefined : analyses.map(({ name }) => name?.value).find(Boolean);
+
+// The name the single-photo editor would suggest from this photo's text, if it has one.
+export async function suggestBatchName(item: BatchItem): Promise<string | undefined> {
+  if (!canReadText || fileKind(item.file) !== 'photo') return undefined;
+  try {
+    return suggestedName([await readImage(await batchPhoto(item))]);
+  } catch {
+    return undefined;
+  }
+}
+
 // A photo could not be read, so nobody knows whether it shows a payment number.
 export class PhotoUnreadError extends Error {
   constructor() {
@@ -168,10 +207,16 @@ export async function mergeBatchPhotos(first: BatchItem, second: BatchItem): Pro
     const key = tag.toLowerCase();
     return !!tag && !seen.has(key) && seen.add(key);
   }).join(', ');
+  // A name either photo has wins; otherwise the name read off them, unless the user cleared one.
+  const named = [first, second].find((item) => item.name);
+  const cleared = !named && (first.nameEdited || second.nameEdited);
+  const readName = named || cleared || paymentNumber ? '' : clampName(suggestedName(read) ?? '');
   return {
-    file: { path, mimeType: 'image/jpeg' }, name: first.name || second.name, tags,
+    file: { path, mimeType: 'image/jpeg' }, name: named?.name ?? readName, tags,
     personId: first.personId ?? second.personId, spaceId: first.spaceId, rotation: 0, cropped: null,
     ...(paymentNumber && { paymentNumber }),
+    ...((named ? named.nameEdited : cleared) && { nameEdited: true }),
+    ...((named ? named.nameSuggested : !!readName) && { nameSuggested: true }),
   };
 }
 
@@ -196,8 +241,10 @@ export async function saveBatch(
       const [front, back] = await Promise.all([readImage(images.front), readImage(images.back)]);
       const number = item.paymentNumber ?? (front.paymentCard ?? back.paymentCard)?.number.value;
       if (number && !await confirmNumber(number)) throw new Error('Payment number not confirmed');
+      // Saved before the suggestion arrived: use what was read now, as the review would have shown.
+      const name = item.name || (item.nameEdited || number ? '' : clampName(suggestedName([front, back]) ?? ''));
       const fields = validateCardFields({
-        name: item.name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
+        name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
         vertical: looksVertical(images.front.aspect),
         ...(number && { paymentCard: { number }, documentKey: documentKey(`PAN:${number}`) }),
         readText: !number && (front.text || back.text) ? { front: front.text ?? '', back: back.text ?? '' } : null,
