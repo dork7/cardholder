@@ -95,13 +95,20 @@ test('reviews the selection, applies shared settings, and saves an individual ov
   expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(mockBack.mock.invocationCallOrder[0]);
 });
 
-test('a batch tag that is too long says so on the field', async () => {
+test('a bad tag on another file stops the entire batch and shows only the tag error', async () => {
   await render(<BatchAddScreen />);
   await fireEvent.press(screen.getByTestId('batch-choose'));
   await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Boat, A tag name longer than twenty four');
   expect(screen.getByText(strings.edit.errors['bad-tags'])).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('batch-item-1'));
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(screen.queryByText(strings.batchAdd.failed)).toBeNull();
+  expect(screen.getByText(strings.edit.errors['bad-tags'])).toBeTruthy();
+  expect(await mockPhone.store.list()).toHaveLength(0);
   await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Boat, Travel');
   expect(screen.queryByText(strings.edit.errors['bad-tags'])).toBeNull();
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(await mockPhone.store.list()).toHaveLength(2);
 });
 
 test('changing the batch Space updates existing files and files added later', async () => {
