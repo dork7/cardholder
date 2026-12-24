@@ -53,6 +53,11 @@ export async function pickBatchPhotos() {
       path: photo.path, mimeType: photo.mime, fileName: photo.filename,
     }])));
     const files = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+    // Android can supply a Unix timestamp instead of a title. Keep the extension for
+    // the cache copy above, but leave Document name blank for these library photos.
+    for (const file of files) {
+      if (/^\d{10}(?:\d{3})?(?:\.[^.]+)?$/.test(file.fileName ?? '')) delete file.fileName;
+    }
     return { files, failed: selected.length - files.length };
   } catch (e) {
     if ((e as { code?: string }).code === 'E_PICKER_CANCELLED') return { files: [], failed: 0 };

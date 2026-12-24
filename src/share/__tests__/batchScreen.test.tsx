@@ -30,6 +30,7 @@ jest.mock('expo-file-system', () => ({
   File: class {
     uri: string;
     constructor(parent: unknown, name?: string) { this.uri = name ? `file:///cache/${name}` : String(parent); }
+    copy() {}
     create() {}
     write() {}
   },
@@ -42,7 +43,8 @@ const mockPick = jest.fn();
 const mockMerge = jest.fn();
 const mockDisablePrevention = jest.fn();
 const mockPreventRemove = jest.fn((_prevent: boolean) => mockDisablePrevention);
-jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
+const mockPickPhotos = jest.fn();
+jest.mock('react-native-image-crop-picker', () => ({ openPicker: () => mockPickPhotos() }));
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ space: 'travel' }),
   useRouter: () => ({ back: mockBack, replace: mockReplace }),
@@ -73,6 +75,29 @@ beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
+
+test('library timestamps leave the name blank while readable photo names survive', async () => {
+  mockPickPhotos.mockResolvedValueOnce(['1798144701828.jpg', '1798144701829', 'City Library.jpg'].map((filename) => ({
+    path: `file:///tmp/${filename}`, mime: 'image/jpeg', filename,
+  })));
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.photoLibrary }));
+  expect(screen.getByTestId('batch-name').props.value).toBe('');
+  await fireEvent.changeText(screen.getByTestId('batch-name'), 'My card');
+  await fireEvent.press(screen.getByTestId('batch-item-1'));
+  expect(screen.getByTestId('batch-name').props.value).toBe('');
+  await fireEvent.press(screen.getByTestId('batch-item-2'));
+  expect(screen.getByTestId('batch-name').props.value).toBe('City Library');
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect((await mockPhone.store.list()).map(({ name }) => name).sort()).toEqual(['', 'City Library', 'My card']);
+});
+
+test('Choose from Files keeps even a timestamp-shaped filename', async () => {
+  mockPick.mockResolvedValueOnce([{ ...first, fileName: '1798144701828.jpg' }]);
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(screen.getByTestId('batch-name').props.value).toBe('1798144701828');
+});
 
 test('reviews the selection, applies shared settings, and saves an individual override', async () => {
   await render(<BatchAddScreen />);
