@@ -100,6 +100,11 @@ export function createAutoBackup(deps: Dependencies) {
       }
     }),
     disable: () => exclusive(disable),
+    // Clears what a removed setup left behind. Checked inside the queue: a check made outside it can
+    // run while enable() is still saving, and would then turn the new setup off (#205).
+    clearIfOff: () => exclusive(async () => {
+      if (!(await loadAutoBackup(settings))) await disable();
+    }),
     run: () => exclusive(async () => {
       const config = await loadAutoBackup(settings);
       if (!config || now() - config.lastRun < backupInterval(config.frequency) * 60_000) return;
