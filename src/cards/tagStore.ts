@@ -3,6 +3,7 @@ import { base64, utf8 } from '../crypto/bytes';
 import { TAG_MAX_LENGTH } from '../config';
 import { queueLibraryWrite } from '../storage/libraryWrites';
 import { SqlDb } from '../storage/sqlDb';
+import { listRecentTags, recordRecentTags } from './recentTags';
 import { normalizeTags, sameTag } from './tags';
 
 const REGISTRY = 'savedTags';
@@ -45,7 +46,10 @@ export function createTagStore(db: SqlDb, aead: Aead, now: () => number) {
       await db.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', ['documentsChangedAt', String(now())]);
     });
   });
-  return { list, add, remove, replace };
+  // Saving a document records the tags added to it; filtering by a tag is recorded with markUsed.
+  const recent = () => listRecentTags(db, aead);
+  const markUsed = (tag: string) => queueLibraryWrite(db, () => recordRecentTags(db, aead, [tag]));
+  return { list, add, remove, replace, recent, markUsed };
 }
 
 export type TagStore = ReturnType<typeof createTagStore>;

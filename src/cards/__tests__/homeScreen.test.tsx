@@ -19,9 +19,10 @@ let mockCards = [
 
 let mockNotes: Note[] = [];
 let mockPeople: Person[] = [];
-let mockParams: { mode?: string } = {};
+let mockParams: { mode?: string; tag?: string } = {};
 let mockVisits: DocumentVisit[] = [];
 
+const mockMarkUsed = jest.fn((_tag: string) => Promise.resolve());
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockShareCards = jest.fn((_store: unknown, _cards: { id: string }[]) => Promise.resolve());
@@ -73,6 +74,7 @@ const mockServices = {
     restore: (id: string) => mockRestore(id),
     setPinned: (id: string, pinned: boolean) => mockSetPinned(id, pinned),
     update: (id: string, fields: { tags?: string[] }) => mockUpdate(id, fields),
+    tags: { markUsed: (tag: string) => mockMarkUsed(tag) },
     count: () => Promise.resolve(mockCards.length),
     lastChangeAt: () => Promise.resolve(1_000),
   },
@@ -120,6 +122,7 @@ beforeEach(() => {
   mockWarnIdShare = true;
   mockSetWarnIdShare.mockClear();
   mockPush.mockClear();
+  mockMarkUsed.mockClear();
   mockSettingsSet.mockClear();
   mockRemove.mockClear();
   mockRestore.mockClear();
@@ -177,6 +180,23 @@ test('only tags some card has are offered, after All', async () => {
   expect(screen.getByRole('radio', { name: strings.home.allTags }).props.accessibilityState).toMatchObject({ checked: true });
   expect(screen.getByRole('radio', { name: 'ID' })).toBeTruthy();
   expect(screen.queryByRole('radio', { name: 'Vehicle' })).toBeNull();
+});
+
+test('filtering by a tag counts as using it; All does not', async () => {
+  await render(<Home />);
+  await fireEvent.press(screen.getByTestId('tag-chip-Insurance'));
+  await fireEvent.press(screen.getByTestId('tag-chip-all'));
+  expect(mockMarkUsed.mock.calls).toEqual([['Insurance']]);
+});
+
+test('opened from a tag on Home, the list starts filtered by it and All clears it', async () => {
+  mockParams = { tag: 'insurance' };
+  await render(<Home />);
+  expect(screen.getByTestId('tag-chip-Insurance').props.accessibilityState.checked).toBe(true);
+  expect(screen.getByText('Health insurance')).toBeTruthy();
+  expect(screen.queryByText('Gym')).toBeNull();
+  await fireEvent.press(screen.getByTestId('tag-chip-all'));
+  expect(screen.getByText('Gym')).toBeTruthy();
 });
 
 test('with no tags on any card there is nothing to filter, so no filter is shown', async () => {

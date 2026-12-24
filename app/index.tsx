@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../src/app/AppProvider';
 import { displayName } from '../src/cards/display';
 import { splitPinned } from '../src/cards/listing';
+import { recentTagsInUse } from '../src/cards/recentTags';
 import { Card } from '../src/cards/types';
 import { listDocumentVisits, DocumentVisit, visitLabel } from '../src/showcase/documentVisits';
 import { ShowcaseIcon, ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
@@ -14,6 +15,7 @@ import { NOTES_ENABLED } from '../src/config';
 import { strings } from '../src/strings';
 import { formatActivityAgo } from '../src/time/dates';
 import { Button } from '../src/ui/Button';
+import { ChipRow } from '../src/ui/ChipRow';
 import { RetroIcon } from '../src/ui/RetroIcon';
 import { Screen } from '../src/ui/Surface';
 import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
@@ -37,6 +39,13 @@ export default function Home() {
     void listDocumentVisits(services.db).then((next) => { if (active) setVisits(next); }).catch(() => {});
     return () => { active = false; };
   }, [services]));
+  const [usedTags, setUsedTags] = useState<string[]>([]);
+  // Read again when the documents change too, as Undo can put a tag back while Home is showing.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    void services.store.tags.recent().then((next) => { if (active) setUsedTags(next); }).catch(() => {});
+    return () => { active = false; };
+  }, [services, cards]));
   useEffect(() => {
     if (!openImportOnReady) return;
     clearOpenImport();
@@ -48,6 +57,11 @@ export default function Home() {
     const card = byId.get(visit.id);
     return card ? [{ card, visitedAt: visit.visitedAt }] : [];
   }).slice(0, 3);
+  const recentTags = recentTagsInUse(usedTags, cards);
+  const openTag = (tag: string) => {
+    void services.store.tags.markUsed(tag).catch((e) => console.warn('Recording the tag as recent failed', e));
+    router.replace({ pathname: '/documents', params: { tag } });
+  };
   const now = Date.now();
   const notes = NOTES_ENABLED ? allNotes : [];
   const recentNotes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 2);
@@ -77,6 +91,10 @@ export default function Home() {
           <ShowcaseDocumentRow key={card.id} card={card} subtitle={visitLabel(card, visitedAt, now)} />
         )) : <EmptySection>{strings.home.recentEmpty}</EmptySection>}
       </View>
+      {recentTags.length > 0 && <View testID="recent-tags" style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
+        <ShowcaseSectionHeading title={strings.home.recentTags} />
+        <ChipRow chips={recentTags.map((tag) => ({ key: tag, label: tag, onPress: () => openTag(tag), testID: `recent-tag-${tag}` }))} />
+      </View>}
       {NOTES_ENABLED && <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
         <ShowcaseSectionHeading title="Notes" onPress={() => router.replace('/notes')} />
         {recentNotes.length ? recentNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} subtitle={`Changed ${formatActivityAgo(note.updatedAt, now)}`} />)

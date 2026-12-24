@@ -60,7 +60,7 @@ export default function Documents() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ mode?: string; search?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; search?: string; tag?: string }>();
   const mode = params.mode === 'favorites' || params.mode === 'recent' ? params.mode : 'all';
   // Null until the visits have loaded, so the list never flashes its empty message first.
   const [visits, setVisits] = useState<DocumentVisit[] | null>(null);
@@ -73,7 +73,11 @@ export default function Documents() {
   const [query, setQuery] = useState('');
   const settledQuery = useDebouncedQuery(query);
   const searchPending = query.trim() !== settledQuery.trim();
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(typeof params.tag === 'string' ? params.tag : null);
+  const chooseTag = (next: string | null) => {
+    setChosen(next);
+    if (next) void services.store.tags.markUsed(next).catch((e) => console.warn('Recording the tag as recent failed', e));
+  };
   // Only tags some card has are offered; if the chosen tag's last card goes, fall back to All.
   const present = allTags(cards);
   const tag = (chosen && present.find((t) => sameTag(t, chosen))) || null;
@@ -231,7 +235,7 @@ export default function Documents() {
           </View>
         )}
         {/* Filters sit directly under search, above whatever they filter. */}
-        {cards.length > 0 && present.length > 0 && <TagChips tags={present} selected={tag ? [tag] : []} onPress={setChosen} includeAll />}
+        {cards.length > 0 && present.length > 0 && <TagChips tags={present} selected={tag ? [tag] : []} onPress={chooseTag} includeAll />}
         {PEOPLE_ENABLED && people.length > 0 && <ChipRow accessibilityLabel={strings.people.person} testID="person-filter"
           chips={[{ key: 'all', label: strings.people.everyone, selected: personId === null, onPress: () => setChosenPerson(null) },
             ...people.map((person) => ({ key: person.id, label: person.name, selected: personId === person.id,

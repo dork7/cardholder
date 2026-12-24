@@ -9,6 +9,7 @@ import { DAY_MS, DEFAULT_REMIND_DAYS, RECENTLY_DELETED_DAYS } from '../config';
 import { parseRemindDays, toCardText } from './validate';
 import { normalizeTags, sameTag, withLegacyCategory } from './tags';
 import { createTagStore, TagStore } from './tagStore';
+import { forgetRecentTags, recordRecentTags } from './recentTags';
 import { CustomSpace, isCustomSpaceId, SpaceId, storedSpaceId } from '../spaces/spaces';
 import { createSpaceStore, currentSpaceId, importSpaces, SpaceStore } from '../spaces/spaceStore';
 import { recordDocumentVisit } from '../showcase/documentVisits';
@@ -288,6 +289,10 @@ export function createCardStore({
     return rows.length;
   };
 
+  // Only a convenience on Home, so a failure never fails the save.
+  const recordTags = (tags: readonly string[]) =>
+    recordRecentTags(db, aead, tags).catch((e) => console.warn('Recording recent tags failed', e));
+
   const ids = async () => (await db.getAllAsync<{ id: string }>('SELECT id FROM cards', [])).map((r) => r.id);
   const listPeople = async (): Promise<Person[]> => {
     const rows = await db.getAllAsync<FolderRow>('SELECT * FROM people', []);
@@ -342,6 +347,7 @@ export function createCardStore({
       await db.runAsync(INSERT_SQL, [card.id, card.pinned ? 1 : 0, card.position, card.folderId, card.personId, seal(card), t, t]);
       // A new document leads Recently visited before it is first opened.
       await recordDocumentVisit(db, id, t).catch((e) => console.warn('Recording the new document as recent failed', e));
+      await recordTags(card.tags);
       return card;
     }),
 
@@ -392,6 +398,7 @@ export function createCardStore({
         next.updatedAt,
         id,
       ]);
+      await recordTags(next.tags.filter((tag) => !current.tags.some((t) => sameTag(t, tag))));
       return next;
     }),
 
@@ -537,6 +544,7 @@ export function createCardStore({
         await db.withTransactionAsync(async () => {
           if (replace) {
             await db.runAsync('DELETE FROM document_visits', []);
+            await forgetRecentTags(db);
             await db.runAsync('DELETE FROM cards', []);
             await db.runAsync('DELETE FROM folders', []);
             await db.runAsync('DELETE FROM people', []);

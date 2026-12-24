@@ -55,13 +55,13 @@ Tags group documents and notes. A document may also belong to one person, whose 
 
 ## Speed at the counter (≤ 2 taps from an unlocked home screen)
 
-**Home** opens with My favorites, Recently visited, Notes and Spaces. Favorites shows the documents the user pinned, in pin order. Recently visited shows the three newest visits recorded on this device; adding a document counts as its first visit, so it leads the list at once. Notes previews the two latest edits. Space cards show both document and note counts.
+**Home** opens with My favorites, Recently visited, Notes and Spaces. Favorites shows the documents the user pinned, in pin order. Recently visited shows the three newest visits recorded on this device; adding a document counts as its first visit, so it leads the list at once. Recent tags offers up to three tags last added to a document or used to filter Documents, newest first; tapping one opens Documents filtered by it, and the section is hidden when no document has a recently used tag. Notes previews the two latest edits. Space cards show both document and note counts.
 
 The floating bar has **Home**, **Documents**, **Notes**, and **Spaces**. The Add button opens a choice between a document and a note. Settings remains available from the main screens. Details and editors are full-screen and omit the bottom bar.
 
 **Documents** opens as a list. Search matches names, tags and text read from photos and every PDF page after 250 ms without typing. Reference numbers can match without spaces or dashes. Tag and person filters narrow the library. The list remembers its sort and expiry filter. Long-press a document to start a bulk selection. Favorites and Recently visited link from Home into filtered document lists.
 
-**Spaces** groups documents and notes in Personal, Family, Home, or Travel. Existing entries appear in Personal until reassigned. A space is independent of tags, people, and document links. Assignments are sealed with each record and included in encrypted backups. Visit history stays on the device and is cleared when a backup replaces the library.
+**Spaces** groups documents and notes in Personal, Family, Home, or Travel. Existing entries appear in Personal until reassigned. A space is independent of tags, people, and document links. Assignments are sealed with each record and included in encrypted backups. Visit history and recent tags stay on the device and are cleared when a backup replaces the library.
 
 Tap a card → **counter view**:
 
