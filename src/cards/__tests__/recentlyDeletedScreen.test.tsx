@@ -72,6 +72,7 @@ afterEach(() => jest.restoreAllMocks());
 
 test('Settings shows how many documents are in Recently deleted and opens it', async () => {
   await render(<SettingsScreen />);
+  expect(screen.queryByTestId('appearance-toggle')).toBeNull();
   const entry = await screen.findByText(strings.recentlyDeleted.entry(2));
   await fireEvent.press(entry);
   expect(mockRouter.push).toHaveBeenCalledWith('/recently-deleted');

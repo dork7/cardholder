@@ -1,3 +1,4 @@
+import { AppearanceToggle } from '../ui/AppearanceToggle';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { strings } from '../strings';
@@ -34,7 +35,7 @@ export function ShowcaseHeader({ title, subtitle, children }: {
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
       {subtitle && <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{subtitle}</Text>}
     </View>
-    <View style={styles.controls}>{children}</View>
+    <View style={styles.controls}><AppearanceToggle />{children}</View>
   </View>;
 }
 

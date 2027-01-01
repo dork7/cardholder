@@ -26,7 +26,6 @@ import {
   useUpdateState,
 } from '../src/update/updateStore';
 import { Button } from '../src/ui/Button';
-import { AppearanceToggle } from '../src/ui/AppearanceToggle';
 import { TabBar } from '../src/ui/TabBar';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
@@ -97,12 +96,6 @@ export default function SettingsScreen() {
     <Screen style={{ paddingTop: insets.top }}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[styles.screenTitle, { color: theme.text }]} accessibilityRole="header">{strings.settings.title}</Text>
-        <Section icon="appearance" title={strings.home.appearance}>
-          <View style={styles.row}>
-            <Text style={[styles.body, styles.rowText, { color: theme.muted }]}>{strings.home.appearanceHint}</Text>
-            <AppearanceToggle />
-          </View>
-        </Section>
         <Section title={strings.tip.title}>
           <Text style={[styles.body, { color: theme.text }]}>{strings.tip.body}</Text>
           <Button variant="secondary" label={strings.tip.title}
