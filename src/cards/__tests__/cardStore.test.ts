@@ -193,6 +193,20 @@ test('reorderPinned sets the pinned order', async () => {
   expect((await store.list()).map((x) => x.id)).toEqual([c.id, a.id, b.id]);
 });
 
+test('the pinned order survives a restart and moving a document to another Space', async () => {
+  const { db, blobs, aead, store } = await makeStore();
+  const a = await store.create(fields(), images('a'));
+  const b = await store.create(fields(), images('b'));
+  const c = await store.create(fields(), images('c'));
+  for (const card of [a, b, c]) await store.setPinned(card.id, true);
+  await store.reorderPinned([c.id, a.id, b.id]);
+  await store.setSpace(a.id, 'travel');
+  const reopened = createCardStore({ db, blobs, aead, now: () => 9_000_000, newId: () => 'unused' });
+  const pinned = (await reopened.list()).filter((card) => card.pinned);
+  expect(pinned.map((card) => card.id)).toEqual([c.id, a.id, b.id]);
+  expect(pinned[1].spaceId).toBe('travel');
+});
+
 test('lastChangeAt follows the latest create or update', async () => {
   const { store } = await makeStore();
   expect(await store.lastChangeAt()).toBeNull();
