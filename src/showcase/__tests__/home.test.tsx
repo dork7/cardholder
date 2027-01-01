@@ -174,6 +174,8 @@ test('Home offers the three most recently used tags, each opening its documents'
   mockCards = [makeCard({ id: 'a', tags: ['ID', 'Travel', 'Work', 'Car & home'] })];
   mockRecentTags = ['Car & home', 'Work', 'ID', 'Travel'];
   await render(<Home />);
+  expect(screen.getAllByTestId(/^(space-carousel|recent-tags)$/).map((node) => node.props.testID))
+    .toEqual(['space-carousel', 'recent-tags']);
   const recent = within(screen.getByTestId('recent-tags'));
   expect(recent.getAllByRole('button').map((chip) => chip.props.accessibilityLabel)).toEqual(['Car & home', 'Work', 'ID']);
   await fireEvent.press(recent.getByRole('button', { name: 'Car & home' }));

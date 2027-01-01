@@ -90,10 +90,6 @@ export default function Home() {
           <ShowcaseDocumentRow key={card.id} card={card} subtitle={visitLabel(card, visitedAt, now)} />
         )) : <EmptySection>{strings.home.recentEmpty}</EmptySection>}
       </View>
-      {recentTags.length > 0 && <View testID="recent-tags" style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
-        <ShowcaseSectionHeading title={strings.home.recentTags} />
-        <ChipRow chips={recentTags.map((tag) => ({ key: tag, label: tag, onPress: () => openTag(tag), testID: `recent-tag-${tag}` }))} />
-      </View>}
       {NOTES_ENABLED && <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
         <ShowcaseSectionHeading title="Notes" onPress={() => router.replace('/notes')} />
         {recentNotes.length ? recentNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} subtitle={`Changed ${formatActivityAgo(note.updatedAt, now)}`} />)
@@ -104,6 +100,10 @@ export default function Home() {
         <SpaceCarousel cards={cards} notes={notes} onSelect={(id) => router.replace(`/spaces?space=${id}`)} />
         {cards.length === 0 && notes.length === 0 && <EmptySection>{strings.home.spacesEmpty}</EmptySection>}
       </View>
+      {recentTags.length > 0 && <View testID="recent-tags" style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
+        <ShowcaseSectionHeading title={strings.home.recentTags} />
+        <ChipRow chips={recentTags.map((tag) => ({ key: tag, label: tag, onPress: () => openTag(tag), testID: `recent-tag-${tag}` }))} />
+      </View>}
     </ScrollView>
     <UndoBar undo={undo} atTop />
     <TabBar active="home" action={{ label: strings.home.addCard, onPress: () => router.push('/edit/new'), testID: 'showcase-add-button' }} />

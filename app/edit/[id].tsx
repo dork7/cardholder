@@ -673,6 +673,39 @@ export default function EditCard() {
           </Panel>
           <Panel style={styles.group} onLayout={onPanelLayout('details')} testID="edit-details">
             <SpaceField value={draft.spaceId} onChange={(spaceId) => update({ spaceId })} />
+            <View testID="edit-tags" onLayout={(e) => { tagsY.current = e.nativeEvent.layout.y; }}><Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
+              <TagChips
+                tags={offeredTags}
+                selected={draft.tags}
+                onPress={(tag) => {
+                  if (!tag) return;
+                  if (hasTag(draft, tag)) update({ tags: draft.tags.filter((t) => !sameTag(t, tag)) });
+                  else addTag(tag);
+                }}
+                onAddNew={newTag === null ? () => setNewTag('') : undefined}
+                multiple
+                wrap
+              />
+              {/* Below the chips, not in their place, so the tags already picked stay in view. */}
+              {newTag !== null && (
+                <TagNameInput
+                  tags={offeredTags}
+                  onChangeName={(name) => {
+                    setNewTag(name);
+                    setNewTagRefused(false);
+                  }}
+                  invalid={newTagRefused}
+                  onSubmit={(tag) => {
+                    if (addTag(tag)) closeNewTag();
+                  }}
+                  onCancel={closeNewTag}
+                  onLayout={(e) => {
+                    newTagBox.current = e.nativeEvent.layout;
+                    revealNewTag();
+                  }}
+                />
+              )}
+            </Field></View>
             <Field label={strings.edit.name} error={errorText('name-too-long')} hint={suggestedHint('name')}>
               <TextInput
                 testID="card-name"
@@ -717,39 +750,6 @@ export default function EditCard() {
                 </Field>
               </>}
             </>}
-            <View testID="edit-tags" onLayout={(e) => { tagsY.current = e.nativeEvent.layout.y; }}><Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
-              <TagChips
-                tags={offeredTags}
-                selected={draft.tags}
-                onPress={(tag) => {
-                  if (!tag) return;
-                  if (hasTag(draft, tag)) update({ tags: draft.tags.filter((t) => !sameTag(t, tag)) });
-                  else addTag(tag);
-                }}
-                onAddNew={newTag === null ? () => setNewTag('') : undefined}
-                multiple
-                wrap
-              />
-              {/* Below the chips, not in their place, so the tags already picked stay in view. */}
-              {newTag !== null && (
-                <TagNameInput
-                  tags={offeredTags}
-                  onChangeName={(name) => {
-                    setNewTag(name);
-                    setNewTagRefused(false);
-                  }}
-                  invalid={newTagRefused}
-                  onSubmit={(tag) => {
-                    if (addTag(tag)) closeNewTag();
-                  }}
-                  onCancel={closeNewTag}
-                  onLayout={(e) => {
-                    newTagBox.current = e.nativeEvent.layout;
-                    revealNewTag();
-                  }}
-                />
-              )}
-            </Field></View>
             {PEOPLE_ENABLED && <Field label={strings.people.person}>
               {namingPerson ? <View style={{ gap: 8 }}>
                 <TextInput value={personName} onChangeText={setPersonName} maxLength={PERSON_NAME_MAX_LENGTH} autoFocus autoCorrect={false} autoCapitalize="words"
