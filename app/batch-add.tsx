@@ -248,7 +248,7 @@ export default function BatchAddScreen() {
   return <Screen>
     <KeyboardAvoid>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <SpaceField value={defaults.spaceId} onChange={chooseSpace} />
+        {items.length < 2 && <SpaceField value={defaults.spaceId} onChange={chooseSpace} />}
         {!!items.length && <>
           <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{s.review}</Text>
           <Text style={{ color: theme.muted }}>{s.position(selected + 1, items.length)}</Text>
@@ -280,7 +280,7 @@ export default function BatchAddScreen() {
             <TextInput value={current.name} onChangeText={(name) => update(current.file.path, (item) => ({ ...item, name, nameEdited: true, nameSuggested: false }))}
               editable={!busy} accessibilityLabel={s.name} style={inputStyle} testID="batch-name" />
           </Field>
-          <BatchFields value={current} people={people} disabled={busy}
+          <BatchFields value={current} onSpaceChange={items.length >= 2 ? chooseSpace : undefined} people={people} disabled={busy}
             onChange={(values) => update(current.file.path, (item) => ({ ...item, ...values }))} />
           {failed.has(current.file.path) && <LiveText style={{ color: theme.danger }}>{s.failed}</LiveText>}
           <View style={styles.actions}>
@@ -327,7 +327,8 @@ function DefaultsSheet({ defaults, people, close, apply }: {
   </BottomSheet>;
 }
 
-function BatchFields({ value, onChange, people, disabled }: {
+function BatchFields({ value, onChange, people, disabled, onSpaceChange }: {
+  onSpaceChange?: (id: NonNullable<BatchDefaults['spaceId']>) => void;
   value: BatchDefaults;
   onChange(values: BatchDefaults): void;
   people: readonly { id: string; name: string }[];
@@ -340,6 +341,7 @@ function BatchFields({ value, onChange, people, disabled }: {
       <TextInput value={value.tags} onChangeText={(tags) => onChange({ tags, personId: value.personId, spaceId: value.spaceId })}
         editable={!disabled} accessibilityLabel={strings.tagsScreen.title} style={inputStyle} testID="batch-tags" />
     </Field>
+    {onSpaceChange && <SpaceField value={value.spaceId} onChange={onSpaceChange} />}
     {!disabled && <>
       {PEOPLE_ENABLED && <Field label={strings.people.person}>
         <ChipRow accessibilityLabel={strings.people.person} chips={[{ id: 'none', name: strings.people.none }, ...people].map(({ id, name }) => {
