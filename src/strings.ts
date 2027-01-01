@@ -52,6 +52,7 @@ export const strings = {
       emptyRecentlyDeleted: { title: "Couldn't empty Recently deleted", body: 'Some documents may still be there. Try again.' },
       pin: { title: "Couldn't pin the document", body: 'Try pinning it again.' },
       unpin: { title: "Couldn't unpin the document", body: 'Try unpinning it again.' },
+      reorderPins: { title: "Couldn't move the pinned document", body: 'Its place is unchanged. Try moving it again.' },
       tags: { title: "Couldn't save the tags", body: 'Try adding or removing the tag again.' },
       blur: { title: "Couldn't change the blur", body: 'Try again, or change it in Edit.' },
       reread: { title: "Couldn't read the text again", body: 'Check the photos are sharp and well lit, then try again.' },
@@ -187,6 +188,15 @@ export const strings = {
     sortRecent: 'Recently visited', // the fixed order of the Recently visited list
     showAll: 'Show all documents',
     favoritesEmpty: 'Pin a document to keep it here.',
+    quickAccess: {
+      title: 'My favorites',
+      viewPinned: 'View pinned documents',
+      viewAll: (n: number) => `View all ${n}`,
+      viewAllLabel: (n: number) => `View all ${n} pinned documents`,
+      moveEarlier: 'Move earlier',
+      moveLater: 'Move later',
+      reorderHint: 'Touch and hold, then drag to change the order.',
+    },
     recentTags: 'Recent tags',
     recentEmpty: 'Add or open a document to see it here.',
     notesEmpty: 'Write a note to keep it close.',

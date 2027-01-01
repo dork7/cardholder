@@ -1,15 +1,21 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Dimensions, StyleSheet } from 'react-native';
+import '../../../test/setupGestures';
+import { act, fireEvent, render as renderScreen, screen, waitFor, within } from '@testing-library/react-native';
+import { Alert, StyleSheet } from 'react-native';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import Home from '../../../app/index';
 import { makeCard } from '../../../test/fixtures';
 import { createUndo } from '../../app/undo';
 import { Card } from '../../cards/types';
 import { Note } from '../../notes/noteStore';
 import { strings } from '../../strings';
+import { palettes } from '../../ui/theme';
 import { DocumentVisit } from '../documentVisits';
 
 // These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
 jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
+
+const render = (element: React.ReactElement) => renderScreen(element, { wrapper: GestureHandlerRootView });
 
 const mockSetAppearance = jest.fn(async () => {});
 let mockCards: Card[];
@@ -20,13 +26,16 @@ let mockOpenImport = false;
 const mockClearOpenImport = jest.fn(() => { mockOpenImport = false; });
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
-const mockSetPinned = jest.fn(() => Promise.resolve());
+const mockSetPinned = jest.fn((_id: string, _pinned: boolean) => Promise.resolve());
+const mockReorderPinned = jest.fn((_ids: string[]) => Promise.resolve());
+let mockScheme: 'light' | 'dark' = 'light';
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => mockScheme }));
 const mockMarkUsed = jest.fn((_tag: string) => Promise.resolve());
 const mockRefresh = jest.fn(() => Promise.resolve());
 const mockUndo = createUndo();
 const mockServices = {
   db: { getAllAsync: () => Promise.resolve(mockVisits) },
-  store: { setPinned: mockSetPinned, tags: { recent: () => Promise.resolve(mockRecentTags), markUsed: mockMarkUsed } },
+  store: { setPinned: mockSetPinned, reorderPinned: mockReorderPinned, tags: { recent: () => Promise.resolve(mockRecentTags), markUsed: mockMarkUsed } },
 };
 
 jest.mock('expo-router', () => {
@@ -49,37 +58,90 @@ beforeEach(() => {
   mockVisits = [];
   mockRecentTags = [];
   mockOpenImport = false;
+  mockScheme = 'light';
 });
 afterEach(() => jest.restoreAllMocks());
 
-test('favorites use pinned thumbnails and track the selected page across a wide viewport', async () => {
-  const window = Dimensions.get('window');
-  jest.spyOn(Dimensions, 'get').mockReturnValue({ ...window, width: 1000 });
+const layoutGrid = async (width = 320) => {
+  await fireEvent(screen.getByTestId('quick-access-grid'), 'layout', { nativeEvent: { layout: { width, height: 400, x: 0, y: 0 } } });
+};
+
+test.each(['light', 'dark'] as const)('Quick access shows the first four pins in their saved order, across Spaces (%s)', async (scheme) => {
+  mockScheme = scheme;
   mockCards = [
-    makeCard({ id: 'passport', name: 'Passport', pinned: true, blurPreview: true }),
-    makeCard({ id: 'insurance', name: 'Insurance', pinned: true }),
     makeCard({ id: 'gym', name: 'Gym' }),
+    makeCard({ id: 'e', name: 'Echo', pinned: true, position: 4 }),
+    makeCard({ id: 'passport', name: 'Passport', pinned: true, position: 0, blurPreview: true, spaceId: 'travel' }),
+    makeCard({ id: 'c', name: 'Charlie', pinned: true, position: 2, spaceId: 'family' }),
+    makeCard({ id: 'b', name: 'Bravo', pinned: true, position: 1 }),
+    makeCard({ id: 'd', name: 'Delta', pinned: true, position: 3, spaceId: 'home' }),
   ];
   await render(<Home />);
-  expect(screen.getAllByRole('button', { name: strings.home.addCard })).toHaveLength(1);
-
+  await layoutGrid();
   const favorites = within(screen.getByTestId('showcase-favorites'));
-  expect(favorites.queryByRole('button', { name: 'Gym' })).toBeNull();
+  expect(StyleSheet.flatten(screen.getByTestId('quick-access-passport').props.style).backgroundColor).toBe(palettes[scheme].surface);
+  expect(favorites.getAllByTestId(/^quick-access-(?!grid|view)/).map((tile) => tile.props.accessibilityLabel))
+    .toEqual(['Passport', 'Bravo', 'Charlie', 'Delta']);
+  expect(favorites.getByText('Travel space')).toBeTruthy();
   const passport = favorites.getByRole('button', { name: 'Passport' });
   expect(within(passport).getByTestId('card-picture').props.blurRadius).toBeGreaterThan(0);
   await fireEvent.press(passport);
   expect(mockPush).toHaveBeenCalledWith('/card/passport');
 
-  const carousel = favorites.getByTestId('favorites-carousel');
-  const interval = carousel.props.snapToInterval;
-  const cardWidth = StyleSheet.flatten(passport.props.style).width;
-  const { paddingStart, paddingEnd } = StyleSheet.flatten(carousel.props.contentContainerStyle);
-  // The final card has a full snap interval and the same left inset on a tablet.
-  expect(paddingStart + cardWidth + paddingEnd).toBe(568);
-  await fireEvent.scroll(carousel, { nativeEvent: { contentOffset: { x: interval, y: 0 } } });
-  expect(favorites.getByRole('button', { name: 'Show favorite 2' }).props.accessibilityState.selected).toBe(true);
-  await fireEvent.press(favorites.getByRole('button', { name: 'Show favorite 1' }));
-  expect(favorites.getByRole('button', { name: 'Show favorite 1' }).props.accessibilityState.selected).toBe(true);
+  await fireEvent.press(favorites.getByRole('button', { name: strings.home.quickAccess.viewAllLabel(5) }));
+  expect(mockReplace).toHaveBeenLastCalledWith('/documents?mode=favorites');
+});
+
+test('View all is only offered when more than four documents are pinned', async () => {
+  mockCards = ['a', 'b', 'c', 'd'].map((id, position) => makeCard({ id, name: id.toUpperCase(), pinned: true, position }));
+  await render(<Home />);
+  await layoutGrid();
+  expect(screen.getAllByTestId(/^quick-access-[a-d]$/)).toHaveLength(4);
+  expect(screen.queryByTestId('quick-access-view-all')).toBeNull();
+});
+
+test('dragging a tile to another slot saves the new order', async () => {
+  mockCards = ['a', 'b', 'c', 'd', 'e'].map((id, position) => makeCard({ id, name: id.toUpperCase(), pinned: true, position }));
+  await render(<Home />);
+  await layoutGrid(320);
+  await fireEvent(screen.getByTestId('quick-access-a'), 'layout', { nativeEvent: { layout: { width: 154, height: 150, x: 0, y: 0 } } });
+  // From the first slot, one column across and one row down: the last tile on Home.
+  await act(() => fireGestureHandler(getByGestureTestId('quick-access-drag-a'), [
+    { state: State.BEGAN, translationX: 0, translationY: 0 },
+    { state: State.ACTIVE, translationX: 80, translationY: 90 },
+    { state: State.END, translationX: 166, translationY: 162 },
+  ]));
+  await waitFor(() => expect(mockReorderPinned).toHaveBeenCalledWith(['b', 'c', 'd', 'a', 'e']));
+  expect(mockRefresh).toHaveBeenCalled();
+  expect(screen.getAllByTestId(/^quick-access-[a-e]$/).map((tile) => tile.props.accessibilityLabel)).toEqual(['B', 'C', 'D', 'A']);
+});
+
+test('a screen reader can move a pin earlier or later, or unpin it, without dragging', async () => {
+  mockCards = ['a', 'b', 'c', 'd', 'e'].map((id, position) => makeCard({ id, name: id.toUpperCase(), pinned: true, position }));
+  await render(<Home />);
+  await layoutGrid();
+  const first = screen.getByTestId('quick-access-a');
+  expect(first.props.accessibilityActions.map((a: { label: string }) => a.label)).toEqual([strings.home.quickAccess.moveLater, strings.card.unpin]);
+  const fourth = screen.getByTestId('quick-access-d');
+  expect(fourth.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['moveEarlier', 'moveLater', 'unpin']);
+  await fireEvent(fourth, 'accessibilityAction', { nativeEvent: { actionName: 'moveLater' } });
+  // The fifth pin, behind View all, comes forward onto Home.
+  expect(mockReorderPinned).toHaveBeenLastCalledWith(['a', 'b', 'c', 'e', 'd']);
+  await fireEvent(screen.getByTestId('quick-access-b'), 'accessibilityAction', { nativeEvent: { actionName: 'moveEarlier' } });
+  expect(mockReorderPinned).toHaveBeenLastCalledWith(['b', 'a', 'c', 'e', 'd']);
+  await fireEvent(screen.getByTestId('quick-access-c'), 'accessibilityAction', { nativeEvent: { actionName: 'unpin' } });
+  expect(mockSetPinned).toHaveBeenCalledWith('c', false);
+});
+
+test('a failed reorder puts the tiles back and says so', async () => {
+  mockReorderPinned.mockRejectedValueOnce(new Error('disk'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockCards = ['a', 'b'].map((id, position) => makeCard({ id, name: id.toUpperCase(), pinned: true, position }));
+  await render(<Home />);
+  await layoutGrid();
+  await fireEvent(screen.getByTestId('quick-access-a'), 'accessibilityAction', { nativeEvent: { actionName: 'moveLater' } });
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(strings.errors.actions.reorderPins.title, strings.errors.actions.reorderPins.body));
+  expect(screen.getAllByTestId(/^quick-access-[ab]$/).map((tile) => tile.props.accessibilityLabel)).toEqual(['A', 'B']);
 });
 
 test('PDF artwork stays upright and fits its preview slot', async () => {
