@@ -8,6 +8,12 @@ import { palettes } from '../../ui/theme';
 import { SpaceField } from '../SpaceField';
 import { CustomSpace, SpaceId } from '../spaces';
 
+let mockScheme: 'light' | 'dark' = 'light';
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: () => mockScheme,
+}));
+
 let mockPhone: Awaited<ReturnType<typeof makeStore>>;
 let mockSpaces: CustomSpace[];
 let mockRoute: SpaceId | undefined;
@@ -36,6 +42,7 @@ jest.mock('../../app/AppProvider', () => ({
 }));
 
 beforeEach(async () => {
+  mockScheme = 'light';
   mockPhone = await makeStore();
   mockSpaces = [];
   mockCards = [];
@@ -96,7 +103,8 @@ test('deleting documents with a Space requires a second confirmation', async () 
   expect(await mockPhone.store.listRecentlyDeleted()).toEqual(expect.arrayContaining([expect.objectContaining({ id: card.id, spaceId: 'personal' })]));
 });
 
-test('the Space picker shows names without checkbox-like squares and fills the chosen Space with its color', async () => {
+test.each(['light', 'dark'] as const)('Space buttons use only text and a selected fill in %s mode', async (scheme) => {
+  mockScheme = scheme;
   await render(<SpaceField value="family" onChange={jest.fn()} />);
   const family = screen.getByRole('radio', { name: 'Family' });
   const travel = screen.getByRole('radio', { name: 'Travel' });
@@ -105,8 +113,11 @@ test('the Space picker shows names without checkbox-like squares and fills the c
     expect(within(chip).getByText(chip.props.accessibilityLabel)).toBeTruthy();
   }
   expect(family).toBeChecked();
-  expect(family).toHaveStyle({ backgroundColor: palettes.light.showcase.spaces.family });
+  expect(family).toHaveStyle({ backgroundColor: palettes[scheme].showcase.spaces.family });
   expect(travel).not.toBeChecked();
+  expect(travel).toHaveStyle({ backgroundColor: palettes[scheme].glass });
+  expect(family).toHaveStyle({ borderColor: palettes[scheme].accent });
+  expect(travel).toHaveStyle({ borderColor: palettes[scheme].border });
 });
 
 test('a new Space created in a picker is selected in that form', async () => {
