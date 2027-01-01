@@ -1,6 +1,6 @@
 import { UNDO_MS } from '../../app/undo';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert, AlertButton } from 'react-native';
+import { Alert, AlertButton, Dimensions } from 'react-native';
 import { makeCard } from '../../../test/fixtures';
 import { Note } from '../../notes/noteStore';
 import { Folder, Person } from '../types';
@@ -933,6 +933,24 @@ describe('Undo bar', () => {
   test('nothing removed, no Undo bar', async () => {
     await render(<Home />);
     expect(screen.queryByTestId('undo-bar')).toBeNull();
+  });
+
+  test('a narrow screen lets long deletion messages wrap beside Undo', async () => {
+    const window = Dimensions.get('window');
+    const dimensions = jest.spyOn(Dimensions, 'get').mockReturnValue({ ...window, width: 320 });
+    try {
+      const message = 'Deleted Family travel insurance certificate and renewal paperwork';
+      const undo = jest.fn(async () => {});
+      await render(<Home />);
+      await act(() => mockUndo.offer({ message, undo }));
+      const bar = within(screen.getByTestId('undo-bar'));
+      expect(bar.getByText(message).props.numberOfLines).toBeUndefined();
+      expect(bar.getByText(message)).toHaveStyle({ flex: 1 });
+      await fireEvent.press(bar.getByRole('button', { name: strings.undo.undo }));
+      expect(undo).toHaveBeenCalledTimes(1);
+    } finally {
+      dimensions.mockRestore();
+    }
   });
 
   test('says what was deleted, is announced, and its labelled Undo button puts it back', async () => {
