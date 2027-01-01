@@ -10,6 +10,19 @@ import { PhotoUnreadError } from '../batchImport';
 import { takePendingShared } from '../sharedIn';
 
 let mockPhone: Awaited<ReturnType<typeof makeStore>> & { settings: ReturnType<typeof createSettings> };
+const mockPages = new Map<string, string>();
+const mockWritePdf = jest.fn();
+const mockReadPdf = jest.fn();
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: { manipulate: (uri: string) => ({ rotate: () => ({ renderAsync: async () => ({
+    width: 100, height: 100, release() {},
+    saveAsync: async () => ({ uri, width: 100, height: 100, base64: Buffer.from(uri).toString('base64') }),
+  }) }) }) },
+}));
+jest.mock('../../images/capture', () => ({
+  ...jest.requireActual('../../images/capture'), makeThumbnail: async () => 'thumb',
+}));
 const mockNativePicker = jest.fn();
 const mockFileInfo = jest.fn();
 const mockDownload = jest.fn();
@@ -32,7 +45,7 @@ jest.mock('expo-file-system', () => ({
     constructor(parent: unknown, name?: string) { this.uri = name ? `file:///cache/${name}` : String(parent); }
     copy() {}
     create() {}
-    write() {}
+    write(bytes: Uint8Array) { mockPages.set(this.uri, Buffer.from(bytes).toString()); }
   },
   Paths: { cache: {} },
 }));
@@ -55,7 +68,10 @@ jest.mock('expo-router', () => ({
 jest.mock('../../app/AppProvider', () => ({
   useApp: () => ({ cards: [], savedTags: ['Rail'], services: mockPhone, unlocked: false, refresh: mockRefresh }),
 }));
-jest.mock('../../images/pdf', () => ({ ...jest.requireActual('../../images/pdf'), canMergePhotos: true }));
+jest.mock('../../images/pdf', () => ({ ...jest.requireActual('../../images/pdf'), canMergePhotos: true, canPickPdf: true,
+  imagesToPdf: (pages: string[]) => mockWritePdf(pages.map((uri) => mockPages.get(uri))),
+  readPdf: async (uri: string) => mockReadPdf(uri),
+}));
 jest.mock('../batchImport', () => ({
   ...jest.requireActual('../batchImport'),
   pickBatchFiles: () => mockPick(),
@@ -63,7 +79,7 @@ jest.mock('../batchImport', () => ({
   suggestBatchName: (item: unknown) => mockSuggest(item),
   batchImages: jest.fn(async (item) => ({
     ...mockImages(item.name),
-    ...(item.file.mimeType === 'application/pdf' && { pdf: { pdfBase64: 'UERG', pageCount: 1, coverPage: 0 } }),
+    ...(item.file.mimeType === 'application/pdf' && { pdf: { pdfBase64: 'UERG', pageCount: mockReadPdf(item.file.path)?.pageCount ?? 1, coverPage: 0 } }),
   })),
 }));
 
@@ -73,6 +89,8 @@ const second = { path: 'file:///tmp/second.jpg', fileName: 'second.jpg', mimeTyp
 beforeEach(async () => {
   mockSpace = 'travel';
   jest.clearAllMocks();
+  mockReadPdf.mockReset();
+  mockPages.clear();
   const phone = await makeStore();
   mockPhone = { ...phone, settings: createSettings(phone.db) };
   mockPick.mockResolvedValue([first, second]);
@@ -272,6 +290,32 @@ test('exactly two photos can be merged into one, which stays in the review and i
   expect(screen.queryByTestId('batch-merge')).toBeNull();
   await fireEvent.press(screen.getByTestId('batch-save'));
   expect((await mockPhone.store.list()).map(({ name }) => name)).toEqual(['first and second']);
+});
+
+test.each([2, 3])('merges %i photos in selection order and saves a single PDF', async (count) => {
+  const files = [third, first, second].slice(0, count);
+  mockPick.mockResolvedValueOnce(files);
+  mockWritePdf.mockResolvedValue('file:///cache/pages.pdf');
+  mockReadPdf.mockReturnValue({ pageCount: count });
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.mergePdf }));
+  expect(mockWritePdf).toHaveBeenCalledWith(files.map((file) => file.path));
+  expect(screen.queryByTestId('batch-item-1')).toBeNull();
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(await mockPhone.store.list()).toMatchObject([{ name: 'third', pdf: { pageCount: count }, spaceId: 'travel' }]);
+});
+
+test('an incomplete PDF leaves the originals available for separate saves', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockWritePdf.mockResolvedValue('file:///cache/incomplete.pdf');
+  mockReadPdf.mockReturnValue({ pageCount: 1 });
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-merge-pdf'));
+  expect(screen.getByText(strings.batchAdd.mergePdfFailed)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(await mockPhone.store.list()).toHaveLength(2);
 });
 
 test('a merge that fails keeps both photos and says so', async () => {
