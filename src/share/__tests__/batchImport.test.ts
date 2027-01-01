@@ -3,7 +3,7 @@ import { indexPdfAfterSave, readUnreadCards, rereadCard, ReadPdfPages } from '..
 import { cardMarkdown } from '../../cards/cardMarkdown';
 import { cardTextRecognizer } from '../../analysis/recognizer';
 import { readPhotoText } from '../../analysis/readPhoto';
-import { applyNameSuggestion, batchItem, isPickerCopyName, saveBatch, suggestBatchName } from '../batchImport';
+import { applyNameSuggestion, batchItem, isPickerCopyName, saveBatch, reviewPhoto, applyReview } from '../batchImport';
 
 jest.mock('../../analysis/readPhoto', () => ({ ...jest.requireActual('../../analysis/readPhoto'), canReadText: true }));
 jest.mock('react-native-image-crop-picker', () => ({ openPicker: jest.fn() }));
@@ -138,11 +138,11 @@ test('a suggestion fills a blank name the user has not touched and never replace
 
 test('suggests the name the single-photo editor reads off the photo, and none for a payment card', async () => {
   reads('CITY LIBRARY', 'Member 4821');
-  expect(await suggestBatchName(unnamed())).toBe('City Library');
+  expect((await reviewPhoto(unnamed())).name?.value).toBe('City Library');
   reads('4111 1111 1111 1111', 'CITY BANK');
-  expect(await suggestBatchName(unnamed())).toBeUndefined();
+  expect((await reviewPhoto(unnamed())).name?.value).toBeUndefined();
   jest.spyOn(cardTextRecognizer, 'recognize').mockRejectedValue(new Error('OCR failed'));
-  expect(await suggestBatchName(unnamed())).toBeUndefined();
+  expect((await reviewPhoto(unnamed())).name?.value).toBeUndefined();
   jest.restoreAllMocks();
 });
 
@@ -158,4 +158,36 @@ test('saving an untouched blank name uses the name read off the photo, never ove
   } finally {
     jest.restoreAllMocks();
   }
+});
+
+test('batch expiry, tags and document identity survive saving, including explicit clears', async () => {
+  const { store } = await makeStore();
+  const analysis = { expiresOn: { value: '2032-12-25', confidence: 1 }, documentType: { value: 'Travel', confidence: 1 },
+    documentKey: 'a'.repeat(64) };
+  const draft = applyReview(sample('Pass'), analysis, []);
+  const cleared = applyReview({ ...sample('Other'), tagsEdited: true, expiresOn: null }, { ...analysis, documentKey: undefined }, []);
+  const { saved } = await saveBatch(store, [draft, cleared], jest.fn(), async (item) => images(item.name));
+  expect(saved[0]).toMatchObject({ expiresOn: '2032-12-25', tags: ['Travel'], documentKey: analysis.documentKey });
+  expect(saved[1]).toMatchObject({ expiresOn: null, tags: [] });
+});
+
+test('a matching reverse waits for a choice, then attaches without replacing the front', async () => {
+  const { store } = await makeStore();
+  const front = await store.create(fields({ name: 'Sample National ID', readText: { front: 'Alpha', back: '' } }), images('front'));
+  const back = sample('Sample National Id– Back');
+  const read = async () => images('reverse');
+  const first = await saveBatch(store, [back], jest.fn(), read);
+  expect(first.conflicts.get(back.file.path)?.id).toBe(front.id);
+  const attached = await saveBatch(store, [{ ...back, decision: { id: front.id, action: 'back' } }], jest.fn(), read);
+  expect(attached.saved[0]).toMatchObject({ id: front.id, hasBack: true, readText: { front: 'Alpha' } });
+  expect(await store.count()).toBe(1);
+  const kept = await saveBatch(store, [{ ...back, decision: { id: front.id, action: 'keep' } }], jest.fn(), read);
+  expect(kept.saved[0].id).not.toBe(front.id);
+});
+
+test('a second matching item in the same batch stays in review', async () => {
+  const { store } = await makeStore();
+  const result = await saveBatch(store, [sample('Library'), sample('Library - Back')], jest.fn(), async (item) => images(item.name));
+  expect(result.conflicts.size).toBe(1);
+  expect(await store.count()).toBe(1);
 });

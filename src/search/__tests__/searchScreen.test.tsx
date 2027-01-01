@@ -62,3 +62,17 @@ test.each(['light', 'dark'] as const)('each result shows a small preview, or a p
   await fireEvent.press(screen.getByText('Travel passport'));
   expect(mockPush).toHaveBeenLastCalledWith('/card/pinned');
 });
+
+test('a content match shows only the read text, with the matched word emphasised at the same size', async () => {
+  await render(<LibrarySearch />);
+  await fireEvent.changeText(screen.getByTestId('library-search-input'), 'coverage');
+  const word = await screen.findByText('coverage');
+  const style = StyleSheet.flatten(word.props.style);
+  const snippet = screen.getByText(/Travel coverage begins in June/);
+  const around = StyleSheet.flatten(snippet.props.style);
+  expect(style.textDecorationLine).toBe('underline');
+  expect(style.fontFamily).not.toBe(around.fontFamily);
+  expect(style.fontSize).toBe(around.fontSize);
+  expect(snippet).not.toHaveTextContent(/Reference|Added|\*\*|`/);
+  expect(snippet).not.toHaveTextContent(/pdf/);
+});

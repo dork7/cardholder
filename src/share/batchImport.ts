@@ -6,6 +6,8 @@ import { canReadText } from '../analysis/readPhoto';
 import { analyzeImage } from '../analysis/analyze';
 import { documentKey } from '../analysis/documentKey';
 import { CardAnalysis } from '../analysis/types';
+import { suggestedTag } from '../analysis/documentType';
+import { findDuplicate } from '../cards/duplicates';
 import { CardStore } from '../cards/cardStore';
 import { Card, FrontImage, looksVertical, NewCardImages } from '../cards/types';
 import { normalizeTags } from '../cards/tags';
@@ -31,6 +33,14 @@ export type BatchItem = BatchDefaults & {
   nameSuggested?: boolean;
   // The user typed in Document name. Nothing read off the photo replaces it, even a blank.
   nameEdited?: boolean;
+  expiresOn?: string | null;
+  expirySuggested?: boolean;
+  tagsSuggested?: boolean;
+  tagsEdited?: boolean;
+  reviewed?: boolean;
+  documentKey?: string;
+  readName?: string;
+  decision?: { id: string; action: 'back' | 'keep' };
 };
 
 const clampName = (name: string) => [...name.trim()].slice(0, NAME_MAX_LENGTH).join('');
@@ -80,7 +90,7 @@ export async function pickBatchPhotos() {
     }])));
     const files = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
     // The cache copy above kept the extension. A picker copy's name is not the photo's, so
-    // Document name starts blank and is suggested from the photo's text (suggestBatchName).
+    // Document name starts blank and is suggested from the photo's text (reviewPhoto).
     const now = Date.now();
     for (const file of files) {
       if (isPickerCopyName(file.fileName, now)) delete file.fileName;
@@ -155,14 +165,44 @@ const readImage = async (image: { jpegBase64: string } | null): Promise<CardAnal
 const suggestedName = (analyses: readonly CardAnalysis[]) =>
   analyses.some(({ paymentCard }) => paymentCard) ? undefined : analyses.map(({ name }) => name?.value).find(Boolean);
 
-// The name the single-photo editor would suggest from this photo's text, if it has one.
-export async function suggestBatchName(item: BatchItem): Promise<string | undefined> {
-  if (!canReadText || fileKind(item.file) !== 'photo') return undefined;
+// Read one photo at a time. Only the suggestions and matching key stay in review.
+export async function reviewPhoto(item: BatchItem): Promise<CardAnalysis> {
+  if (!canReadText || fileKind(item.file) !== 'photo') return {};
   try {
-    return suggestedName([await readImage(await batchPhoto(item))]);
+    return await readImage(await batchPhoto(item));
   } catch {
-    return undefined;
+    return {};
   }
+}
+
+export function applyReview(item: BatchItem, analysis: CardAnalysis, known: readonly string[]): BatchItem {
+  const number = item.paymentNumber ?? analysis.paymentCard?.number.value;
+  const name = number ? undefined : analysis.name?.value;
+  const tags = !number && !item.tagsEdited && !item.tags ? suggestedTag(analysis, known)?.value : undefined;
+  const expiry = !number && item.expiresOn === undefined ? analysis.expiresOn?.value : undefined;
+  return {
+    ...applyNameSuggestion(item, name), reviewed: true, readName: name,
+    documentKey: number ? documentKey(`PAN:${number}`) : analysis.documentKey,
+    ...(number && { paymentNumber: number }),
+    ...(tags && { tags: tags.join(', '), tagsSuggested: true }),
+    ...(expiry && { expiresOn: expiry, expirySuggested: true }),
+  };
+}
+
+const sideName = (name: string) => name.replace(/\s*(?:[-–—:]\s*|\s+)(?:front|back)\s*$/i, '').trim().toLowerCase();
+
+export function batchMatch(item: BatchItem, cards: readonly Card[]) {
+  const name = item.nameEdited ? item.name : item.readName || item.name;
+  const key = item.documentKey ?? null;
+  const match = findDuplicate({ name: item.name, tags: normalizeTags(item.tags.split(',')), documentKey: key }, cards);
+  if (match || !name || item.paymentNumber) return match;
+  // A side label or different tag on the reverse should not hide a potential front.
+  return cards.find((card) => !!card.name && sideName(card.name) === sideName(name)) ?? null;
+}
+
+export function canAttachBack(item: BatchItem, card: Card) {
+  return fileKind(item.file) === 'photo' && !item.paymentNumber && !card.paymentCard && !card.profile &&
+    !card.hasBack && !card.pdf && !card.readText?.sensitive;
 }
 
 // A photo could not be read, so nobody knows whether it shows a payment number.
@@ -249,6 +289,7 @@ export async function mergeBatchPhotos(first: BatchItem, second: BatchItem): Pro
   const cleared = !named && (first.nameEdited || second.nameEdited);
   const readName = named || cleared || paymentNumber ? '' : clampName(suggestedName(read) ?? '');
   return {
+    expiresOn: first.expiresOn !== undefined ? first.expiresOn : second.expiresOn,
     file: { path, mimeType: 'image/jpeg' }, name: named?.name ?? readName, tags,
     personId: first.personId ?? second.personId, spaceId: first.spaceId, rotation: 0, cropped: null,
     ...(paymentNumber && { paymentNumber }),
@@ -258,7 +299,7 @@ export async function mergeBatchPhotos(first: BatchItem, second: BatchItem): Pro
 }
 
 export async function saveBatch(
-  store: Pick<CardStore, 'create'>,
+  store: Pick<CardStore, 'create' | 'list' | 'update' | 'isCurrent'>,
   items: readonly BatchItem[],
   onProgress: (complete: number) => void,
   readImages = batchImages,
@@ -266,6 +307,8 @@ export async function saveBatch(
   confirmNumber: (number: string) => Promise<boolean> = async () => false,
 ) {
   const saved: Card[] = [];
+  const library = await store.list();
+  const conflicts = new Map<string, Card>();
   const failed = new Set<string>();
   let complete = 0;
   // Space is a batch choice. Individual names and tags can differ, but every saved
@@ -280,19 +323,43 @@ export async function saveBatch(
       if (number && !await confirmNumber(number)) throw new Error('Payment number not confirmed');
       // Saved before the suggestion arrived: use what was read now, as the review would have shown.
       const name = item.name || (item.nameEdited || number ? '' : clampName(suggestedName([front, back]) ?? ''));
+      const reviewed = item.reviewed ? item : applyReview({ ...item, paymentNumber: number }, front, []);
+      const candidate = {
+        ...reviewed, name, paymentNumber: number,
+        documentKey: number ? documentKey(`PAN:${number}`) : front.documentKey ?? back.documentKey ?? item.documentKey,
+      };
       const fields = validateCardFields({
-        name, tags: item.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
+        name, expiresOn: reviewed.expiresOn, documentKey: candidate.documentKey, tags: reviewed.tags.split(','), personId: item.personId, spaceId: batchSpaceId,
         vertical: looksVertical(images.front.aspect),
-        ...(number && { paymentCard: { number }, documentKey: documentKey(`PAN:${number}`) }),
+        ...(number && { paymentCard: { number } }),
         readText: !number && (front.text || back.text) ? { front: front.text ?? '', back: back.text ?? '' } : null,
       });
       if (!fields.ok) throw new Error('Invalid document fields');
-      saved.push(await store.create(fields.value, images));
+      const match = batchMatch(candidate, library);
+      if (match && item.decision?.id !== match.id) {
+        conflicts.set(item.file.path, match);
+        throw new Error('Review duplicate');
+      }
+      if (item.decision?.action === 'back') {
+        if (!match || number || !canAttachBack(item, match) || !await store.isCurrent(match)) {
+          throw new Error('Front changed');
+        }
+        const updated = await store.update(match.id, {
+          ...match, documentKey: match.documentKey ?? fields.value.documentKey,
+          readText: { front: match.readText?.front ?? '', back: fields.value.readText?.front ?? '' },
+        }, { back: images.front });
+        library[library.indexOf(match)] = updated;
+        saved.push(updated);
+      } else {
+        const created = await store.create(fields.value, images);
+        library.push(created);
+        saved.push(created);
+      }
       discardFile(item.file.path);
     } catch {
       failed.add(item.file.path);
     }
     onProgress(++complete);
   }
-  return { saved, failed, attempted: complete };
+  return { saved, failed, conflicts, attempted: complete };
 }

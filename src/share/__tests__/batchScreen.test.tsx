@@ -76,7 +76,10 @@ jest.mock('../batchImport', () => ({
   ...jest.requireActual('../batchImport'),
   pickBatchFiles: () => mockPick(),
   mergeBatchPhotos: (...items: unknown[]) => mockMerge(...items),
-  suggestBatchName: (item: unknown) => mockSuggest(item),
+  reviewPhoto: async (item: unknown) => {
+    const value = await mockSuggest(item);
+    return typeof value === 'string' ? { name: { value, confidence: 1 } } : value ?? {};
+  },
   batchImages: jest.fn(async (item) => ({
     ...mockImages(item.name),
     ...(item.file.mimeType === 'application/pdf' && { pdf: { pdfBase64: 'UERG', pageCount: mockReadPdf(item.file.path)?.pageCount ?? 1, coverPage: 0 } }),
@@ -113,8 +116,8 @@ test('a photo library copy offers the name read off the photo, while real names 
   await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.photoLibrary }));
   expect(nameField().props.value).toBe('City Library');
   expect(screen.getByText(strings.edit.suggested)).toBeTruthy();
-  // Only the unnamed photo is read for a name.
-  expect(mockSuggest).toHaveBeenCalledTimes(1);
+  // Named photos also need expiry, tag and duplicate checks.
+  expect(mockSuggest).toHaveBeenCalledTimes(3);
   expect(mockSuggest.mock.calls[0][0]).toMatchObject({ name: '' });
   await fireEvent.press(screen.getByTestId('batch-item-1'));
   expect(nameField().props.value).toBe('test-library');
@@ -161,8 +164,14 @@ test('Choose from Files keeps even a timestamp-shaped filename', async () => {
   await render(<BatchAddScreen />);
   await fireEvent.press(screen.getByTestId('batch-choose'));
   expect(nameField().props.value).toMatch(/^\d{13}$/);
-  expect(mockSuggest).not.toHaveBeenCalled();
+  expect(mockSuggest).toHaveBeenCalledTimes(1);
 });
+
+async function addTag(tag: string) {
+  await fireEvent.press(screen.getAllByTestId('tag-add').at(-1)!);
+  await fireEvent.changeText(screen.getByTestId('new-tag-name'), tag);
+  await fireEvent.press(screen.getByTestId('new-tag-submit'));
+}
 
 test('reviews the selection, applies shared settings, and saves an individual override', async () => {
   await render(<BatchAddScreen />);
@@ -170,11 +179,12 @@ test('reviews the selection, applies shared settings, and saves an individual ov
   expect(screen.getByTestId('batch-name').props.value).toBe('first');
   await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.defaults }));
   expect(screen.getByRole('header', { name: strings.batchAdd.defaults })).toBeTruthy();
-  await fireEvent.changeText(screen.getAllByTestId('batch-tags').at(-1)!, 'All');
+  await addTag('All');
   await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.apply }));
   await fireEvent.press(screen.getByTestId('batch-item-1'));
   await fireEvent.changeText(screen.getByTestId('batch-name'), 'Renamed');
-  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Only this one');
+  await fireEvent.press(screen.getByTestId('tag-chip-All'));
+  await addTag('Only this one');
   await fireEvent.press(screen.getByTestId('batch-save'));
   expect(await mockPhone.store.list()).toEqual(expect.arrayContaining([
     expect.objectContaining({ name: 'first', tags: ['All'], spaceId: 'travel' }),
@@ -201,20 +211,14 @@ test('saved tags can be applied to all files and toggled per file', async () => 
   expect((await mockPhone.store.list()).map((card) => card.tags)).toEqual([['Rail'], ['Rail']]);
 });
 
-test('a bad tag on another file stops the entire batch and shows only the tag error', async () => {
+test('rejects an invalid new tag before adding it to the selection', async () => {
   await render(<BatchAddScreen />);
   await fireEvent.press(screen.getByTestId('batch-choose'));
-  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Boat, A tag name longer than twenty four');
-  expect(screen.getByText(strings.edit.errors['bad-tags'])).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('batch-item-1'));
-  await fireEvent.press(screen.getByTestId('batch-save'));
-  expect(screen.queryByText(strings.batchAdd.failed)).toBeNull();
-  expect(screen.getByText(strings.edit.errors['bad-tags'])).toBeTruthy();
-  expect(await mockPhone.store.list()).toHaveLength(0);
-  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Boat, Travel');
-  expect(screen.queryByText(strings.edit.errors['bad-tags'])).toBeNull();
-  await fireEvent.press(screen.getByTestId('batch-save'));
-  expect(await mockPhone.store.list()).toHaveLength(2);
+  await addTag('A tag name longer than twenty four');
+  expect(screen.getByText(strings.edit.tagNameError)).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId('new-tag-name'), 'Boat');
+  await fireEvent.press(screen.getByTestId('new-tag-submit'));
+  expect(screen.getByTestId('tag-chip-Boat')).toBeChecked();
 });
 
 test('multiple files put Space after Tags and keep both choices', async () => {
@@ -222,10 +226,10 @@ test('multiple files put Space after Tags and keep both choices', async () => {
   await fireEvent.press(screen.getByTestId('batch-choose'));
   const layout = JSON.stringify(screen.toJSON());
   expect(layout.indexOf('batch-tags')).toBeLessThan(layout.indexOf('assign-space-home'));
-  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Train');
+  await addTag('Train');
   await fireEvent.press(screen.getByTestId('assign-space-home'));
-  expect(screen.getByTestId('batch-tags').props.value).toBe('Train');
-  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Train, Bus');
+  expect(screen.getByTestId('tag-chip-Train')).toBeChecked();
+  await addTag('Bus');
   await fireEvent.press(screen.getByTestId('batch-save'));
   expect(await mockPhone.store.list()).toContainEqual(expect.objectContaining({ tags: ['Train', 'Bus'], spaceId: 'home' }));
 });
@@ -416,6 +420,6 @@ test('review text follows the active palette without dropping the selection', as
     expect(screen.getByText('second')).toHaveStyle({ color: theme.text });
     expect(screen.getByText(strings.batchAdd.name)).toHaveStyle({ color: theme.text });
     expect(nameField()).toHaveStyle({ color: theme.text });
-    expect(screen.getByText(strings.batchAdd.tagHint)).toHaveStyle({ color: theme.muted });
+    expect(screen.getByText(strings.tagsScreen.title)).toHaveStyle({ color: theme.text });
   }
 });

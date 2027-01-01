@@ -28,3 +28,11 @@ test('details search finds text that appears only on a later PDF page', async ()
     readText: { front: 'Cover', back: 'Terms', pages: ['Cover', 'Terms', 'Renewal code Z8Q4'] } });
   expect((await searchDocumentDetails([pdf], [], 'Z8Q4', new Set())).map((card) => card.id)).toEqual(['pdf']);
 });
+
+test('search indexes document values but never generated labels or references', async () => {
+  const card = makeCard({ id: '3417c7ba1234', name: 'Health', tags: ['Insurance'], expiresOn: '2032-12-01',
+    personId: 'p', readText: { front: 'Policy 123', back: '' } });
+  const find = (query: string) => searchDocumentDetails([card], [], query, new Set(), [{ id: 'p', name: 'Sam', createdAt: 0 }]);
+  for (const query of ['added', 'source', 'reference', card.id]) expect(await find(query)).toEqual([]);
+  expect(await find('Sam Policy Insurance 2032')).toEqual([card]);
+});

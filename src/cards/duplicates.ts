@@ -5,7 +5,7 @@ import { Card, CardFields } from './types';
 // is the strong sign; without one, the same name on a card that shares a tag is (or, for an untagged
 // card, on another untagged one). Unnamed cards never match
 // by name: "no name" says nothing about which card it is.
-export function findDuplicate(fields: CardFields, cards: readonly Card[]): Card | null {
+export function findDuplicate(fields: Pick<CardFields, 'name' | 'tags' | 'documentKey'>, cards: readonly Card[]): Card | null {
   if (fields.documentKey) {
     const byDocument = cards.find((c) => c.documentKey === fields.documentKey);
     if (byDocument) return byDocument;

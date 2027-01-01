@@ -50,3 +50,17 @@ test('the screen\'s add action sits in the bar beside the tabs, and only when gi
   await render(<TabBar active="spaces" />);
   expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
 });
+
+test('at 200% text, tabs keep accessible names without clipped captions', async () => {
+  const dimensions = jest.spyOn(require('react-native'), 'useWindowDimensions', 'get')
+    .mockReturnValue(() => ({ width: 360, height: 800, scale: 3, fontScale: 2 }));
+  try {
+    await render(<TabBar active="home" />);
+    for (const label of ['Home', 'Documents', 'Spaces', 'Settings']) {
+      expect(screen.getByRole('tab', { name: label })).toBeTruthy();
+      expect(screen.queryByText(label)).toBeNull();
+    }
+  } finally {
+    dimensions.mockRestore();
+  }
+});

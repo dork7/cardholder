@@ -124,7 +124,8 @@ test('search finds a profile by its name, date of birth and blood group', async 
   await store.create(fields({ name: 'Sara', personId: person.id, profile: details() }), images('drawn'));
   await store.create(fields({ name: 'Passport' }), images('p'));
   const cards = await store.list();
-  for (const query of ['1990-05-04', 'AB−', 'blood group']) {
+  expect(await searchDocumentDetails(cards, [], 'blood group', new Set())).toEqual([]);
+  for (const query of ['1990-05-04', 'AB−']) {
     expect((await searchDocumentDetails(cards, [], query, new Set())).map((card) => card.name)).toEqual(['Sara']);
   }
 });
