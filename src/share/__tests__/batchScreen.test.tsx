@@ -300,3 +300,16 @@ test('cancelling the Drive Picker leaves the review empty', async () => {
   expect(screen.queryByTestId('batch-import-status')).toBeNull();
   expect(mockFileInfo).not.toHaveBeenCalled();
 });
+
+test('multiple files put Space after Tags and keep both choices', async () => {
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  const layout = JSON.stringify(screen.toJSON());
+  expect(layout.indexOf('batch-tags')).toBeLessThan(layout.indexOf('assign-space-home'));
+  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Train');
+  await fireEvent.press(screen.getByTestId('assign-space-home'));
+  expect(screen.getByTestId('batch-tags').props.value).toBe('Train');
+  await fireEvent.changeText(screen.getByTestId('batch-tags'), 'Train, Bus');
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect(await mockPhone.store.list()).toContainEqual(expect.objectContaining({ tags: ['Train', 'Bus'], spaceId: 'home' }));
+});
