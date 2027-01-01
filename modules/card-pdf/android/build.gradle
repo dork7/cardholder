@@ -12,4 +12,5 @@ android {
 
 dependencies {
   implementation project(':crash-log')
+  implementation 'androidx.core:core:1.13.1'
 }

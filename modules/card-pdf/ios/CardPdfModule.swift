@@ -233,5 +233,28 @@ public class CardPdfModule: Module {
         }
       }
     }
+
+    // Several cache files in one share sheet, in the order given (Export as image sends each PDF page).
+    // Resolves once the sheet closes; the caller deletes the files afterwards.
+    AsyncFunction("shareFiles") { (uris: [String], _: String, promise: Promise) in
+      let urls = uris.compactMap { URL(string: $0) }
+      guard !urls.isEmpty, urls.count == uris.count else {
+        promise.reject("E_PDF", "Nothing to share")
+        return
+      }
+      guard var top = self.appContext?.utilities?.currentViewController() else {
+        promise.reject("E_PDF", "Could not open the share sheet")
+        return
+      }
+      while let presented = top.presentedViewController { top = presented }
+      let sheet = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+      sheet.completionWithItemsHandler = { _, _, _, _ in promise.resolve(nil) }
+      if let popover = sheet.popoverPresentationController {
+        popover.sourceView = top.view
+        popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+        popover.permittedArrowDirections = []
+      }
+      top.present(sheet, animated: true)
+    }.runOnQueue(.main)
   }
 }

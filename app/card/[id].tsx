@@ -26,9 +26,9 @@ import { hasLegacyPaymentFields, maskedNumber, paymentEnding } from '../../src/a
 import { deleteWithUndo } from '../../src/cards/deleteWithUndo';
 import { expiryLabel, expiryStatus, needsExpiryAlert } from '../../src/cards/expiry';
 import { ExpiryAlert } from '../../src/ui/ExpiryAlert';
-import { exportCardPdf, shareCard, shareCardMarkdown, shareCardWithWatermarks } from '../../src/share/shareCard';
+import { exportCardPdf, exportPdfImages, shareCard, shareCardMarkdown, shareCardWithWatermarks } from '../../src/share/shareCard';
 import { ShareWatermarkSheet } from '../../src/share/ShareWatermarkSheet';
-import { canWatermark } from '../../src/images/pdf';
+import { canShareFiles, canWatermark } from '../../src/images/pdf';
 import { useConfirmIdShare } from '../../src/share/useConfirmIdShare';
 import { cardMarkdown } from '../../src/cards/cardMarkdown';
 import { fieldsOf } from '../../src/cards/batch';
@@ -207,6 +207,15 @@ export default function CardView() {
       exportCardPdf(services.store, card).catch((e) => {
         console.warn('PDF export failed', e);
         showError('exportPdf', e);
+      }),
+    );
+
+  // Export as image: each page of a PDF card as its own picture, all in one share sheet.
+  const exportImages = () =>
+    confirmIfId(() =>
+      exportPdfImages(services.store, card).catch((e) => {
+        console.warn('Page image export failed', e);
+        showError('exportImages', e);
       }),
     );
 
@@ -585,6 +594,8 @@ export default function CardView() {
         testID="card-more-sheet"
         actions={[
           { key: 'pdf', icon: 'pdf', label: strings.card.exportPdf, hint: strings.card.exportPdfHint, onPress: exportPdf, testID: 'export-pdf' },
+          ...(card.pdf && canShareFiles ? [{ key: 'images', icon: 'gallery' as const, label: strings.card.exportImages,
+            hint: strings.card.exportImagesHint, onPress: exportImages, testID: 'export-images' }] : []),
           { key: 'move-space', icon: 'spaces', label: strings.card.moveToSpace,
             onPress: () => setTargetSpace(currentSpace.id), testID: 'move-to-space' },
           ...(card.profile ? [{ key: 'show-qr', icon: 'share' as const, label: strings.profiles.showQr,

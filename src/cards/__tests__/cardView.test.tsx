@@ -43,8 +43,10 @@ jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 // Draws page n as "page-n"; the real renderer needs the native PDF module.
 let mockCanWatermark = false;
+let mockCanShareFiles = true;
 jest.mock('../../images/pdf', () => ({
   get canWatermark() { return mockCanWatermark; },
+  get canShareFiles() { return mockCanShareFiles; },
   renderPages: async (
     pdf: { pageCount: number },
     _edge: number,
@@ -57,8 +59,10 @@ const mockShareCard = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockShareMarked = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockShareMarkdown = jest.fn((..._a: unknown[]) => Promise.resolve());
 const mockExportPdf = jest.fn((..._a: unknown[]) => Promise.resolve());
+const mockExportImages = jest.fn((..._a: unknown[]) => Promise.resolve());
 jest.mock('../../share/shareCard', () => ({
   exportCardPdf: (...a: unknown[]) => mockExportPdf(...a),
+  exportPdfImages: (...a: unknown[]) => mockExportImages(...a),
   shareCard: (...a: unknown[]) => mockShareCard(...a),
   shareCardWithWatermarks: (...a: unknown[]) => mockShareMarked(...a),
   shareCardMarkdown: (...a: unknown[]) => mockShareMarkdown(...a),
@@ -107,6 +111,7 @@ beforeEach(() => {
   mockWarnIdShare = true;
   mockCardBrightness = true;
   mockCanWatermark = false;
+  mockCanShareFiles = true;
   mockShow = undefined;
 });
 
@@ -408,6 +413,39 @@ describe('actions', () => {
     await fireEvent.press(screen.getByRole('button', { name: strings.card.share }));
     expect(alert).not.toHaveBeenCalled();
     expect(mockShareCard).toHaveBeenCalledWith(mockServices.store, mockCards[0]);
+  });
+
+  test('a PDF offers Export as image, which sends every page through the share sheet', async () => {
+    mockCards = [makeCard({ id: 'card1', name: 'Policy', pdf: { pageCount: 3, coverPage: 0 } })];
+    await render(<CardView />);
+    await fireEvent.press(screen.getByRole('button', { name: strings.card.more }));
+    const sheet = within(screen.getByTestId('card-more-sheet'));
+    expect(sheet.getAllByRole('menuitem').map((b) => b.props.accessibilityLabel)).toEqual([
+      strings.card.exportPdf,
+      strings.card.exportImages,
+      strings.card.moveToSpace,
+      strings.card.edit,
+      strings.edit.deleteCard,
+    ]);
+    await fireEvent.press(sheet.getByRole('menuitem', { name: strings.card.exportImages }));
+    await waitFor(() => expect(mockExportImages).toHaveBeenCalledWith(mockServices.store, mockCards[0]));
+  });
+
+  test('Export as image is hidden on a build that cannot share several files', async () => {
+    mockCanShareFiles = false;
+    mockCards = [makeCard({ id: 'card1', name: 'Policy', pdf: { pageCount: 3, coverPage: 0 } })];
+    await render(<CardView />);
+    await fireEvent.press(screen.getByRole('button', { name: strings.card.more }));
+    expect(screen.queryByTestId('export-images')).toBeNull();
+  });
+
+  test('a failed Export as image says what to try', async () => {
+    mockExportImages.mockRejectedValueOnce(new Error('render failed'));
+    mockCards = [makeCard({ id: 'card1', name: 'Policy', pdf: { pageCount: 1, coverPage: 0 } })];
+    await render(<CardView />);
+    await pressInMore(strings.card.exportImages);
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(
+      strings.errors.actions.exportImages.title, strings.errors.actions.exportImages.body));
   });
 
   test('PDF export goes straight to the share sheet, with no Send-or-Save dialog', async () => {

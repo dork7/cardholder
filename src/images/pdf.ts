@@ -20,6 +20,7 @@ interface CardPdfModule {
   watermarkImage?(uri: string, texts: string[]): Promise<string>;
   watermarkPdf?(uri: string, texts: string[]): Promise<string>;
   stackImages?(uris: string[], maxEdge: number): Promise<string>;
+  shareFiles?(uris: string[], mimeType: string): Promise<void>;
 }
 
 // modules/card-pdf; missing in builds made before it was added, which then hide the PDF option.
@@ -40,6 +41,15 @@ export function markSharePdf(uri: string, texts: string[]): Promise<string> {
 }
 
 export const canMergePhotos = !!cardPdf?.stackImages;
+
+// Several files in one share sheet, in order; missing in builds made before it was added.
+export const canShareFiles = !!cardPdf?.shareFiles;
+
+// Resolves once the share sheet closes. The caller deletes the files.
+export function shareFiles(uris: string[], mimeType: string): Promise<void> {
+  if (!cardPdf?.shareFiles) throw new Error('Sharing several files is not available in this build');
+  return cardPdf.shareFiles(uris, mimeType);
+}
 
 // JPEG files → one JPEG, top to bottom at the same width, in the cache folder. The caller deletes it.
 export function stackImages(uris: string[]): Promise<string> {

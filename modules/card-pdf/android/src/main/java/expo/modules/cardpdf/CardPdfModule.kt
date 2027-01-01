@@ -1,5 +1,7 @@
 package expo.modules.cardpdf
 
+import android.content.ClipData
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -15,8 +17,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.ext.SdkExtensions
+import androidx.core.content.FileProvider
 import expo.modules.crashlog.NativeLog
 import expo.modules.crashlog.NativeLogEvent
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -35,6 +39,9 @@ private class PdfLockedException(cause: Throwable) : CodedException("E_PDF_LOCKE
 class CardPdfModule : Module() {
   private val context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
+  // The open share sheet's call, resolved when the sheet closes.
+  private var pendingShare: Promise? = null
 
   // The renderer takes ownership of the descriptor once it opens successfully.
   private fun <T> openPdf(uri: String, open: (ParcelFileDescriptor) -> T): T {
@@ -255,5 +262,42 @@ class CardPdfModule : Module() {
         }
       }
     }
+
+    // Several cache files in one share sheet, in the order given (Export as image sends each PDF page).
+    // Resolves once the sheet closes; the caller deletes the files afterwards.
+    AsyncFunction("shareFiles") { uris: List<String>, mimeType: String, promise: Promise ->
+      val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      if (uris.isEmpty()) throw PdfException("Nothing to share")
+      val shared = ArrayList(uris.map { uri ->
+        val path = Uri.parse(uri).path ?: throw PdfException("Not a file: $uri")
+        FileProvider.getUriForFile(context, "${context.packageName}.FileSystemFileProvider", File(path))
+      })
+      val send = if (shared.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, shared[0])
+      } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, shared)
+      }
+      send.type = mimeType
+      // ClipData carries the read grant for every file to the receiving app.
+      send.clipData = ClipData.newRawUri(null, shared[0]).apply { shared.drop(1).forEach { addItem(ClipData.Item(it)) } }
+      send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      pendingShare?.resolve(null)
+      pendingShare = promise
+      try {
+        activity.startActivityForResult(chooser, SHARE_REQUEST)
+      } catch (e: Exception) {
+        pendingShare = null
+        promise.reject(PdfException("Could not open the share sheet", e))
+      }
+    }
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode != SHARE_REQUEST) return@OnActivityResult
+      pendingShare?.resolve(null)
+      pendingShare = null
+    }
   }
 }
+
+private const val SHARE_REQUEST = 0x5ade
