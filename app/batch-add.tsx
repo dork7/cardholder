@@ -210,7 +210,7 @@ export default function BatchAddScreen() {
     for (const path of paths) owned.current.delete(path);
     setPendingShared({ kind: 'photos', paths });
     leave();
-    router.replace(space ? `/edit/new?space=${space}` : '/edit/new');
+    router.replace(defaults.spaceId ? `/edit/new?space=${defaults.spaceId}` : '/edit/new');
   };
   const save = () => run(async () => {
     const invalid = items.findIndex(hasInvalidTags);
