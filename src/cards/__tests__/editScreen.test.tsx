@@ -150,10 +150,10 @@ const pdfDoc = (coverPage = 0) => ({ pdfBase64: 'JVBERi0x', pageCount: 3, coverP
 
 test.each([
   [strings.batchAdd.title, '/batch-add'],
-  [strings.profiles.add, '/profile/new'],
 ])('%s opens from a new document with or without a Space', async (label, route) => {
   mockCards = Array.from({ length: 10 }, (_, i) => makeCard({ id: `c${i}` }));
   const editor = await render(<EditCard />);
+  expect(screen.queryByRole('button', { name: strings.profiles.add })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: label }));
   expect(mockPush).toHaveBeenLastCalledWith(route);
   await editor.unmount();

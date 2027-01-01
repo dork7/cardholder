@@ -1,3 +1,4 @@
+import { PEOPLE_ENABLED, PROFILES_ENABLED } from '../src/config';
 import '../src/backup/androidAutoBackup';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname, useRouter } from 'expo-router';
@@ -76,18 +77,23 @@ function RootNavigator() {
          <Stack.Screen name="edit/[id]" options={{ gestureEnabled: false }} />
          <Stack.Screen name="batch-add" options={{ title: strings.batchAdd.title, gestureEnabled: false }} />
          <Stack.Screen name="card/[id]" options={{ headerShown: false }} />
-         <Stack.Screen name="profile/[id]" options={{ gestureEnabled: false }} />
+         <Stack.Protected guard={PROFILES_ENABLED}>
+           <Stack.Screen name="profile/[id]" options={{ gestureEnabled: false }} />
+           <Stack.Screen name="profile/qr" />
+           <Stack.Screen name="emergency-info" options={{ title: strings.emergency.title }} />
+         </Stack.Protected>
          <Stack.Screen name="notes" options={{ title: strings.notes.title, headerShown: false }} />
          <Stack.Screen name="note/[id]" options={{ title: strings.notes.editTitle }} />
          <Stack.Screen name="auto-backup" options={{ title: strings.autoBackup.title }} />
-         <Stack.Screen name="emergency-info" options={{ title: strings.emergency.title }} />
          <Stack.Screen name="search" options={{ title: strings.librarySearch.title }} />
          <Stack.Screen name="drive-backup" options={{ title: strings.driveBackup.title }} />
          <Stack.Screen name="settings" options={{ title: strings.settings.title, headerShown: false }} />
          <Stack.Screen name="feedback" options={{ title: strings.feedback.title }} />
          <Stack.Screen name="tip" options={{ title: strings.tip.title, presentation: 'modal' }} />
          <Stack.Screen name="tags" options={{ title: strings.tagsScreen.title }} />
-         <Stack.Screen name="people" options={{ title: strings.people.title }} />
+         <Stack.Protected guard={PEOPLE_ENABLED}>
+           <Stack.Screen name="people" options={{ title: strings.people.title }} />
+         </Stack.Protected>
          <Stack.Screen name="recently-deleted" options={{ title: strings.recentlyDeleted.title }} />
          <Stack.Screen name="export" options={{ title: strings.export.title, presentation: 'modal' }} />
          <Stack.Screen name="import" options={{ title: strings.import.title, presentation: 'modal' }} />

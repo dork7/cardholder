@@ -32,7 +32,7 @@ import {
   SaveError,
   SavePlan,
 } from '../../src/cards/editForm';
-import { DEFAULT_REMIND_DAYS, MAX_TAGS, NAME_MAX_LENGTH, PDF_MAX_BYTES, PEOPLE_ENABLED, PERSON_NAME_MAX_LENGTH, REMIND_DAY_CHOICES } from '../../src/config';
+import { DEFAULT_REMIND_DAYS, MAX_TAGS, NAME_MAX_LENGTH, PDF_MAX_BYTES, PEOPLE_ENABLED, PROFILES_ENABLED, PERSON_NAME_MAX_LENGTH, REMIND_DAY_CHOICES } from '../../src/config';
 import { parseRemindDays } from '../../src/cards/validate';
 import { personName as parsePersonName, samePersonName } from '../../src/people/names';
 import { dataUri, useCardImage } from '../../src/hooks/useCardImage';
@@ -582,10 +582,10 @@ export default function EditCard() {
                   <Button label={strings.batchAdd.title} variant="secondary"
                     onPress={() => router.push(`/batch-add${spaceQuery}`)} />
                 </View>
-                <View style={styles.action}>
+                {PROFILES_ENABLED && <View style={styles.action}>
                   <Button label={strings.profiles.add} variant="secondary"
                     onPress={() => router.push(`/profile/new${spaceQuery}`)} />
-                </View>
+                </View>}
               </View>
             )}
             <ImageField
