@@ -11,6 +11,7 @@ import { DocumentVisit } from '../documentVisits';
 // These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
 jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
 
+const mockSetAppearance = jest.fn(async () => {});
 let mockCards: Card[];
 let mockNotes: Note[];
 let mockVisits: DocumentVisit[];
@@ -36,7 +37,7 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('../../app/AppProvider', () => ({
-  useApp: () => ({ cards: mockCards, notes: mockNotes, services: mockServices, refresh: mockRefresh, undo: mockUndo,
+  useApp: () => ({ appearance: 'light', setAppearance: mockSetAppearance, cards: mockCards, notes: mockNotes, services: mockServices, refresh: mockRefresh, undo: mockUndo,
     openImportOnReady: mockOpenImport, clearOpenImport: mockClearOpenImport }),
 }));
 jest.mock('../../hooks/useCardImage', () => ({ useCardImage: () => 'data:image/jpeg;base64,AA==' }));
@@ -198,4 +199,12 @@ test('the recent tags follow the documents, and are hidden when there are none',
   mockCards = [makeCard({ id: 'a', tags: [] })];
   await act(async () => { await view.rerender(<Home />); });
   expect(screen.queryByTestId('recent-tags')).toBeNull();
+});
+
+test('the Home header switches from Light to Dark through the saved preference', async () => {
+  await render(<Home />);
+  const toggle = screen.getByRole('button', { name: strings.home.appearance });
+  expect(toggle.props.accessibilityValue.text).toBe('Light');
+  await fireEvent.press(toggle);
+  expect(mockSetAppearance).toHaveBeenCalledWith('dark');
 });

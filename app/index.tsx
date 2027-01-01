@@ -1,3 +1,4 @@
+import { AppearanceToggle } from '../src/ui/AppearanceToggle';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -75,6 +76,7 @@ export default function Home() {
         <Text style={[styles.brandName, { color: theme.text }]}>doc keeper</Text>
         <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>Your private space</Text>
       </View>
+      <AppearanceToggle />
       <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </View>
@@ -179,7 +181,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
   brandMark: { width: 34, height: 34, marginEnd: 3 },
   brandDot: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
-  brand: { flex: 1, minWidth: 0 },
+  brand: { flex: 1, minWidth: 106 },
   brandName: { fontWeight: '700', fontSize: TYPE.section, letterSpacing: -0.4 },
   content: { padding: PAGE_INSET, paddingTop: 0, gap: 16, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
   panel: { borderRadius: RADIUS.lg, borderWidth: 1, padding: 16, gap: 4 },
