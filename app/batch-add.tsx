@@ -18,6 +18,8 @@ import {
 } from '../src/share/batchImport';
 import { importIssuesText } from '../src/share/documentImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
+import { allTags, normalizeTags, sameTag } from '../src/cards/tags';
+import { TagChips } from '../src/ui/TagChips';
 import { parseTags } from '../src/cards/validate';
 import { SpaceField } from '../src/spaces/SpaceField';
 import { storedSpaceId } from '../src/spaces/spaces';
@@ -334,9 +336,18 @@ function BatchFields({ value, onChange, people, disabled }: {
   disabled?: boolean;
 }) {
   const inputStyle = useInputStyle();
+  const { cards, notes = [], savedTags = [] } = useApp();
+  const options = allTags([...cards, ...notes, { tags: savedTags }]);
+  const selected = normalizeTags(value.tags.split(','));
   return <>
     <Field label={strings.tagsScreen.title} hint={s.tagHint}
       error={hasInvalidTags(value) ? strings.edit.errors['bad-tags'] : undefined}>
+      {!disabled && options.length > 0 && <TagChips multiple wrap tags={options} selected={selected} onPress={(tag) => {
+        if (!tag) return;
+        const remaining = selected.filter((name) => !sameTag(name, tag));
+        const tags = remaining.length === selected.length ? [...selected, tag] : remaining;
+        onChange({ tags: tags.join(', '), personId: value.personId, spaceId: value.spaceId });
+      }} />}
       <TextInput value={value.tags} onChangeText={(tags) => onChange({ tags, personId: value.personId, spaceId: value.spaceId })}
         editable={!disabled} accessibilityLabel={strings.tagsScreen.title} style={inputStyle} testID="batch-tags" />
     </Field>

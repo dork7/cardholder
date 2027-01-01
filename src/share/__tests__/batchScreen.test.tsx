@@ -52,7 +52,7 @@ jest.mock('expo-router', () => ({
   usePreventRemove: (prevent: boolean) => mockPreventRemove(prevent),
 }));
 jest.mock('../../app/AppProvider', () => ({
-  useApp: () => ({ cards: [], services: mockPhone, unlocked: false, refresh: mockRefresh }),
+  useApp: () => ({ cards: [], savedTags: ['Rail'], services: mockPhone, unlocked: false, refresh: mockRefresh }),
 }));
 jest.mock('../../images/pdf', () => ({ ...jest.requireActual('../../images/pdf'), canMergePhotos: true }));
 jest.mock('../batchImport', () => ({
@@ -299,4 +299,20 @@ test('cancelling the Drive Picker leaves the review empty', async () => {
   expect(screen.queryByTestId('batch-name')).toBeNull();
   expect(screen.queryByTestId('batch-import-status')).toBeNull();
   expect(mockFileInfo).not.toHaveBeenCalled();
+});
+
+test('saved tags can be applied to all files and toggled per file', async () => {
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.defaults }));
+  await fireEvent.press(screen.getAllByTestId('tag-chip-Rail').at(-1)!);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.apply }));
+  await fireEvent.press(screen.getByTestId('batch-item-1'));
+  const chip = () => screen.getByTestId('tag-chip-Rail');
+  expect(chip()).toBeChecked();
+  await fireEvent.press(chip());
+  expect(chip()).not.toBeChecked();
+  await fireEvent.press(chip());
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect((await mockPhone.store.list()).map((card) => card.tags)).toEqual([['Rail'], ['Rail']]);
 });
