@@ -549,6 +549,7 @@ describe('document list actions', () => {
       await act(async () => fireEvent(screen.getByTestId('row-a'), 'longPress'));
       await act(async () => fireEvent.press(screen.getByTestId('row-c')));
       await act(async () => fireEvent.press(screen.getByTestId('selection-delete')));
+      expect(screen.getByTestId('undo-bar')).toHaveStyle({ position: 'absolute', top: 0, start: 0, end: 0 });
       expect(within(screen.getByTestId('undo-bar')).getByText('Deleted 2 documents')).toBeTruthy();
       mockRefresh.mockClear();
       await act(async () => fireEvent.press(screen.getByRole('button', { name: strings.undo.undo })));

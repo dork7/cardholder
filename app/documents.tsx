@@ -22,7 +22,7 @@ import { rereadCards } from '../src/cards/readBackfill';
 import { AppearanceToggle } from '../src/ui/AppearanceToggle';
 import { TagChips } from '../src/ui/TagChips';
 import { ChipRow } from '../src/ui/ChipRow';
-import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
+import { TabBar } from '../src/ui/TabBar';
 import { PinnedPanels, DocumentRows, SectionHeading, metaLine } from '../src/ui/DocumentList';
 import { UndoBar } from '../src/ui/UndoBar';
 import { deleteAllWithUndo } from '../src/cards/deleteWithUndo';
@@ -204,7 +204,6 @@ export default function Documents() {
   const sortName = mode === 'recent' ? strings.home.sortRecent
     : sort === 'name' ? strings.home.sortName : sort === 'expiry' ? strings.home.sortExpiry : strings.home.sortAdded;
 
-  const clearance = useTabBarClearance();
   const listActions = {
     onOpen: (card: Card) => router.push(`/card/${card.id}`),
     onToggle: toggleSelected,
@@ -428,10 +427,7 @@ export default function Documents() {
         </View>
       ) : (
         <>
-          {/* Floats just above the tab bar, while a removal can be undone. */}
-          <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}>
-            <UndoBar undo={undo} />
-          </View>
+          <UndoBar undo={undo} atTop />
           <TabBar active="documents" action={{ label: strings.home.addCard, onPress: () => router.push('/edit/new'), testID: 'add-card' }} />
         </>
       )}
@@ -538,7 +534,6 @@ const styles = StyleSheet.create({
   sortChip: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', borderWidth: 1, borderRadius: RADIUS.sm },
   fill: { flex: 1 },
   // Clear of the + button at the end (20 pt inset, 56 pt wide).
-  undoDock: { position: 'absolute', start: 16, end: 88 },
   library: { paddingTop: 12, gap: 24 },
   section: { gap: 12 },
   backfill: { flexDirection: 'row', alignItems: 'center', gap: 8 },

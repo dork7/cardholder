@@ -18,7 +18,7 @@ import { Button } from '../src/ui/Button';
 import { ChipRow } from '../src/ui/ChipRow';
 import { RetroIcon } from '../src/ui/RetroIcon';
 import { Screen } from '../src/ui/Surface';
-import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
+import { TabBar } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
 import { RADIUS, TYPE, useTheme } from '../src/ui/theme';
 import { UndoBar } from '../src/ui/UndoBar';
@@ -32,7 +32,6 @@ export default function Home() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const clearance = useTabBarClearance();
   const [visits, setVisits] = useState<DocumentVisit[]>([]);
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -106,7 +105,7 @@ export default function Home() {
         {cards.length === 0 && notes.length === 0 && <EmptySection>{strings.home.spacesEmpty}</EmptySection>}
       </View>
     </ScrollView>
-    <View pointerEvents="box-none" style={[styles.undo, { bottom: clearance }]}><UndoBar undo={undo} /></View>
+    <UndoBar undo={undo} atTop />
     <TabBar active="home" action={{ label: strings.home.addCard, onPress: () => router.push('/edit/new'), testID: 'showcase-add-button' }} />
   </Screen>;
 }
@@ -196,5 +195,4 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   dotTarget: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  undo: { position: 'absolute', start: 16, end: 90 },
 });
