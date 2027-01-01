@@ -8,11 +8,12 @@ import { documentKey } from '../analysis/documentKey';
 import { CardAnalysis } from '../analysis/types';
 import { CardStore } from '../cards/cardStore';
 import { Card, FrontImage, looksVertical, NewCardImages } from '../cards/types';
+import { normalizeTags } from '../cards/tags';
 import { validateCardFields } from '../cards/validate';
 import { IMAGE_MAX_EDGE, IMAGE_QUALITY, NAME_MAX_LENGTH } from '../config';
 import { base64 } from '../crypto/bytes';
 import { cropFullPhoto, discardFile, makeThumbnail } from '../images/capture';
-import { canPickPdf, PDF_BACK_PAGE, readPdf, renderCover, renderPdfPage, stackImages } from '../images/pdf';
+import { canPickPdf, imagesToPdf, PDF_BACK_PAGE, readPdf, renderCover, renderPdfPage, stackImages } from '../images/pdf';
 import { SpaceId } from '../spaces/spaces';
 import { fileKind, SharedFile } from './sharedIn';
 import { copyShared } from './sharedFiles';
@@ -189,6 +190,42 @@ async function checkPicture(path: string): Promise<void> {
     discardFile(path);
     throw e;
   }
+}
+
+// Keep the temporary JPEGs alive until the native writer has consumed every page.
+// Validate the result before the review releases any source files.
+export async function mergeBatchPdf(items: readonly BatchItem[]): Promise<BatchItem> {
+  if (items.length < 2 || items.some((item) => fileKind(item.file) !== 'photo')) throw new Error('Expected photos');
+  const pages: string[] = [];
+  let paymentNumber: string | undefined;
+  async function writePage(index: number): Promise<string> {
+    if (index === items.length) {
+      const path = await imagesToPdf(pages);
+      if (!path) throw new Error('PDF writer unavailable');
+      return path;
+    }
+    const item = items[index];
+    const image = await batchPhoto(item);
+    const analysis = await readBeforeMerge(image);
+    paymentNumber ??= item.paymentNumber ?? analysis.paymentCard?.number.value;
+    return withCopy(image.jpegBase64, (uri) => {
+      pages.push(uri);
+      return writePage(index + 1);
+    });
+  }
+  const path = await writePage(0);
+  try {
+    if ((await readPdf(path)).pageCount !== items.length) throw new Error('Incomplete PDF');
+  } catch (error) {
+    discardFile(path);
+    throw error;
+  }
+  const named = items.find((item) => item.name) ?? items[0];
+  return {
+    ...named, file: { path, mimeType: 'application/pdf' }, rotation: 0, cropped: null, paymentNumber,
+    tags: normalizeTags(items.flatMap((item) => item.tags.split(','))).join(', '),
+    spaceId: items[0].spaceId, personId: items.find((item) => item.personId)?.personId ?? null,
+  };
 }
 
 // Two photos → one, the first on top, with the crops and turns made in the review. The caller

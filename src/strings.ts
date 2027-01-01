@@ -830,9 +830,11 @@ export const strings = {
     remove: 'Remove file',
     pair: 'Use as front and back',
     merge: 'Merge into one',
+    mergePdf: 'Merge into PDF',
+    mergePdfFailed: 'Couldn’t create the PDF. All photos are still here.',
     merging: 'Merging photos…',
     mergeFailed: 'Couldn’t merge the photos. Both are still here.',
-    mergeUnread: 'Couldn’t check the photos for a payment card number, so they weren’t merged. Both are still here. Try again.',
+    mergeUnread: 'Couldn’t check the photos for a payment card number, so they weren’t merged. All photos are still here. Try again.',
     save: 'Save documents',
     progress: (complete: number, total: number) => `Processed ${complete} of ${total} files`,
     results: (saved: number, remaining: number) =>

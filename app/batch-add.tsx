@@ -10,10 +10,10 @@ import { indexPdfAfterSave } from '../src/cards/readBackfill';
 import { PEOPLE_ENABLED } from '../src/config';
 import { dataUri } from '../src/hooks/useCardImage';
 import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
-import { canMergePhotos, readPdf, renderCover } from '../src/images/pdf';
+import { canMergePhotos, canPickPdf, readPdf, renderCover } from '../src/images/pdf';
 import { checkPhotoQuality } from '../src/images/photoQuality';
 import {
-  applyNameSuggestion, batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPhotos, PhotoUnreadError,
+  applyNameSuggestion, batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPdf, mergeBatchPhotos, PhotoUnreadError,
   pickBatchFiles, pickBatchPhotos, saveBatch, suggestBatchName,
 } from '../src/share/batchImport';
 import { importIssuesText } from '../src/share/documentImport';
@@ -186,21 +186,21 @@ export default function BatchAddScreen() {
     setItems((previous) => previous.filter((entry) => entry.file.path !== item.file.path));
     goTo(Math.min(selected, Math.max(0, items.length - 2)), false);
   };
-  const bothPhotos = items.length === 2 && items.every((item) => fileKind(item.file) === 'photo');
-  const merge = () => run(async () => {
+  const allPhotos = items.length >= 2 && items.every((item) => fileKind(item.file) === 'photo');
+  const bothPhotos = allPhotos && items.length === 2;
+  const merge = (pdf = false) => run(async () => {
     const [first, second] = items;
     setMergeMessage(s.merging);
     try {
-      const merged = await mergeBatchPhotos(first, second);
+      const merged = pdf ? await mergeBatchPdf(items) : await mergeBatchPhotos(first, second);
       if (!own([merged.file])) return;
-      discard(first.file.path);
-      discard(second.file.path);
+      for (const item of items) discard(item.file.path);
       setItems([merged]);
       goTo(0, false);
       setMergeMessage(undefined);
     } catch (e) {
       console.warn('Merging photos failed', e);
-      if (mounted.current) setMergeMessage(e instanceof PhotoUnreadError ? s.mergeUnread : s.mergeFailed);
+      if (mounted.current) setMergeMessage(e instanceof PhotoUnreadError ? s.mergeUnread : pdf ? s.mergePdfFailed : s.mergeFailed);
     }
   });
   const useBothSides = () => {
@@ -268,12 +268,13 @@ export default function BatchAddScreen() {
               <Text numberOfLines={1} style={{ fontSize: TYPE.caption }}>{item.name || index + 1}</Text>
             </Pressable>)}
           </ScrollView>
-          {bothPhotos && <View style={styles.actions}>
-            {canMergePhotos && <Button variant="secondary" label={s.merge} disabled={busy} onPress={merge} testID="batch-merge" />}
-            {items.every((item) => !item.imported && !item.cropped && !item.rotation && !item.paymentNumber)
+          {allPhotos && <View style={styles.actions}>
+            {canPickPdf && <Button variant="secondary" label={s.mergePdf} disabled={busy} onPress={() => merge(true)} testID="batch-merge-pdf" />}
+            {bothPhotos && canMergePhotos && <Button variant="secondary" label={s.merge} disabled={busy} onPress={() => merge()} testID="batch-merge" />}
+            {bothPhotos && items.every((item) => !item.imported && !item.cropped && !item.rotation && !item.paymentNumber)
               && <Button variant="secondary" label={s.pair} disabled={busy} onPress={useBothSides} />}
           </View>}
-          {bothPhotos && !!mergeMessage && <LiveText style={{ color: theme.text }} testID="batch-merge-status">{mergeMessage}</LiveText>}
+          {allPhotos && !!mergeMessage && <LiveText style={{ color: theme.text }} testID="batch-merge-status">{mergeMessage}</LiveText>}
         </>}
         {current && <Panel style={styles.group}>
           <Field label={s.name} hint={current.nameSuggested ? strings.edit.suggested : undefined}>
