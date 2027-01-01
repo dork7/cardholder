@@ -250,7 +250,7 @@ export default function BatchAddScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SpaceField value={defaults.spaceId} onChange={chooseSpace} />
         {!!items.length && <>
-          <Text accessibilityRole="header" style={styles.heading}>{s.review}</Text>
+          <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{s.review}</Text>
           <Text style={{ color: theme.muted }}>{s.position(selected + 1, items.length)}</Text>
           <FlatList horizontal pagingEnabled ref={pager} data={items} scrollEnabled={!busy} keyboardShouldPersistTaps="handled"
             showsHorizontalScrollIndicator={false} keyExtractor={(item) => item.file.path} extraData={selected}
@@ -265,7 +265,7 @@ export default function BatchAddScreen() {
               {fileKind(item.file) === 'photo'
                 ? <Image source={{ uri: item.cropped ? dataUri(item.cropped.thumbJpegBase64) : item.file.path }} style={styles.thumbnail} resizeMode="contain" />
                 : <RetroIcon name="pdf" color={theme.muted} />}
-              <Text numberOfLines={1} style={{ fontSize: TYPE.caption }}>{item.name || index + 1}</Text>
+              <Text numberOfLines={1} style={{ fontSize: TYPE.caption, color: index === selected ? theme.bannerText : theme.text }}>{item.name || index + 1}</Text>
             </Pressable>)}
           </ScrollView>
           {bothPhotos && <View style={styles.actions}>

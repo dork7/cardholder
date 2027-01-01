@@ -300,3 +300,27 @@ test('cancelling the Drive Picker leaves the review empty', async () => {
   expect(screen.queryByTestId('batch-import-status')).toBeNull();
   expect(mockFileInfo).not.toHaveBeenCalled();
 });
+
+import { palettes } from '../../ui/theme';
+
+let mockScheme: 'light' | 'dark' = 'light';
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: () => mockScheme,
+}));
+
+test('review text follows the active palette without dropping the selection', async () => {
+  const view = await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  for (const scheme of ['dark', 'light'] as const) {
+    mockScheme = scheme;
+    await view.rerender(<BatchAddScreen />);
+    const theme = palettes[scheme];
+    expect(screen.getByText(strings.batchAdd.review)).toHaveStyle({ color: theme.text });
+    expect(screen.getByText('first')).toHaveStyle({ color: theme.bannerText });
+    expect(screen.getByText('second')).toHaveStyle({ color: theme.text });
+    expect(screen.getByText(strings.batchAdd.name)).toHaveStyle({ color: theme.text });
+    expect(nameField()).toHaveStyle({ color: theme.text });
+    expect(screen.getByText(strings.batchAdd.tagHint)).toHaveStyle({ color: theme.muted });
+  }
+});
