@@ -36,6 +36,7 @@ jest.mock('expo-file-system', () => ({
   },
   Paths: { cache: {} },
 }));
+let mockSpace: string | undefined = 'travel';
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockRefresh = jest.fn(async () => {});
@@ -47,7 +48,7 @@ const mockPickPhotos = jest.fn();
 const mockSuggest = jest.fn();
 jest.mock('react-native-image-crop-picker', () => ({ openPicker: () => mockPickPhotos() }));
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ space: 'travel' }),
+  useLocalSearchParams: () => ({ space: mockSpace }),
   useRouter: () => ({ back: mockBack, replace: mockReplace }),
   usePreventRemove: (prevent: boolean) => mockPreventRemove(prevent),
 }));
@@ -70,6 +71,7 @@ const first = { path: 'file:///tmp/first.jpg', fileName: 'first.jpg', mimeType: 
 const second = { path: 'file:///tmp/second.jpg', fileName: 'second.jpg', mimeType: 'image/jpeg' };
 
 beforeEach(async () => {
+  mockSpace = 'travel';
   jest.clearAllMocks();
   const phone = await makeStore();
   mockPhone = { ...phone, settings: createSettings(phone.db) };
@@ -299,4 +301,24 @@ test('cancelling the Drive Picker leaves the review empty', async () => {
   expect(screen.queryByTestId('batch-name')).toBeNull();
   expect(screen.queryByTestId('batch-import-status')).toBeNull();
   expect(mockFileInfo).not.toHaveBeenCalled();
+});
+
+test('the current Space follows a pair back into Add and stays local to this session', async () => {
+  const view = await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(screen.getByTestId('assign-space-travel').props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('assign-space-family'));
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.pair }));
+  expect(mockReplace).toHaveBeenCalledWith('/edit/new?space=family');
+  takePendingShared();
+  await view.unmount();
+  mockSpace = undefined;
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  const saved = await mockPhone.store.list();
+  expect(saved).toHaveLength(2);
+  for (const card of saved) {
+    expect(['family', 'travel']).not.toContain(card.spaceId);
+  }
 });
