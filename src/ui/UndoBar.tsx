@@ -11,7 +11,7 @@ import { TYPE, useTheme } from './theme';
 // "Deleted Passport · Undo" while a removal can still be taken back (see app/undo.ts), floating in the
 // same glass as the home dock. The message is a live region, so screen readers hear it, and Undo is a
 // labelled button they can reach.
-export function UndoBar({ undo }: { undo: Undo }) {
+export function UndoBar({ undo, atTop = false }: { undo: Undo; atTop?: boolean }) {
   const theme = useTheme();
   const removal = useSyncExternalStore(undo.subscribe, undo.current);
   if (!removal) return null;
@@ -23,8 +23,8 @@ export function UndoBar({ undo }: { undo: Undo }) {
     });
 
   return (
-    <GlassSurface testID="undo-bar" style={styles.bar} strong>
-      <LiveText style={[styles.message, { color: theme.text }]} numberOfLines={2}>
+    <GlassSurface testID="undo-bar" style={[styles.bar, atTop && styles.top]} strong>
+      <LiveText style={[styles.message, { color: theme.text }]} numberOfLines={atTop ? undefined : 2}>
         {removal.message}
       </LiveText>
       <View style={styles.action}>
@@ -41,6 +41,8 @@ export function UndoBar({ undo }: { undo: Undo }) {
 }
 
 const styles = StyleSheet.create({
+  // Screen already applies the status bar inset outside its content wrapper.
+  top: { position: 'absolute', top: 0, start: 0, end: 0, zIndex: 1, borderRadius: 0 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

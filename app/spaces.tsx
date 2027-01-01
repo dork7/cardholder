@@ -30,7 +30,7 @@ import { UndoBar } from '../src/ui/UndoBar';
 import { showError } from '../src/ui/errorAlert';
 import { useInputStyle } from '../src/ui/Field';
 import { Screen } from '../src/ui/Surface';
-import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
+import { TabBar } from '../src/ui/TabBar';
 import { RADIUS, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
@@ -42,7 +42,6 @@ export default function SpacesScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const inputStyle = useInputStyle();
-  const clearance = useTabBarClearance();
   const confirmIdShare = useConfirmIdShare();
   const { find } = useSpaces();
   const selected = find(space);
@@ -166,7 +165,7 @@ export default function SpacesScreen() {
       share={picked.cards.length && !picked.notes.length ? share : undefined}
       remove={() => void run(() => deleteLibrarySelection(services, undo, picked, refresh))}
       testID="space-selection" deleteID="delete-space-selection" /> : <>
-      <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
+      <UndoBar undo={undo} atTop />
       <TabBar active="spaces" action={{ label: strings.home.addCard, onPress: () => router.push(`/edit/new?space=${selected.id}`), testID: 'showcase-add-button' }} />
     </>}
     {tagging && <TagSheet visible title={strings.tags.add} existing={allTags([...cards, ...notes, { tags: savedTags }])}
@@ -181,6 +180,5 @@ export default function SpacesScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 24 },
-  undoDock: { position: 'absolute', start: 16, end: 72 },
   group: { padding: 16, borderRadius: RADIUS.lg, gap: 4 },
 });

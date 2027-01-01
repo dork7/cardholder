@@ -21,7 +21,7 @@ import { Button } from '../src/ui/Button';
 import { useInputStyle } from '../src/ui/Field';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { Screen } from '../src/ui/Surface';
-import { TabBar, useTabBarClearance } from '../src/ui/TabBar';
+import { TabBar } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
 import { LiveText } from '../src/ui/LiveText';
 import { TRACKING, TYPE, useTheme } from '../src/ui/theme';
@@ -35,7 +35,6 @@ export default function NotesScreen() {
   const spaces = useSpaces();
   const inputStyle = useInputStyle();
   const insets = useSafeAreaInsets();
-  const clearance = useTabBarClearance();
   const [notes, setNotes] = useState<Note[]>([]);
   const [query, setQuery] = useState('');
   const settledQuery = useDebouncedQuery(query);
@@ -165,7 +164,7 @@ export default function NotesScreen() {
         move={() => setMoving(true)}
         remove={() => void runSelection(() => deleteNotesWithUndo(services.notes, undo, picked.notes.map(({ id }) => id), reload))}
         testID="note-selection" deleteID="delete-selected-notes" /> : <>
-        <View pointerEvents="box-none" style={[styles.undoDock, { bottom: clearance }]}><UndoBar undo={undo} /></View>
+        <UndoBar undo={undo} atTop />
         <TabBar active="notes" action={{ label: strings.notes.add, onPress: () => router.push('/note/new'), testID: 'add-note' }} />
       </>}
       {tagging && <TagSheet visible title={strings.tags.add} existing={allTags([...notes, { tags: savedTags }])} onClose={() => setTagging(false)}
@@ -177,7 +176,6 @@ export default function NotesScreen() {
 }
 
 const styles = StyleSheet.create({
-  undoDock: { position: 'absolute', start: 16, end: 72 },
   search: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
   heading: { fontSize: TYPE.section, fontWeight: '700', paddingTop: 12, paddingBottom: 6 },
   noteLink: { flex: 1, minHeight: 48, justifyContent: 'center' },
