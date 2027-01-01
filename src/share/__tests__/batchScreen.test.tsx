@@ -165,6 +165,22 @@ test('reviews the selection, applies shared settings, and saves an individual ov
   expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(mockBack.mock.invocationCallOrder[0]);
 });
 
+test('saved tags can be applied to all files and toggled per file', async () => {
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.defaults }));
+  await fireEvent.press(screen.getAllByTestId('tag-chip-Rail').at(-1)!);
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.apply }));
+  await fireEvent.press(screen.getByTestId('batch-item-1'));
+  const chip = () => screen.getByTestId('tag-chip-Rail');
+  expect(chip()).toBeChecked();
+  await fireEvent.press(chip());
+  expect(chip()).not.toBeChecked();
+  await fireEvent.press(chip());
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  expect((await mockPhone.store.list()).map((card) => card.tags)).toEqual([['Rail'], ['Rail']]);
+});
+
 test('a bad tag on another file stops the entire batch and shows only the tag error', async () => {
   await render(<BatchAddScreen />);
   await fireEvent.press(screen.getByTestId('batch-choose'));
@@ -299,20 +315,4 @@ test('cancelling the Drive Picker leaves the review empty', async () => {
   expect(screen.queryByTestId('batch-name')).toBeNull();
   expect(screen.queryByTestId('batch-import-status')).toBeNull();
   expect(mockFileInfo).not.toHaveBeenCalled();
-});
-
-test('saved tags can be applied to all files and toggled per file', async () => {
-  await render(<BatchAddScreen />);
-  await fireEvent.press(screen.getByTestId('batch-choose'));
-  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.defaults }));
-  await fireEvent.press(screen.getAllByTestId('tag-chip-Rail').at(-1)!);
-  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.apply }));
-  await fireEvent.press(screen.getByTestId('batch-item-1'));
-  const chip = () => screen.getByTestId('tag-chip-Rail');
-  expect(chip()).toBeChecked();
-  await fireEvent.press(chip());
-  expect(chip()).not.toBeChecked();
-  await fireEvent.press(chip());
-  await fireEvent.press(screen.getByTestId('batch-save'));
-  expect((await mockPhone.store.list()).map((card) => card.tags)).toEqual([['Rail'], ['Rail']]);
 });
