@@ -298,6 +298,17 @@ describe('document fields', () => {
     expect(mockUpdate.mock.calls[0][1]).toMatchObject({ name: 'Wallet', tags: [], expiresOn: null, readText: null });
   });
 
+  test('renaming a number-only document preserves its payment data without a kind choice', async () => {
+    mockParams = { id: 'card1' };
+    const saved = { number: paymentCard.number };
+    mockCards = [makeCard({ paymentCard: saved })];
+    await render(<EditCard />);
+    expect(screen.queryByLabelText('Document kind')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('card-name'), 'Travel card');
+    await save();
+    expect(mockUpdate.mock.calls[0][1]).toMatchObject({ name: 'Travel card', paymentCard: saved });
+  });
+
   test('reopening a number-only record never offers legacy fields', async () => {
     mockParams = { id: 'card1' };
     mockCards = [makeCard({ paymentCard: { number: paymentCard.number } })];
