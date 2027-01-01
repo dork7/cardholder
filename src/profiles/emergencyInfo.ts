@@ -91,8 +91,10 @@ export function setEmergencyChoices(settings: Settings, choices: readonly Emerge
 
 // Reads the option inside the same queue as Settings and restore so a refresh can't
 // publish an old choice after the user removes it.
-export function syncEmergencyProfile(settings: Settings, cards: readonly Card[]) {
+export function syncEmergencyProfile(settings: Settings, cards: readonly Card[], enabled = true) {
   return queue(async () => {
+    // Remove the public copy while retaining the saved choices for re-enabling.
+    if (!enabled) return native?.clear();
     if (native) await publish(settings, await getEmergencyChoices(settings), cards);
   });
 }

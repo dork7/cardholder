@@ -114,3 +114,11 @@ test('restoring leaves the lock-screen choice off even when a profile with the s
   expect(mockNative.write).not.toHaveBeenCalled();
   expect(await getEmergencyChoices(mockSettings)).toEqual([]);
 });
+
+test('hiding profiles clears the public copy but retains the emergency choice', async () => {
+  enabledId = profile.id;
+  await syncEmergencyProfile(mockSettings, [], false);
+  expect(mockNative.clear).toHaveBeenCalledTimes(1);
+  expect(mockNative.write).not.toHaveBeenCalled();
+  expect(enabledId).toBe(profile.id);
+});

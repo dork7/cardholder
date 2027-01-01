@@ -1,3 +1,4 @@
+import { visibleCards } from '../src/cards/visibleCards';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -23,7 +24,8 @@ const THUMB_W = 64;
 export default function RecentlyDeletedScreen() {
   const { services, refresh } = useApp();
   const theme = useTheme();
-  const [deleted, setDeleted] = useState<DeletedCard[] | null>(null);
+  const [allDeleted, setDeleted] = useState<DeletedCard[] | null>(null);
+  const deleted = allDeleted && visibleCards(allDeleted);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -89,7 +91,11 @@ export default function RecentlyDeletedScreen() {
       title: strings.recentlyDeleted.emptyTitle,
       body: strings.recentlyDeleted.emptyBody(deleted.length),
       label: strings.recentlyDeleted.emptyAction,
-      go: () => void erase('emptyRecentlyDeleted', () => services.store.eraseRecentlyDeleted()),
+      go: () => void erase('emptyRecentlyDeleted', async () => {
+        if (deleted.length === allDeleted?.length) return services.store.eraseRecentlyDeleted();
+        // Empty only the records included in the confirmation count.
+        for (const card of deleted) await services.store.erase(card.id);
+      }),
     });
   };
 

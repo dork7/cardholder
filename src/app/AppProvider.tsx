@@ -1,3 +1,5 @@
+import { visibleCards } from '../cards/visibleCards';
+import { PROFILES_ENABLED } from '../config';
 import { syncEmergencyProfile } from '../profiles/emergencyInfo';
 import { CustomSpace } from '../spaces/spaces';
 import { Note } from '../notes/noteStore';
@@ -82,7 +84,7 @@ async function readSnapshot(services: Services): Promise<AppSnapshot> {
     services.store.spaces.list(),
     services.store.tags.list(),
   ]);
-  return { cards, folders, people, notes, spaces, savedTags };
+  return { cards: visibleCards(cards), folders, people, notes, spaces, savedTags };
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -214,7 +216,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [services, undo, refresh]);
 
   useEffect(() => {
-    if (services) void syncEmergencyProfile(services.settings, cards).catch(() => console.warn('Emergency profile sync failed'));
+    if (services) void syncEmergencyProfile(services.settings, cards, PROFILES_ENABLED).catch(() => console.warn('Emergency profile sync failed'));
   }, [services, cards]);
 
   // The home screen widget follows the pinned cards and app lock. Only once the cards are open: before

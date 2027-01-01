@@ -136,6 +136,15 @@ describe('erasing for good', () => {
     expect(screen.queryByTestId('confirm-sheet')).toBeNull();
   });
 
+  test('Empty leaves hidden profiles alone', async () => {
+    mockDeleted.push({ ...deleted('p', 'Private profile', NOW), profile: { dateOfBirth: null, bloodGroup: 'O+', template: 'medical' } });
+    await render(<RecentlyDeletedScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: strings.recentlyDeleted.emptyLabel }));
+    expect(screen.getByText(strings.recentlyDeleted.emptyBody(2))).toBeTruthy();
+    await confirm();
+    expect(mockDeleted.map(({ id }) => id)).toEqual(['p']);
+  });
+
   test('Empty asks first, then erases every deleted document', async () => {
     await render(<RecentlyDeletedScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: strings.recentlyDeleted.emptyLabel }));

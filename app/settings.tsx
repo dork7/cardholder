@@ -1,3 +1,4 @@
+import { visibleCards } from '../src/cards/visibleCards';
 import * as Application from 'expo-application';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
@@ -8,7 +9,7 @@ import { DriveProblem, loadDriveBackup } from '../src/backup/drive/driveBackup';
 import { googleAuth } from '../src/backup/drive/googleAuth';
 import { useApp } from '../src/app/AppProvider';
 import { emergencyInfoAvailable } from '../src/profiles/emergencyInfo';
-import { PEOPLE_ENABLED } from '../src/config';
+import { PEOPLE_ENABLED, PROFILES_ENABLED } from '../src/config';
 import { ProblemsSettings } from '../src/diagnostics/ProblemsSettings';
 import { WidgetSettings } from '../src/widget/WidgetSettings';
 import { authenticate, deviceLockAvailable } from '../src/security/deviceAuth';
@@ -67,7 +68,7 @@ export default function SettingsScreen() {
       services.store.lastChangeAt().then(setDocumentsChangedAt).catch(() => {});
       services.store
         .listRecentlyDeleted()
-        .then((deleted) => setDeletedCount(deleted.length))
+        .then((deleted) => setDeletedCount(visibleCards(deleted).length))
         .catch(() => {});
     }, [services]),
   );
@@ -169,7 +170,7 @@ export default function SettingsScreen() {
           {Platform.OS === 'android' && googleAuth.isAvailable() && <Button variant="secondary" label={strings.driveBackup.title} onPress={() => router.push('/drive-backup')} testID="drive-backup" />}
           {Platform.OS === 'android' && <Button variant="secondary" label={strings.autoBackup.title} onPress={() => router.push('/auto-backup')} />}
         </Section>
-        {emergencyInfoAvailable && <Section title={strings.emergency.title}>
+        {PROFILES_ENABLED && emergencyInfoAvailable && <Section title={strings.emergency.title}>
           <Button variant="secondary" label={strings.emergency.settings} onPress={() => router.push('/emergency-info')} />
         </Section>}
         {canSelfUpdate && <UpdateSection />}

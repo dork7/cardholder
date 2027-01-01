@@ -1,3 +1,5 @@
+// Keep saved profiles and their backups while their screens are unavailable.
+export const PROFILES_ENABLED = false;
 // Notes are hidden for now: no tab, add action, shortcut or sections. Their data and screens stay.
 export const NOTES_ENABLED = false;
 // People are hidden for now (owners are tags instead): no People screen, Person field, filter or
