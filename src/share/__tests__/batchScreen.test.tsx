@@ -193,6 +193,26 @@ test('changing the batch Space updates existing files and files added later', as
   expect((await mockPhone.store.list()).map(({ spaceId }) => spaceId)).toEqual(['home', 'home']);
 });
 
+test('the current Space follows a pair back into Add and stays local to this session', async () => {
+  const view = await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  expect(screen.getByTestId('assign-space-travel').props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('assign-space-family'));
+  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.pair }));
+  expect(mockReplace).toHaveBeenCalledWith('/edit/new?space=family');
+  takePendingShared();
+  await view.unmount();
+  mockSpace = undefined;
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  const saved = await mockPhone.store.list();
+  expect(saved).toHaveLength(2);
+  for (const card of saved) {
+    expect(['family', 'travel']).not.toContain(card.spaceId);
+  }
+});
+
 test('two photos still offer the original front and back workflow', async () => {
   await render(<BatchAddScreen />);
   await fireEvent.press(screen.getByTestId('batch-choose'));
@@ -301,24 +321,4 @@ test('cancelling the Drive Picker leaves the review empty', async () => {
   expect(screen.queryByTestId('batch-name')).toBeNull();
   expect(screen.queryByTestId('batch-import-status')).toBeNull();
   expect(mockFileInfo).not.toHaveBeenCalled();
-});
-
-test('the current Space follows a pair back into Add and stays local to this session', async () => {
-  const view = await render(<BatchAddScreen />);
-  await fireEvent.press(screen.getByTestId('batch-choose'));
-  expect(screen.getByTestId('assign-space-travel').props.accessibilityState.checked).toBe(true);
-  await fireEvent.press(screen.getByTestId('assign-space-family'));
-  await fireEvent.press(screen.getByRole('button', { name: strings.batchAdd.pair }));
-  expect(mockReplace).toHaveBeenCalledWith('/edit/new?space=family');
-  takePendingShared();
-  await view.unmount();
-  mockSpace = undefined;
-  await render(<BatchAddScreen />);
-  await fireEvent.press(screen.getByTestId('batch-choose'));
-  await fireEvent.press(screen.getByTestId('batch-save'));
-  const saved = await mockPhone.store.list();
-  expect(saved).toHaveLength(2);
-  for (const card of saved) {
-    expect(['family', 'travel']).not.toContain(card.spaceId);
-  }
 });
