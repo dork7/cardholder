@@ -121,30 +121,30 @@ export default function SpacesScreen() {
   return <Screen style={{ paddingTop: insets.top }}>
     <ShowcaseHeader title={strings.spaces.title}>
       <ShowcaseSearchButton />
-      <ShowcaseIcon icon="settings" label="Settings" onPress={() => router.push('/settings')} />
+      <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </ShowcaseHeader>
     <KeyboardAvoid><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <SpaceCarousel cards={cards} notes={notes} selected={selected.id}
         onSelect={select} onNew={() => setForm('new')} />
       <ShowcaseSectionHeading title={selected.name} />
       {custom && <Button variant="secondary" label={strings.spaces.editSpace} onPress={() => setForm(custom)} />}
-      <TextInput accessibilityLabel="Search this space" placeholder="Search this space" placeholderTextColor={theme.muted}
+      <TextInput accessibilityLabel={strings.spaces.search} placeholder={strings.spaces.search} placeholderTextColor={theme.muted}
         value={query} onChangeText={(value) => { selection.clear(); setQuery(value); }} style={inputStyle} testID="space-search" />
       <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
-        <ShowcaseSectionHeading title="Documents" />
+        <ShowcaseSectionHeading title={strings.spaces.documents} />
         {selection.active && documents.length > 0 && <Button variant="secondary" disabled={busy || query.trim() !== settled.trim()}
-          label={strings.selection.selectAll} accessibilityLabel={strings.selection.selectSection('Documents')}
+          label={strings.selection.selectAll} accessibilityLabel={strings.selection.selectSection(strings.spaces.documents)}
           onPress={() => selection.selectAll(documents.map(({ id }) => `document:${id}`))} />}
-        {documents.length ? documents.map((card) => <ShowcaseDocumentRow key={card.id} card={card} selection={rowSelection(`document:${card.id}`)} />) :
-          <EmptySection>{query ? 'No matching documents.' : 'No documents in this space yet.'}</EmptySection>}
+        {documents.length ? documents.map((card) => <ShowcaseDocumentRow key={card.id} card={card} inSpace selection={rowSelection(`document:${card.id}`)} />) :
+          <EmptySection>{query ? strings.spaces.noMatchingDocuments : strings.spaces.noDocuments}</EmptySection>}
       </View>
       {NOTES_ENABLED && <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
-        <ShowcaseSectionHeading title="Notes" />
+        <ShowcaseSectionHeading title={strings.spaces.notes} />
         {selection.active && spaceNotes.length > 0 && <Button variant="secondary" disabled={busy || query.trim() !== settled.trim()}
-          label={strings.selection.selectAll} accessibilityLabel={strings.selection.selectSection('Notes')}
+          label={strings.selection.selectAll} accessibilityLabel={strings.selection.selectSection(strings.spaces.notes)}
           onPress={() => selection.selectAll(spaceNotes.map(({ id }) => `note:${id}`))} />}
-        {spaceNotes.length ? spaceNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} selection={rowSelection(`note:${note.id}`)} />) :
-          <EmptySection>{query ? 'No matching notes.' : 'No notes in this space yet.'}</EmptySection>}
+        {spaceNotes.length ? spaceNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} inSpace selection={rowSelection(`note:${note.id}`)} />) :
+          <EmptySection>{query ? strings.spaces.noMatchingNotes : strings.spaces.noNotes}</EmptySection>}
       </View>}
       {error && <LiveText style={{ color: theme.danger }}>{error}</LiveText>}
       {custom && <Button variant="danger" label={strings.spaces.deleteSpace} onPress={() => setConfirm('choice')} />}

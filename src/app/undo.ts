@@ -10,6 +10,10 @@ export interface Removal {
   message: string;
   // Which error the bar shows when `undo` rejects; deleted documents ('undo') by default.
   failure?: ErrorAction;
+  // The bar's button, Undo unless given. A notice that only reports something done ("Saved 5
+  // documents to Personal") names its own action, such as View, or passes null for none.
+  action?: { label: string; hint?: string } | null;
+  // Runs when the button is pressed: reverses the removal, or does the notice's own action.
   undo(): Promise<void>;
 }
 

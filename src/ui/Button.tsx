@@ -24,8 +24,8 @@ export interface ButtonProps {
 export function Button({ icon, label, onPress, onLongPress, variant = 'primary', disabled = false, testID, accessibilityLabel, accessibilityHint }: ButtonProps) {
   const theme = useTheme();
   const primary = variant === 'primary';
-  // Primary actions use the orange fill; secondary actions sit on a quiet surface.
-  const labelColor = primary ? '#FFFFFF' : variant === 'danger' ? theme.danger : theme.text;
+  // Primary actions use the orange fill with an ink label (4.5:1); secondary actions sit on a quiet surface.
+  const labelColor = primary ? theme.onAction : variant === 'danger' ? theme.danger : theme.text;
   // The outline is what shows where a transparent button is, so it needs 3:1 against the page
   // (hairline `border` is far too faint for that): mid grey for secondary, red for danger.
   const outline = primary ? theme.action : variant === 'danger' ? theme.danger : theme.rosette;

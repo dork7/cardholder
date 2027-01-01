@@ -58,7 +58,7 @@ export default function LibrarySearch() {
       }
     }
   }
-  const status = !query.trim() ? s.prompt : query.trim() !== settled.trim() ? strings.home.searching : s.noResults;
+  const status = !query.trim() ? s.prompt : query.trim() !== settled.trim() ? strings.home.searching : NOTES_ENABLED ? s.noResults : s.noDocuments;
   return (
     <Screen style={styles.screen}>
       <KeyboardAvoid>

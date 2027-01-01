@@ -54,3 +54,11 @@ test('only a button that must be held has the fill that shows the hold', async (
   // Empty until it is pressed.
   expect(StyleSheet.flatten(screen.getByTestId('hold-fill').props.style).width).toBe('0%');
 });
+
+test.each(['light', 'dark'] as const)('a primary label reaches 4.5:1 on its orange fill (%s)', async (scheme) => {
+  mockScheme = scheme;
+  await render(<Button label="Save" onPress={() => {}} />);
+  const fill = StyleSheet.flatten(screen.getByRole('button', { name: 'Save' }).props.style).backgroundColor as string;
+  const label = StyleSheet.flatten(screen.getByText('Save').props.style).color as string;
+  expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
+});

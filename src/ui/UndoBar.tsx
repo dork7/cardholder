@@ -27,15 +27,15 @@ export function UndoBar({ undo, atTop = false }: { undo: Undo; atTop?: boolean }
       <LiveText style={[styles.message, { color: theme.text }]} numberOfLines={atTop ? undefined : 2}>
         {removal.message}
       </LiveText>
-      <View style={styles.action}>
+      {removal.action !== null && <View style={styles.action}>
         <Button
           variant="secondary"
-          label={strings.undo.undo}
-          accessibilityHint={strings.undo.undoHint}
+          label={removal.action?.label ?? strings.undo.undo}
+          accessibilityHint={removal.action ? removal.action.hint : strings.undo.undoHint}
           onPress={() => void press()}
           testID="undo-button"
         />
-      </View>
+      </View>}
     </GlassSurface>
   );
 }

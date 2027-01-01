@@ -7,6 +7,7 @@ import { useCardImage } from '../hooks/useCardImage';
 import { strings } from '../strings';
 import { CardPicture } from './CardPicture';
 import { ExpiryAlert } from './ExpiryAlert';
+import { SelectionMark } from './SelectionMark';
 import { Panel } from './Surface';
 import { Text } from './Text';
 import { RADIUS, TRACKING, TYPE, useTheme } from './theme';
@@ -96,6 +97,11 @@ function PinnedPanel({ card, now, actions }: { card: Card; now: Date; actions: R
           {needsExpiryAlert(card, now) && (
             <View style={styles.alert}><ExpiryAlert size={22} testID={`expiry-alert-${card.id}`} /></View>
           )}
+          {actions.selecting && (
+            <View style={[styles.mark, { backgroundColor: theme.surface }]}>
+              <SelectionMark selected={actions.selected?.has(card.id) ?? false} testID={`select-mark-${card.id}`} />
+            </View>
+          )}
         </View>
         <Text style={[styles.panelName, { color: theme.text }]} numberOfLines={1}>{name}</Text>
         <Text style={[styles.meta, { color: isWarning(card, now) && expiryStatus(card, now).kind === 'expired' ? theme.danger : theme.muted }]} numberOfLines={1}>{meta}</Text>
@@ -125,6 +131,7 @@ function Row({ card, meta, first, actions }: { card: Card; meta: string; first: 
       style={({ pressed }) => [styles.row, { borderColor: theme.border, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
         backgroundColor: actions.selecting && actions.selected?.has(card.id) ? theme.bannerBg : 'transparent', opacity: pressed ? 0.7 : 1 }]}
     >
+      {actions.selecting && <SelectionMark selected={actions.selected?.has(card.id) ?? false} testID={`select-mark-${card.id}`} />}
       <View style={[styles.thumb, { backgroundColor: theme.bg }]}>
         <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} radius={3} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
@@ -151,6 +158,7 @@ const styles = StyleSheet.create({
   panel: { padding: 12, gap: 4 },
   photo: { aspectRatio: 1.585, borderRadius: RADIUS.sm, overflow: 'hidden', marginBottom: 6 },
   alert: { position: 'absolute', top: 8, start: 8 },
+  mark: { position: 'absolute', top: 8, end: 8, borderRadius: 14, padding: 2 },
   panelName: { fontSize: TYPE.body, fontWeight: '700' },
   meta: { fontSize: TYPE.secondary },
   rows: { paddingHorizontal: 12 },

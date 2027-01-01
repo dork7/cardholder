@@ -24,3 +24,25 @@ test.each(['light', 'dark'] as const)('document library panels use one opaque %s
     expect(StyleSheet.flatten(surface.props.style).elevation).toBe(0);
   }
 });
+
+test.each(['light', 'dark'] as const)('while selecting, each row and panel shows a check mark, not only a tint (%s)', async (scheme) => {
+  mockScheme = scheme;
+  const theme = palettes[scheme];
+  const passport = makeCard({ id: 'passport', name: 'Passport', pinned: true });
+  const visa = makeCard({ id: 'visa', name: 'Visa' });
+  const props = { onOpen: () => {}, onToggle: () => {}, selecting: true, selected: new Set(['passport']) };
+  await render(<>
+    <PinnedPanels cards={[passport]} {...props} />
+    <DocumentRows cards={[visa]} {...props} />
+  </>);
+  const chosen = StyleSheet.flatten(screen.getByTestId('select-mark-passport', { includeHiddenElements: true }).props.style);
+  const open = StyleSheet.flatten(screen.getByTestId('select-mark-visa', { includeHiddenElements: true }).props.style);
+  expect(chosen).toMatchObject({ backgroundColor: theme.accent, borderColor: theme.accent });
+  expect(open).toMatchObject({ backgroundColor: 'transparent', borderColor: theme.rosette });
+  expect(screen.getByTestId('row-visa').props.accessibilityState).toEqual({ selected: false });
+});
+
+test('outside selection there is no check mark', async () => {
+  await render(<DocumentRows cards={[makeCard({ id: 'visa' })]} onOpen={() => {}} />);
+  expect(screen.queryByTestId('select-mark-visa', { includeHiddenElements: true })).toBeNull();
+});

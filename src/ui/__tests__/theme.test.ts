@@ -33,6 +33,11 @@ describe.each(Object.entries(palettes))('%s palette', (_, t) => {
     expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5);
   });
 
+  test('primary button, add button and dock action labels reach 4.5:1 on the orange action fill', () => {
+    expect(contrast(t.onAction, t.action)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.dock.onAction, t.dock.action)).toBeGreaterThanOrEqual(4.5);
+  });
+
   test('destructive text reaches 4.5:1 on the page', () => {
     expect(contrast(t.danger, t.bg)).toBeGreaterThanOrEqual(4.5);
   });
