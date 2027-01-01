@@ -1,25 +1,29 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
 import { cardMarkdown } from '../src/cards/cardMarkdown';
 import { displayName } from '../src/cards/display';
+import { Card } from '../src/cards/types';
 import { searchDocumentTitles } from '../src/cards/documentSearch';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
 import { NOTES_ENABLED } from '../src/config';
+import { useCardImage } from '../src/hooks/useCardImage';
 import { findNotes } from '../src/notes/noteStore';
 import { searchSnippet } from '../src/search/librarySearch';
 import { strings } from '../src/strings';
 import { useInputStyle } from '../src/ui/Field';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { LiveText } from '../src/ui/LiveText';
+import { CardPicture } from '../src/ui/CardPicture';
+import { RetroIcon } from '../src/ui/RetroIcon';
 import { Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
 import { TYPE, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
 const s = strings.librarySearch;
-type Result = { key: string; href: `/card/${string}` | `/note-view/${string}`; type: string; title: string; snippet: string };
+type Result = { key: string; href: `/card/${string}` | `/note-view/${string}`; type: string; title: string; snippet: string; card?: Card };
 
 export default function LibrarySearch() {
   const { cards, folders, notes } = useApp();
@@ -38,6 +42,7 @@ export default function LibrarySearch() {
         href: `/card/${card.id}`,
         type: card.profile ? s.profile : s.document,
         title,
+        card,
         snippet: searchDocumentTitles([card], settled).length
           ? '' : searchSnippet(cardMarkdown(card, folders).replace(/^#+\s*|^\s*- \*\*|\*\*|^\x60{3,}\w*/gm, ''), settled),
       });
@@ -82,9 +87,12 @@ export default function LibrarySearch() {
             onPress={() => router.push(item.href)}
             style={[styles.row, { borderBottomColor: theme.border }]}
           >
-            <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
-            <Text style={[styles.secondary, { color: theme.muted }]}>{item.type}</Text>
-            {!!item.snippet && <Text numberOfLines={3} style={[styles.secondary, { color: theme.text }]}>{item.snippet}</Text>}
+            <ResultThumb card={item.card} testID={`search-thumb-${item.key}`} />
+            <View style={styles.rowText}>
+              <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
+              <Text style={[styles.secondary, { color: theme.muted }]}>{item.type}</Text>
+              {!!item.snippet && <Text numberOfLines={3} style={[styles.secondary, { color: theme.text }]}>{item.snippet}</Text>}
+            </View>
           </Pressable>
         )}
       />
@@ -93,9 +101,30 @@ export default function LibrarySearch() {
   );
 }
 
+// A document's small preview (a PDF's is its cover page, the first unless changed), or an icon when
+// there is none to show: a note, or a document whose picture hasn't loaded or is missing.
+function ResultThumb({ card, testID }: { card?: Card; testID: string }) {
+  const theme = useTheme();
+  const uri = useCardImage(card, 'thumb');
+  const icon = !card ? 'note' : card.profile ? 'profile' : card.pdf ? 'pdf' : 'documents';
+  return (
+    <View style={[styles.thumb, { backgroundColor: theme.bg, borderColor: theme.border }]} testID={testID}
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {card && uri ? (
+        <>
+          <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} radius={3} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
+        </>
+      ) : <View testID={`${testID}-placeholder`}><RetroIcon name={icon} size={20} color={theme.muted} /></View>}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { paddingHorizontal: 16, paddingTop: 8 },
-  row: { minHeight: 48, gap: 4, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowText: { flex: 1, minWidth: 0, gap: 4 },
+  thumb: { width: 48, height: 30, marginTop: 2, borderRadius: 3, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: TYPE.body, fontWeight: '600' },
   secondary: { fontSize: TYPE.secondary },
   status: { paddingVertical: 16, fontSize: TYPE.body },
