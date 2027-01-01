@@ -55,7 +55,7 @@ export default function BatchAddScreen() {
   const owned = useRef(new Set<string>());
   const mounted = useRef(false);
   const working = useRef(false);
-  const [defaults, setDefaults] = useState<BatchDefaults>(() => ({ tags: '', personId: null, spaceId: storedSpaceId(space) }));
+  const [defaults, setDefaults] = useState<BatchDefaults>(() => ({ tags: '', personId: null, spaceId: storedSpaceId(space ?? 'others') }));
   const initialDefaults = useRef(defaults);
   const [items, setItems] = useState<BatchItem[]>([]);
   const [selected, setSelected] = useState(0);

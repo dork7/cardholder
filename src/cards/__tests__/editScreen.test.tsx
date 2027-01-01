@@ -1422,11 +1422,11 @@ describe('taking a photo with the camera', () => {
 describe('Space', () => {
   const chip = (id: string) => screen.getByTestId(`assign-space-${id}`).props.accessibilityState;
 
-  test('a new document starts in Personal and saves the Space chosen', async () => {
+  test('a new document starts in Others and saves the Space chosen', async () => {
     await fillNewCard();
     expect(screen.getAllByTestId(/^(assign-space-personal|edit-tags|card-name)$/).map((node) => node.props.testID))
       .toEqual(['assign-space-personal', 'edit-tags', 'card-name']);
-    expect(chip('personal')).toMatchObject({ checked: true });
+    expect(chip('others')).toMatchObject({ checked: true });
     await fireEvent.press(screen.getByTestId('assign-space-family'));
     expect(chip('family')).toMatchObject({ checked: true });
     await save();

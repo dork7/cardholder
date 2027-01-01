@@ -332,7 +332,7 @@ export function createCardStore({
         ...fields,
         paymentCard: cleanPaymentCard(fields.paymentCard),
         readText: fields.paymentCard ? null : fields.readText,
-        ...(fields.spaceId !== undefined && { spaceId: await currentSpaceId(db, aead, fields.spaceId) }),
+        spaceId: await currentSpaceId(db, aead, fields.spaceId ?? 'others'),
         expiresOn: fields.profile ? null : fields.expiresOn,
         id,
         pinned: false,

@@ -672,7 +672,7 @@ export default function EditCard() {
             )}
           </Panel>
           <Panel style={styles.group} onLayout={onPanelLayout('details')} testID="edit-details">
-            <SpaceField value={draft.spaceId} onChange={(spaceId) => update({ spaceId })} />
+            <SpaceField value={draft.spaceId ?? (isNew ? 'others' : undefined)} onChange={(spaceId) => update({ spaceId })} />
             <View testID="edit-tags" onLayout={(e) => { tagsY.current = e.nativeEvent.layout.y; }}><Field label={strings.edit.tags} error={errorText('bad-tags')} hint={suggestedHint('tags')}>
               <TagChips
                 tags={offeredTags}

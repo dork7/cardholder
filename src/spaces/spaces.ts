@@ -5,6 +5,7 @@ export const SPACES = [
   { id: 'family', name: 'Family' },
   { id: 'home', name: 'Home' },
   { id: 'travel', name: 'Travel' },
+  { id: 'others', name: 'Others' },
 ] as const;
 
 export const SPACE_COLORS = ['lavender', 'sage', 'sand', 'blue', 'rose', 'graphite'] as const;

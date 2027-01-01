@@ -166,7 +166,7 @@ test('a trashed or deleted document folder is made again with all its files', as
   t.drive.user.remove(state.documents[lease.id].folderId);
   await t.run();
   expect(t.calls().createFolder.map(([name, parent]) => [name, parent]).sort()).toEqual([
-    ['Lease', state.spaces.travel.folderId], ['Passport', state.spaces.personal.folderId]]);
+    ['Lease', state.spaces.travel.folderId], ['Passport', state.spaces.others.folderId]]);
   expect(t.calls().upload.map(([, name]) => name).sort()).toEqual(['Lease.pdf', 'back.jpg', 'details.json', 'details.json', 'front.jpg']);
   expect(t.calls()).toMatchObject({ replace: [], rename: [], move: [], trash: [] });
   const after = await t.mirror();
