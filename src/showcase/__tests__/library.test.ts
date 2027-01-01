@@ -36,6 +36,11 @@ test('a newly added document is the latest visit until another document is opene
 test('upgrading existing records uses Personal for absent or unknown assignments', async () => {
   const { db, store, notes, aead, blobs } = await makeStore();
   const card = await store.create(fields({ tags: ['Insurance'] }), images('old'));
+  // Remove the new-document default to reproduce a legacy payload.
+  const row = await db.getFirstAsync<{ payload: Uint8Array }>('SELECT payload FROM cards WHERE id = ?', [card.id]);
+  const legacy = JSON.parse(utf8.decode(aead.open(row!.payload)));
+  delete legacy.spaceId;
+  await db.runAsync('UPDATE cards SET payload = ? WHERE id = ?', [aead.seal(utf8.encode(JSON.stringify(legacy))), card.id]);
   await notes.save('note', { title: 'Old note', body: 'Call' });
   await notes.setDocument('note', card.id);
   await db.execAsync('DROP TABLE document_visits; PRAGMA user_version = 7');
@@ -94,6 +99,6 @@ test.each(['merge', 'replace'] as const)('encrypted backup %s preserves assignme
   expect(await target.store.get(card.id)).toMatchObject({ name: 'Passport', spaceId: 'travel', tags: ['Travel'], personId: person.id });
   expect(await target.store.listPeople()).toContainEqual(person);
   expect(await target.notes.get('note')).toMatchObject({ body: 'Call tomorrow', spaceId: 'family', tags: ['Policy'], documentId: card.id });
-  expect(spaceFor((await target.store.get(olderCard.id))?.spaceId).id).toBe('personal');
+  expect(spaceFor((await target.store.get(olderCard.id))?.spaceId).id).toBe('others');
   expect(spaceFor((await target.notes.get('older-note'))?.spaceId).id).toBe('personal');
 });

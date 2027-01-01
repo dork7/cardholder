@@ -168,7 +168,7 @@ test('restoring over an app with the same items offers the same conflicts, merge
 test('a broken details.json or a missing file skips that document; the rest restore', async () => {
   const { drive, passport, lease } = await mirrored();
   const root = 'Doc Keeper Backups';
-  fileIn(drive, [root, 'Personal', 'Passport'], 'details.json').bytes = utf8.encode('{ not json');
+  fileIn(drive, [root, 'Others', 'Passport'], 'details.json').bytes = utf8.encode('{ not json');
   fileIn(drive, [root, 'Travel', 'Lease'], 'Lease.pdf').trashed = true;
   fileIn(drive, [root, 'Travel', 'Notes'], 'Visa checklist.md').bytes = utf8.encode('Just some text');
   const { snapshot, skipped } = await read(drive);

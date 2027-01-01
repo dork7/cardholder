@@ -707,3 +707,12 @@ describe('Recently deleted', () => {
     expect(await store.listRecentlyDeleted()).toEqual([]);
   });
 });
+
+test('new documents reopen in Others unless a Space was explicitly assigned', async () => {
+  const { store, db, blobs, aead } = await makeStore();
+  const unassigned = await store.create(fields(), images('one'));
+  const personal = await store.create(fields({ spaceId: 'personal' }), images('two'));
+  const reopened = createCardStore({ db, blobs, aead });
+  expect(await reopened.get(unassigned.id)).toMatchObject({ spaceId: 'others' });
+  expect(await reopened.get(personal.id)).toMatchObject({ spaceId: 'personal' });
+});

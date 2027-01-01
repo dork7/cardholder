@@ -27,7 +27,7 @@ function tree(drive: Drive, parent: string | null = null): Tree {
 const top = (drive: Drive) => (tree(drive)['Doc Keeper Backups/'] ?? {}) as Tree;
 const cardholderFiles = (drive: Drive) => Object.keys(top(drive)).filter((name) => name.endsWith('.cardholder'));
 const spaceFolders = (drive: Drive) => Object.keys(top(drive)).filter((name) => name.endsWith('/')).sort();
-const SPACES = ['Family/', 'Home/', 'Personal/', 'Travel/'];
+const SPACES = ['Family/', 'Home/', 'Others/', 'Personal/', 'Travel/'];
 
 async function setup() {
   const made = await makeStore();
@@ -95,14 +95,14 @@ describe('encrypted to readable', () => {
     expect(await t.backup.switchMode({ mode: 'readable' })).toBe('switched');
 
     expect(spaceFolders(t.drive)).toEqual(SPACES);
-    expect(top(t.drive)['Personal/']).toEqual({ 'Passport/': { 'front.jpg': 'file', 'details.json': 'file' } });
+    expect(top(t.drive)['Others/']).toEqual({ 'Passport/': { 'front.jpg': 'file', 'details.json': 'file' } });
     expect(top(t.drive)['Travel/']).toEqual({ 'Notes/': { 'Visa checklist.md': 'file' } });
     // Only the file the app didn't record is left of the encrypted kind.
     expect(cardholderFiles(t.drive)).toEqual(['by-hand.cardholder']);
     expect(t.drive.files.has(own)).toBe(true);
     const config = await t.config();
     expect(config).toMatchObject({ mode: 'readable', files: [], folderId, lastRun: 42 * DAY, problem: null });
-    expect(Object.keys(config.mirror!.spaces)).toHaveLength(4);
+    expect(Object.keys(config.mirror!.spaces)).toHaveLength(5);
     expect(t.secret()).toBeNull();
     expect(await t.settings.getNumber('lastExportAt')).toBe(42 * DAY);
   });
@@ -114,7 +114,7 @@ describe('encrypted to readable', () => {
     await t.store.create(fields({ name: 'Visa' }), images('visa'));
     t.advance(1);
     expect(await t.backup.run()).toBe('done');
-    expect(Object.keys(top(t.drive)['Personal/'] as Tree).sort()).toEqual(['Passport/', 'Visa/']);
+    expect(Object.keys(top(t.drive)['Others/'] as Tree).sort()).toEqual(['Passport/', 'Visa/']);
     expect(cardholderFiles(t.drive)).toEqual([]);
   });
 
@@ -235,7 +235,7 @@ describe('readable to encrypted', () => {
     t.breakAfter('trash', 1);
     expect(await t.backup.switchMode({ mode: 'encrypted', passphrase: NEW_PASS })).toBe('switched');
     expect((await t.config()).mode).toBe('encrypted');
-    expect(spaceFolders(t.drive)).toHaveLength(3);
+    expect(spaceFolders(t.drive)).toHaveLength(4);
 
     t.healDrive();
     t.advance(1);

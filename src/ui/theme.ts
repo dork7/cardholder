@@ -34,12 +34,12 @@ export interface Theme {
   blurTint: 'light' | 'dark';
   dock: { bar: string; chip: string; idle: string; selected: string; edge: string; action: string; onAction: string };
   spaceColors: Record<SpaceColor, string>;
-  showcase: { start: string; end: string; ink: string; spaces: Record<'personal' | 'family' | 'home' | 'travel', string> };
+  showcase: { start: string; end: string; ink: string; spaces: Record<'personal' | 'family' | 'home' | 'travel' | 'others', string> };
 }
 
 const light: Theme = {
   spaceColors: { lavender: '#E9E4DC', sage: '#E0ECE5', sand: '#EFE6D7', blue: '#DFEAE7', rose: '#F1E5DE', graphite: '#E4E4DF' },
-  showcase: { start: COLORS.night, end: COLORS.night, ink: '#FFFFFF', spaces: { personal: '#E9E4DC', family: '#E0ECE5', home: '#EFE6D7', travel: '#DFEAE7' } },
+  showcase: { start: COLORS.night, end: COLORS.night, ink: '#FFFFFF', spaces: { personal: '#E9E4DC', family: '#E0ECE5', home: '#EFE6D7', travel: '#DFEAE7', others: '#E8E5EE' } },
   counterBg: COLORS.night,
   dock: { bar: COLORS.night, chip: COLORS.nightRaised, idle: '#AEB7B3', selected: '#FFFFFF', edge: 'transparent', action: COLORS.orange, onAction: '#FFFFFF' },
   bg: COLORS.bg, surface: COLORS.surface,
@@ -53,7 +53,7 @@ const light: Theme = {
 
 const dark: Theme = {
   spaceColors: { lavender: '#34332F', sage: '#293A33', sand: '#3B352A', blue: '#2A3938', rose: '#3B302E', graphite: '#343A36' },
-  showcase: { start: COLORS.night, end: COLORS.night, ink: '#FFFFFF', spaces: { personal: '#34332F', family: '#293A33', home: '#3B352A', travel: '#2A3938' } },
+  showcase: { start: COLORS.night, end: COLORS.night, ink: '#FFFFFF', spaces: { personal: '#34332F', family: '#293A33', home: '#3B352A', travel: '#2A3938', others: '#34313D' } },
   counterBg: COLORS.night,
   dock: { bar: COLORS.night, chip: COLORS.nightRaised, idle: '#AEB7B3', selected: '#FFFFFF', edge: 'transparent', action: COLORS.orange, onAction: '#FFFFFF' },
   bg: '#171E1B', surface: '#252D29', glass: '#252D29', glassStrong: '#252D29',

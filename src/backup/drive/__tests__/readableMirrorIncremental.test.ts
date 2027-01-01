@@ -133,7 +133,7 @@ test('a deleted document stays while in Recently deleted, then is trashed once e
   await t.store.moveToRecentlyDeleted(passport.id);
   await t.run();
   expect(t.calls()).toMatchObject({ upload: [], replace: [], rename: [], move: [], trash: [] });
-  expect(top(t.drive)['Personal/']).toHaveProperty(['Passport/']);
+  expect(top(t.drive)['Others/']).toHaveProperty(['Passport/']);
   // Restored from Recently deleted: nothing to do.
   await t.store.restore(passport.id);
   await t.run();
@@ -214,12 +214,12 @@ test('a new document doesn\'t take the name of one still in Recently deleted', a
   await t.store.moveToRecentlyDeleted(passport.id);
   const second = await t.store.create(fields({ name: 'Passport' }), images('new-passport'));
   await t.run();
-  expect(Object.keys(top(t.drive)['Personal/']).sort()).toEqual(['Passport (2)/', 'Passport/']);
+  expect(Object.keys(top(t.drive)['Others/']).sort()).toEqual(['Passport (2)/', 'Passport/']);
   await t.store.erase(passport.id);
   await t.run();
   // Once the old one has left, the new one takes the plain name.
   expect(t.calls().rename).toEqual([[(await t.mirror()).documents[second.id].folderId, 'Passport']]);
-  expect(Object.keys(top(t.drive)['Personal/'])).toEqual(['Passport/']);
+  expect(Object.keys(top(t.drive)['Others/'])).toEqual(['Passport/']);
 });
 
 test('a removed back trashes only back.jpg', async () => {

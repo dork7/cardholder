@@ -91,7 +91,8 @@ test('enabling readable mode needs no passphrase and builds the tree for every k
   expect(t.secret()).toBeNull();
   expect(tree(t.drive)).toEqual({
     'Doc Keeper Backups/': {
-      'Personal/': { 'Passport/': { 'front.jpg': 'file', 'back.jpg': 'file', 'details.json': 'file' } },
+      'Personal/': {},
+      'Others/': { 'Passport/': { 'front.jpg': 'file', 'back.jpg': 'file', 'details.json': 'file' } },
       'Family/': { 'Sara/': { 'front.jpg': 'file', 'photo.jpg': 'file', 'details.json': 'file' } },
       'Home/': {},
       'Travel/': {
@@ -111,17 +112,17 @@ test('files hold the document bytes, and details.json holds the record without t
   const { passport, sara } = await library(t);
   await t.enable();
   const root = ['Doc Keeper Backups'];
-  expect(text(fileAt(t.drive, [...root, 'Personal', 'Passport', 'front.jpg']).bytes)).toBe('JPEG:passport');
-  expect(text(fileAt(t.drive, [...root, 'Personal', 'Passport', 'back.jpg']).bytes)).toBe('JPEG:passport-back');
+  expect(text(fileAt(t.drive, [...root, 'Others', 'Passport', 'front.jpg']).bytes)).toBe('JPEG:passport');
+  expect(text(fileAt(t.drive, [...root, 'Others', 'Passport', 'back.jpg']).bytes)).toBe('JPEG:passport-back');
   expect(text(fileAt(t.drive, [...root, 'Travel', 'Lease', 'Lease.pdf']).bytes)).toBe('%PDF-1.7 lease');
   expect(text(fileAt(t.drive, [...root, 'Family', 'Sara', 'front.jpg']).bytes)).toBe('JPEG:drawn');
   expect(text(fileAt(t.drive, [...root, 'Family', 'Sara', 'photo.jpg']).bytes)).toBe('JPEG:face');
 
-  const record = details(t.drive, [...root, 'Personal', 'Passport']);
+  const record = details(t.drive, [...root, 'Others', 'Passport']);
   expect(record.card).toMatchObject({ id: passport.id, name: 'Passport', tags: ['ID'], personId: sara.id });
   expect(record.files).toEqual({ front: 'front.jpg', back: 'back.jpg' });
   expect(record.person).toEqual(sara);
-  expect(record.space).toEqual({ id: 'personal', name: 'Personal' });
+  expect(record.space).toEqual({ id: 'others', name: 'Others' });
   expect(details(t.drive, [...root, 'Travel', 'Lease']).files).toEqual({ pdf: 'Lease.pdf' });
   expect(details(t.drive, [...root, 'Family', 'Sara']).card.profile).toEqual(profile);
   expect(details(t.drive, [...root, 'Work', 'Badge']).space).toMatchObject({ name: 'Work', color: 'sage' });
@@ -136,7 +137,7 @@ test('details.json and the files rebuild the backup parser\'s record', async () 
   await t.enable();
   const snapshot = await buildSnapshot(t.store, 0, t.notes);
   const root = ['Doc Keeper Backups'];
-  for (const path of [['Personal', 'Passport'], ['Travel', 'Lease'], ['Family', 'Sara'], ['Work', 'Badge']]) {
+  for (const path of [['Others', 'Passport'], ['Travel', 'Lease'], ['Family', 'Sara'], ['Work', 'Badge']]) {
     const folder = [...root, ...path];
     const record = details(t.drive, folder);
     const original = snapshot.cards.find((entry) => entry.card.id === record.card.id)!;
@@ -192,12 +193,12 @@ test('same-name documents get suffixes in created order, and unsafe characters a
   await t.store.create(fields({ name: 'Bank: Card/Old\\One' }), images('bank'));
   await t.store.create(fields({ name: '', tags: [] }), images('nameless'));
   await t.enable();
-  expect(Object.keys(tree(t.drive)['Doc Keeper Backups/'] as Tree)).toContain('Personal/');
-  const personal = (tree(t.drive)['Doc Keeper Backups/'] as Tree)['Personal/'] as Tree;
-  expect(Object.keys(personal).sort()).toEqual(
+  expect(Object.keys(tree(t.drive)['Doc Keeper Backups/'] as Tree)).toContain('Others/');
+  const others = (tree(t.drive)['Doc Keeper Backups/'] as Tree)['Others/'] as Tree;
+  expect(Object.keys(others).sort()).toEqual(
     ['Bank- Card-Old-One/', 'Document/', 'Notes (2)/', 'Passport (3)/', 'Passport/', 'passport (2)/'].sort());
-  expect(details(t.drive, ['Doc Keeper Backups', 'Personal', 'Passport']).card.id).toBe(first.id);
-  expect(details(t.drive, ['Doc Keeper Backups', 'Personal', 'passport (2)']).card.name).toBe('passport');
+  expect(details(t.drive, ['Doc Keeper Backups', 'Others', 'Passport']).card.id).toBe(first.id);
+  expect(details(t.drive, ['Doc Keeper Backups', 'Others', 'passport (2)']).card.name).toBe('passport');
 });
 
 test('safe names replace unsafe characters, trim and keep to the limit', () => {
@@ -213,7 +214,7 @@ test('later runs replace the recorded files instead of adding new ones', async (
   await t.enable();
   const before = new Set(t.drive.files.keys());
   const folders = t.drive.folders.size;
-  const id = fileAt(t.drive, ['Doc Keeper Backups', 'Personal', 'Passport', 'front.jpg']).id;
+  const id = fileAt(t.drive, ['Doc Keeper Backups', 'Others', 'Passport', 'front.jpg']).id;
   await t.store.update(passport.id, fields({ name: 'Passport', tags: ['ID', 'Travel'], personId: passport.personId }),
     { front: { ...image('new-front'), thumbJpegBase64: image('t').jpegBase64 } });
   t.advance(1);
@@ -221,7 +222,7 @@ test('later runs replace the recorded files instead of adding new ones', async (
   expect(new Set(t.drive.files.keys())).toEqual(before);
   expect(t.drive.folders.size).toBe(folders);
   expect(text(t.drive.files.get(id)!.bytes)).toBe('JPEG:new-front');
-  expect(details(t.drive, ['Doc Keeper Backups', 'Personal', 'Passport']).card.tags).toEqual(['ID', 'Travel']);
+  expect(details(t.drive, ['Doc Keeper Backups', 'Others', 'Passport']).card.tags).toEqual(['ID', 'Travel']);
   expect(await t.backup.runNow()).toBe('done');
   expect(new Set(t.drive.files.keys())).toEqual(before);
 });
