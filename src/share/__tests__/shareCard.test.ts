@@ -5,6 +5,7 @@ import {
   backupFileName,
   cardFileBase,
   exportCardPdf,
+  exportPdfImages,
   freeFileName,
   saveBackupFile,
   PdfUnavailableError,
@@ -84,6 +85,8 @@ jest.mock('expo-file-system', () => {
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 // Joins the JPEGs it is given into a fake PDF, outside the share folder like the native module.
 let mockPdfAvailable = true;
+let mockSharedFiles: { uri: string; mimeType: string; text: string }[] = [];
+let mockShareFilesCalls = 0;
 let mockMarkPdfFailure = false;
 jest.mock('../../images/pdf', () => ({
   markShareImage: async (uri: string, texts: string[]) => {
@@ -103,9 +106,14 @@ jest.mock('../../images/pdf', () => ({
     mockDisk.set(out, new TextEncoder().encode(`PDF:${uris.join('+')}`));
     return Promise.resolve(out);
   },
+  // Records every file handed to the share sheet, with its bytes, in order.
+  shareFiles: async (uris: string[], mimeType: string) => {
+    mockSharedFiles.push(...uris.map((uri) => ({ uri, mimeType, text: new TextDecoder().decode(mockDisk.get(uri)) })));
+    mockShareFilesCalls++;
+  },
   // Each page of a PDF card drawn as a JPEG marker naming its page.
-  renderPages: async (pdf: { pageCount: number }, _edge: number, onPage: (i: number, img: { jpegBase64: string }) => void) => {
-    for (let i = 0; i < pdf.pageCount; i++) onPage(i, { jpegBase64: Buffer.from(`JPEG:pdf-page-${i + 1}`).toString('base64') });
+  renderPages: async (pdf: { pageCount: number }, _edge: number, onPage: (i: number, img: { jpegBase64: string }) => void | Promise<void>) => {
+    for (let i = 0; i < pdf.pageCount; i++) await onPage(i, { jpegBase64: Buffer.from(`JPEG:pdf-page-${i + 1}`).toString('base64') });
   },
 }));
 
@@ -120,6 +128,8 @@ beforeEach(() => {
   mockPdfAvailable = true;
   mockMarkPdfFailure = false;
   mockPicked = 'picked';
+  mockSharedFiles = [];
+  mockShareFilesCalls = 0;
   shared = null;
   shareAsync.mockReset();
   shareAsync.mockImplementation(async (uri: string) => {
@@ -348,5 +358,36 @@ describe('exporting a card as a PDF', () => {
     expect(freeFileName('Gym.pdf', new Set())).toBe('Gym.pdf');
     expect(freeFileName('Gym.pdf', new Set(['Gym.pdf', 'Gym (2).pdf']))).toBe('Gym (3).pdf');
     expect(freeFileName('notes', new Set(['notes']))).toBe('notes (2)');
+  });
+});
+
+describe('exporting a PDF as images', () => {
+  test.each([1, 3])('a %i-page PDF opens one share sheet with a JPEG per page, in page order', async (pageCount) => {
+    const pdf = base64.encode(utf8.encode('%PDF-1.7 policy'));
+    (store.loadPdf as jest.Mock).mockResolvedValue(pdf);
+    await exportPdfImages(store, makeCard({ name: 'Policy', pdf: { pageCount, coverPage: 0 } }));
+    expect(mockShareFilesCalls).toBe(1);
+    expect(mockSharedFiles).toEqual(Array.from({ length: pageCount }, (_, i) => ({
+      uri: `cache/share/Policy-page-${i + 1}.jpg`, mimeType: 'image/jpeg', text: `JPEG:pdf-page-${i + 1}`,
+    })));
+    expect(shareAsync).not.toHaveBeenCalled();
+    expect(mockDisk.size).toBe(0);
+  });
+
+  test('the stored PDF is only read, never written', async () => {
+    const card = makeCard({ id: 'policy', name: 'Policy', pdf: { pageCount: 2, coverPage: 0 } });
+    const writes = { update: jest.fn(), savePdf: jest.fn() };
+    await exportPdfImages({ ...store, ...writes } as unknown as typeof store, card);
+    expect(store.loadPdf).toHaveBeenCalledWith('policy');
+    expect(writes.update).not.toHaveBeenCalled();
+    expect(writes.savePdf).not.toHaveBeenCalled();
+  });
+
+  test('a photo card, or a PDF that is missing, shares nothing', async () => {
+    await exportPdfImages(store, makeCard({ name: 'Gym' }));
+    (store.loadPdf as jest.Mock).mockResolvedValue(null);
+    await exportPdfImages(store, makeCard({ name: 'Policy', pdf: { pageCount: 2, coverPage: 0 } }));
+    expect(mockShareFilesCalls).toBe(0);
+    expect(mockDisk.size).toBe(0);
   });
 });

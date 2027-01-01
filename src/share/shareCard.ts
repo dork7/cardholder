@@ -5,7 +5,7 @@ import { displayName } from '../cards/display';
 import { Card } from '../cards/types';
 import { base64, utf8 } from '../crypto/bytes';
 import { IMAGE_MAX_EDGE } from '../config';
-import { imagesToPdf, markShareImage, markSharePdf, renderPages } from '../images/pdf';
+import { imagesToPdf, markShareImage, markSharePdf, renderPages, shareFiles } from '../images/pdf';
 import { toIsoDate } from '../time/dates';
 import { PdfUnavailableError } from './pdfUnavailable';
 import { normalizeWatermarks } from './watermarks';
@@ -185,6 +185,27 @@ export async function exportCardPdf(store: CardStore, card: Card): Promise<void>
   try {
     const pdf = await writeCardPdf(store, card);
     if (pdf) await Sharing.shareAsync(pdf.uri, PDF);
+  } finally {
+    clearShareCache();
+  }
+}
+
+// Export as image: every page of a PDF card as its own JPEG, `<name>-page-1.jpg` onwards, in one share
+// sheet in page order. The stored PDF is only read; the page files are deleted once the sheet closes.
+// Resolves at once when no PDF is stored.
+export async function exportPdfImages(store: CardStore, card: Card): Promise<void> {
+  if (!card.pdf) return;
+  clearShareCache();
+  shareDir().create({ intermediates: true });
+  const base = cardFileBase(card);
+  try {
+    const pdf = await store.loadPdf(card.id);
+    if (!pdf) return;
+    const pages: string[] = [];
+    await renderPages({ pdfBase64: pdf, pageCount: card.pdf.pageCount }, IMAGE_MAX_EDGE, async (i, page) => {
+      pages[i] = (await writeShareFile(`${base}-page-${i + 1}.jpg`, page.jpegBase64)).uri;
+    });
+    if (pages.length) await shareFiles(pages, JPEG.mimeType);
   } finally {
     clearShareCache();
   }

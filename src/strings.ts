@@ -31,6 +31,10 @@ export const strings = {
         body: 'Try again, or use Quick share to send the pictures instead.',
         pdfUnavailable: 'Exporting as PDF needs a newer version of Doc Keeper. Update the app, then try again.',
       },
+      exportImages: {
+        title: "Couldn't export the pages",
+        body: 'Try again, or use Export as PDF to send the whole document instead.',
+      },
       undo: {
         title: "Couldn't undo",
         body: 'Try again. A deleted document can also be restored from Settings → Recently deleted.',
@@ -365,6 +369,8 @@ export const strings = {
     exportPdf: 'Export as PDF',
     moveToSpace: 'Move to space',
     spaceName: (name: string) => `${name} space`,
+    exportImages: 'Export as image',
+    exportImagesHint: 'Every page as its own picture, in page order, through the share sheet.',
     exportPdfHint: 'The whole document as one PDF file, front then back, through the share sheet: send it, or save it to Files.',
     share: 'Quick share',
     shareHint: 'AirDrop on iPhone, Quick Share on Android, over Bluetooth and Wi-Fi, or any other app.',
