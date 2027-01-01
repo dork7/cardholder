@@ -22,5 +22,10 @@ export function useLibrarySelection(scope = '') {
     return () => sub.remove();
   }, [active, clear]));
 
-  return { keys, active, clear, toggle };
+  const selectAll = (items: string[]) => setState((previous) => ({
+    scope,
+    keys: new Set([...(previous.scope === scope ? previous.keys : EMPTY), ...items]),
+  }));
+
+  return { keys, active, clear, toggle, selectAll };
 }

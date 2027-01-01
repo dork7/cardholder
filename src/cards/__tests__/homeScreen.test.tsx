@@ -1023,3 +1023,22 @@ test('home offers pinned notes even when there are no documents', async () => {
     expect(mockPush).toHaveBeenCalledWith('/note-view/n');
   });
 });
+
+test('Select all adds filtered rows across sections and still allows deselection', async () => {
+  await withCards([
+    makeCard({ id: 'pin', pinned: true, tags: ['Trip'] }),
+    makeCard({ id: 'other-pin', pinned: true, tags: ['Work'] }),
+    makeCard({ id: 'other', tags: ['Work'] }),
+    ...Array.from({ length: 25 }, (_, i) => makeCard({ id: `trip-${i}`, tags: ['Trip'] })),
+  ], async () => {
+    await renderHome();
+    await fireEvent.press(screen.getByTestId('tag-chip-Trip'));
+    await fireEvent(screen.getByTestId('row-trip-0'), 'longPress');
+    await fireEvent.press(screen.getByLabelText(strings.selection.selectSection(strings.home.pinnedForQuickAccess)));
+    expect(screen.getByText('2 selected')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(strings.selection.selectSection(strings.home.allDocuments)));
+    expect(screen.getByText('26 selected')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('row-trip-0'));
+    expect(screen.getByText('25 selected')).toBeTruthy();
+  });
+});

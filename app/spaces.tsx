@@ -132,11 +132,17 @@ export default function SpacesScreen() {
         value={query} onChangeText={(value) => { selection.clear(); setQuery(value); }} style={inputStyle} testID="space-search" />
       <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
         <ShowcaseSectionHeading title="Documents" />
+        {selection.active && documents.length > 0 && <Button variant="secondary" disabled={busy || query.trim() !== settled.trim()}
+          label={strings.selection.selectAll} accessibilityLabel={strings.selection.selectSection('Documents')}
+          onPress={() => selection.selectAll(documents.map(({ id }) => `document:${id}`))} />}
         {documents.length ? documents.map((card) => <ShowcaseDocumentRow key={card.id} card={card} selection={rowSelection(`document:${card.id}`)} />) :
           <EmptySection>{query ? 'No matching documents.' : 'No documents in this space yet.'}</EmptySection>}
       </View>
       {NOTES_ENABLED && <View style={[styles.group, { backgroundColor: theme.glassStrong }]}>
         <ShowcaseSectionHeading title="Notes" />
+        {selection.active && spaceNotes.length > 0 && <Button variant="secondary" disabled={busy || query.trim() !== settled.trim()}
+          label={strings.selection.selectAll} accessibilityLabel={strings.selection.selectSection('Notes')}
+          onPress={() => selection.selectAll(spaceNotes.map(({ id }) => `note:${id}`))} />}
         {spaceNotes.length ? spaceNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} selection={rowSelection(`note:${note.id}`)} />) :
           <EmptySection>{query ? 'No matching notes.' : 'No notes in this space yet.'}</EmptySection>}
       </View>}
