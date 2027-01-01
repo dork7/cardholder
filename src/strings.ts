@@ -555,6 +555,8 @@ export const strings = {
     show: (name: string) => `Show ${name}`,
   },
   selection: {
+    selectAll: 'Select all',
+    selectSection: (section: string) => `Select all in ${section}`,
     moveToSpace: 'Move to space',
     moveCaption: 'Move',
     moved: (n: number) => `Moved ${n} ${plural(n, 'item', 'items')}`,

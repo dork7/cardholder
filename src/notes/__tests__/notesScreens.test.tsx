@@ -109,7 +109,7 @@ test('Back exits selection and one Undo puts back all selected notes, including 
     await act(async () => expect(back.mock.lastCall?.[1]({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true));
     expect(screen.queryByTestId('note-selection')).toBeNull();
     await fireEvent(trip, 'longPress');
-    await fireEvent.press(screen.getByTestId('note-b'));
+    await fireEvent.press(screen.getByLabelText('Select all in All notes'));
     expect(screen.getByText('2 selected')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('delete-selected-notes'));
     await screen.findByText('Deleted 2 notes');

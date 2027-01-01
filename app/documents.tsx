@@ -204,6 +204,11 @@ export default function Documents() {
   const sortName = mode === 'recent' ? strings.home.sortRecent
     : sort === 'name' ? strings.home.sortName : sort === 'expiry' ? strings.home.sortExpiry : strings.home.sortAdded;
 
+  const selectSection = (section: string, items: Card[]) => selecting && items.length > 0 && (
+    <Button variant="secondary" label={strings.selection.selectAll} disabled={!!rereading || searchPending}
+      accessibilityLabel={strings.selection.selectSection(section)}
+      onPress={() => setSelectedIds((current) => new Set([...current, ...items.map(({ id }) => id)]))} />
+  );
   const listActions = {
     onOpen: (card: Card) => router.push(`/card/${card.id}`),
     onToggle: toggleSelected,
@@ -265,6 +270,7 @@ export default function Documents() {
               title={mode === 'favorites' ? strings.home.favoritesTitle : strings.home.recentTitle}
               count={mode === 'recent' && visits === null ? undefined : strings.home.documentCount(modeCards.length)}
             />
+            {selectSection(mode === 'favorites' ? strings.home.favoritesTitle : strings.home.recentTitle, modeCards)}
             {!selecting && <Button variant="secondary" label={strings.home.showAll} onPress={() => router.replace('/documents')} />}
             {mode === 'recent' && visits === null ? (
               <LiveText style={[styles.promise, { color: theme.muted }]}>{strings.home.recentLoading}</LiveText>
@@ -318,12 +324,14 @@ export default function Documents() {
           {(pinned.length > 0 || pinnedNotes.length > 0) && (
             <View style={styles.section} testID="pinned-section">
               <SectionHeading title={strings.home.pinnedForQuickAccess} icon="pin" />
+              {selectSection(strings.home.pinnedForQuickAccess, shown.filter((card) => card.pinned && matchesExpiry(card)))}
               {pinned.length > 0 && <PinnedPanels cards={pinned} {...listActions} />}
               <PinnedNotes notes={pinnedNotes} onOpen={(id) => router.push(`/note-view/${id}`)} />
             </View>
           )}
           {cards.length > 0 && <View style={styles.section}>
             <SectionHeading title={strings.home.allDocuments} count={strings.home.documentCount(pinned.length + rest.length)} />
+            {selectSection(strings.home.allDocuments, rest)}
             {rest.length > 0 ? <DocumentRows cards={rest} {...listActions} /> : pinned.length === 0 ? (
               <LiveText style={[styles.promise, { color: theme.muted }]}>
                 {searchPending ? strings.home.searching : expiringOnly && pinned.length === 0 && shown.length > 0

@@ -44,7 +44,7 @@ afterEach(() => mockUndo.end());
 
 async function selectBoth() {
   await fireEvent(screen.getByTestId('space-document-card1'), 'longPress');
-  await fireEvent.press(screen.getByTestId('space-note-note1'));
+  await fireEvent.press(screen.getByLabelText(strings.selection.selectSection('Notes')));
 }
 
 test('mixed selection hides Share and one Undo restores the document and linked note', async () => {

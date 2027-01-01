@@ -46,7 +46,7 @@ export default function NotesScreen() {
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const { keys: selected, active: selecting, clear: clearSelection, toggle: toggleSelection } = useLibrarySelection();
+  const { keys: selected, active: selecting, clear: clearSelection, toggle: toggleSelection, selectAll } = useLibrarySelection();
   const [tagging, setTagging] = useState(false);
   const [moving, setMoving] = useState(false);
   const inFlight = useRef(false);
@@ -124,9 +124,14 @@ export default function NotesScreen() {
             return (
               <View>
                 {(index === 0 || index === pinnedCount) && (
-                  <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
-                    {item.pinned ? 'Pinned notes' : 'All notes'}
-                  </Text>
+                  <>
+                    <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
+                      {item.pinned ? 'Pinned notes' : 'All notes'}
+                    </Text>
+                    {selecting && <Button variant="secondary" disabled={saving || searchPending} label={strings.selection.selectAll}
+                      accessibilityLabel={strings.selection.selectSection(item.pinned ? 'Pinned notes' : 'All notes')}
+                      onPress={() => selectAll(filtered.filter((note) => note.pinned === item.pinned).map(({ id }) => id))} />}
+                  </>
                 )}
                 <View style={[styles.row, { borderColor: theme.border }]}>
                   <View style={styles.noteHeading}>
