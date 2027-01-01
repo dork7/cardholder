@@ -168,6 +168,7 @@ Each entry lists its location (file:line), its screenshot evidence, the current 
 - **Current:** an unstyled system dialog says "Saved 5 documents." with "OK". Dismissing it leaves the user on a blank "New document" form, which they must close to see what they added.
 - **Recommendation:** replace the editor with the Space (or Documents) filtered to the new items, and show a snackbar "Saved 5 documents to Personal · View". Report failures in place, with a retry.
 - **Acceptance:** one tap after Save shows the saved documents, and no native alert appears on success.
+- **Status (#240 phase 2):** Implemented. When every file saves, Multiple files closes itself and the editor beneath, and opens the Space holding the new documents. The top bar says "Saved 5 documents to Personal"; with one document it also offers **View**, which opens it. No system alert appears on success. Files that fail stay in the review with their error, and Save retries them. The bar is the existing Undo bar: a notice can now name its own action or have none (`src/app/undo.ts`). Verified: Jest (`batchScreen.test.tsx`, `UndoBar.test.tsx`). Not checked on the emulator, because it would not boot (see the phase 2 PR).
 
 ### UX-07 · Two (three) search surfaces — P2 · M · Verified (runtime + code)
 - **Where:** the header icon opens `/search` (`app/search.tsx`). The inline field is at `app/documents.tsx:448-488`. Spaces has "Search this space", hard-coded at `app/spaces.tsx:132`. Screenshot [07](qa/ui-ux-audit-2027-01-01/07-after-save.jpg).
@@ -181,6 +182,7 @@ Each entry lists its location (file:line), its screenshot evidence, the current 
 - **Current:** computed contrast is 3.15:1. An 18 dp bold label is just under WCAG's "large text" threshold (14 pt bold ≈ 18.7 dp), so it needs 4.5:1. `src/ui/__tests__/theme.test.ts` does not appear to cover this pair. The button ignores `theme.onAccent`.
 - **Recommendation:** darken the action colour to about `#C2410C` (≈5.2:1 with white), or use a dark label on the orange. Use `theme.onAction` in `Button`. Add the pair to the contrast test.
 - **Acceptance:** every primary label passes 4.5:1 in light and dark themes, enforced by a unit test.
+- **Status (#240 phase 2):** Implemented with the dark-label option: the brand orange stays, and its label is ink. A new `theme.onAction` (`#1B1F1D`, 5.28:1 on `#F2643A`) is used by primary buttons, the add button and the dock action, in light and dark. `theme.test.ts` and `Button.test.tsx` enforce 4.5:1. Verified on the emulator in light, dark and 200% text; screenshots `ux08-*` in [qa/phase-two](qa/phase-two/).
 
 ### UX-09 · Settings priorities and structure — P2 · M · Verified (runtime)
 - **Where:** `app/settings.tsx:106-109` (the tip is section 2), `:153` (Recently deleted). Screenshots [25](qa/ui-ux-audit-2027-01-01/25-settings.jpg), [26](qa/ui-ux-audit-2027-01-01/26-settings-backup.jpg).
@@ -207,6 +209,7 @@ Each entry lists its location (file:line), its screenshot evidence, the current 
 - **Current:** Home opens on "Pin a document to keep it here", "Add or open a document to see it here" and "Choose a space to add documents and notes". The good "Add your first document" hero is on Documents.
 - **Recommendation:** when the library is empty, show the Documents hero on Home (encryption message plus "Add your first document", which opens the add sheet from UX-10) and hide the empty Favourites and Recently visited panels.
 - **Acceptance:** on a fresh install, Home has one primary action that starts the add flow.
+- **Status (#240 phase 2):** Implemented. With no documents or notes, Home shows the Documents hero: "Add your first document", the encryption promise, and one primary **Add document** button that opens the add flow. The empty My favorites, Recently visited and Notes panels are hidden. Spaces stays, without "Choose a space…". The hero is now one component (`src/ui/EmptyLibrary.tsx`), shared with Documents. Verified: Jest (`home.test.tsx`). Not checked on the emulator, because it would not boot (see the phase 2 PR).
 
 ### UX-12 · Multiple files review is a long stack of equal-weight buttons — P2 · S · Verified (runtime)
 - **Where:** `app/batch-add.tsx`. Screenshot [10](qa/ui-ux-audit-2027-01-01/10-batch-review-bottom.jpg).
@@ -250,10 +253,12 @@ Each entry lists its location (file:line), its screenshot evidence, the current 
 - Space rows repeat "Personal space" inside the Personal space ([28](qa/ui-ux-audit-2027-01-01/28-spaces.jpg)).
 - Pin icons appear on Space and Home rows but not on Documents rows.
 - Tag pills show a remove "×" on the viewing surface, where a mis-tap edits the document.
+- **Status (#240 phase 2):** Partly implemented. Rows inside a Space no longer repeat "Personal space". The viewer's Close button, the pin icons on Documents rows, and the tag "×" in the viewer need a product decision, asked on [#240](https://github.com/dork7/cardholder/issues/240#issuecomment-8291476190), and are unchanged. Verified: Jest (`spaceSelection.test.tsx`). Not checked on the emulator, because it would not boot (see the phase 2 PR).
 
 ### UX-18 · Selection shown by tint only — P3 · XS · Verified (runtime)
 - A selected row is a slightly darker beige ([23](qa/ui-ux-audit-2027-01-01/23-selection-mode.jpg)). TalkBack gets `selected` state (`src/ui/DocumentList.tsx:60`), but sighted users with low contrast sensitivity get only the tint (WCAG 1.4.1, 1.4.11).
 - **Recommendation:** add a leading check circle in selection mode, and a "Select all" action.
+- **Status (#240 phase 2):** Implemented. In selection mode each Documents row, pinned panel and Space row shows a leading circle: an outline when not chosen, filled with a check when chosen (`src/ui/SelectionMark.tsx`). The row keeps its `selected` state for TalkBack, so the mark is hidden from screen readers. "Select all" already existed per section (#234). Verified: Jest (`DocumentList.test.tsx`, `spaceSelection.test.tsx`). Not checked on the emulator, because it would not boot (see the phase 2 PR).
 
 ### UX-19 · Wording and format inconsistencies — P3 · S · Verified (runtime + code)
 - The name suggestion title-cases acronyms ("Sample National **Id**") and drops a space ("Id– Back").
@@ -262,6 +267,14 @@ Each entry lists its location (file:line), its screenshot evidence, the current 
 - "Pinned documents" differs from "My favorites" (`src/strings.ts:181` and `app/index.tsx:140`).
 - "No matching items." uses "items", which the glossary tells the app to avoid.
 - Strings are hard-coded outside `src/strings.ts`, for example at `app/spaces.tsx:125-142` and `app/index.tsx:76-140`.
+- **Status (#240 phase 2):** Implemented, except dates.
+  - Name suggestions keep common acronyms in capitals ("National ID"), and put a space on both sides of a dash that had a space on one side ("ID - Back"); `cardReading.test.ts`.
+  - Share buttons are named "Share", matching their caption; "Quick share" stays the option's name in the share sheet and the privacy text. Button copy was already "Full screen"; "staff" is left only in internal names.
+  - The Documents favorites view is titled "My favorites", as on Home and in `docs/design.md`.
+  - Library search says "No matching documents or notes." ("No matching documents." when notes are off). A tag error no longer says "items".
+  - The copy in `app/index.tsx` and `app/spaces.tsx` moved into `src/strings.ts`.
+  - Dates: no change. `formatDate` already follows the phone's locale; the US format came from the emulator's en-US setting.
+  - Verified by Jest (`cardReading.test.ts`, `searchScreen.test.tsx`, the screen tests). Not checked on the emulator, because it would not boot (see the phase 2 PR).
 
 ### UX-20 · Daily reminders for 14 days — P3 · XS · Hypothesis
 - "A reminder every day from 14 days before it expires" (`src/strings.ts:244`) means up to 14 notifications per document. With a few documents expiring together, this risks notification fatigue and the user turning notifications off.

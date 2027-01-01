@@ -20,6 +20,7 @@ import { TabBar } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
 import { RADIUS, TYPE, useTheme } from '../src/ui/theme';
 import { UndoBar } from '../src/ui/UndoBar';
+import { EmptyLibrary } from '../src/ui/EmptyLibrary';
 
 const PAGE_INSET = 16;
 const HOME_MAX_WIDTH = 600;
@@ -61,6 +62,9 @@ export default function Home() {
   const now = Date.now();
   const notes = NOTES_ENABLED ? allNotes : [];
   const recentNotes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 2);
+  // A new library has one clear first step; the pinned, recent and notes panels would only be empty.
+  const empty = cards.length === 0 && notes.length === 0;
+  const add = () => router.push('/edit/new');
   return <Screen style={{ paddingTop: insets.top }}>
     <View style={styles.header}>
       <View style={styles.brandMark} aria-hidden>
@@ -70,7 +74,7 @@ export default function Home() {
       </View>
       <View style={styles.brand}>
         <Text style={[styles.brandName, { color: theme.text }]}>doc keeper</Text>
-        <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>Your private space</Text>
+        <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{strings.home.tagline}</Text>
       </View>
       <AppearanceToggle />
       <ShowcaseSearchButton />
@@ -81,22 +85,22 @@ export default function Home() {
         <Text style={{ color: theme.text }}>{strings.home.backfillProgress(pdfBackfill.done, pdfBackfill.total)}</Text>
         <Button variant="secondary" label={strings.common.cancel} onPress={stopPdfBackfill} testID="backfill-cancel" />
       </View>}
-      <QuickAccess cards={sortCards(cards).filter((card) => card.pinned)} />
-      <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
+      {empty && <View style={styles.hero}><EmptyLibrary onAdd={add} /></View>}
+      {!empty && <QuickAccess cards={sortCards(cards).filter((card) => card.pinned)} />}
+      {!empty && <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
         <ShowcaseSectionHeading title={strings.home.recentTitle} onPress={() => router.replace('/documents?mode=recent')} />
         {recent.length ? recent.map(({ card, visitedAt }) => (
           <ShowcaseDocumentRow key={card.id} card={card} subtitle={visitLabel(card, visitedAt, now)} />
         )) : <EmptySection>{strings.home.recentEmpty}</EmptySection>}
-      </View>
-      {NOTES_ENABLED && <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
-        <ShowcaseSectionHeading title="Notes" onPress={() => router.replace('/notes')} />
-        {recentNotes.length ? recentNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} subtitle={`Changed ${formatActivityAgo(note.updatedAt, now)}`} />)
+      </View>}
+      {NOTES_ENABLED && !empty && <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
+        <ShowcaseSectionHeading title={strings.home.notesTitle} onPress={() => router.replace('/notes')} />
+        {recentNotes.length ? recentNotes.map((note) => <ShowcaseNoteRow key={note.id} note={note} subtitle={strings.home.noteChanged(formatActivityAgo(note.updatedAt, now))} />)
           : <EmptySection>{strings.home.notesEmpty}</EmptySection>}
       </View>}
       <View style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
-        <ShowcaseSectionHeading title="Spaces" onPress={() => router.replace('/spaces')} />
+        <ShowcaseSectionHeading title={strings.home.spacesTitle} onPress={() => router.replace('/spaces')} />
         <SpaceCarousel cards={cards} notes={notes} onSelect={(id) => router.replace(`/spaces?space=${id}`)} />
-        {cards.length === 0 && notes.length === 0 && <EmptySection>{strings.home.spacesEmpty}</EmptySection>}
       </View>
       {recentTags.length > 0 && <View testID="recent-tags" style={[styles.panel, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
         <ShowcaseSectionHeading title={strings.home.recentTags} />
@@ -104,7 +108,7 @@ export default function Home() {
       </View>}
     </ScrollView>
     <UndoBar undo={undo} atTop />
-    <TabBar active="home" action={{ label: strings.home.addCard, onPress: () => router.push('/edit/new'), testID: 'showcase-add-button' }} />
+    <TabBar active="home" action={{ label: strings.home.addCard, onPress: add, testID: 'showcase-add-button' }} />
   </Screen>;
 }
 
@@ -115,5 +119,6 @@ const styles = StyleSheet.create({
   brand: { flex: 1, minWidth: 106 },
   brandName: { fontWeight: '700', fontSize: TYPE.section, letterSpacing: -0.4 },
   content: { padding: PAGE_INSET, paddingTop: 0, gap: 16, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
+  hero: { paddingVertical: 24 },
   panel: { borderRadius: RADIUS.lg, borderWidth: 1, padding: 16, gap: 4 },
 });

@@ -52,7 +52,7 @@ function hasInvalidTags(item: BatchDefaults) {
 export default function BatchAddScreen() {
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
-  const { cards, spaces, services, people = [], refresh } = useApp();
+  const { cards, spaces, services, people = [], refresh, undo } = useApp();
   const theme = useTheme();
   const inputStyle = useInputStyle();
   const width = Math.max(1, useWindowDimensions().width - 32);
@@ -263,9 +263,17 @@ export default function BatchAddScreen() {
       }
     })();
     if (!retained.length) {
+      // Everything saved: show where it went, with a notice instead of a dialog over an empty editor.
       leave();
-      Alert.alert(summary);
-      router.back();
+      const [only] = result.saved.length === 1 ? result.saved : [];
+      const space = spaceFor(result.saved[0]?.spaceId ?? defaults.spaceId, spaces);
+      undo.offer({
+        message: s.saved(result.saved.length, space.name),
+        action: only ? { label: s.view, hint: s.viewHint } : null,
+        undo: async () => { if (only) router.push(`/card/${only.id}`); },
+      });
+      if (router.canDismiss()) router.dismissAll();
+      router.replace(`/spaces?space=${space.id}`);
     }
   });
 

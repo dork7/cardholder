@@ -9,6 +9,7 @@ import { SpaceId } from '../spaces/spaces';
 import { spaceTint, useSpaces } from '../spaces/useSpaces';
 import { strings } from '../strings';
 import { CardPicture } from '../ui/CardPicture';
+import { SelectionMark } from '../ui/SelectionMark';
 import { RetroIcon } from '../ui/RetroIcon';
 import { Text } from '../ui/Text';
 import { RADIUS, TYPE, useTheme } from '../ui/theme';
@@ -27,7 +28,8 @@ export function DocumentArtwork({ card }: { card: Card }) {
 
 type RowSelection = { active: boolean; selected: boolean; disabled?: boolean; toggle(): void };
 
-export function ShowcaseDocumentRow({ card, subtitle, selection }: { card: Card; subtitle?: string; selection?: RowSelection }) {
+// Inside a Space, `inSpace` drops the row's "Personal space" line, which would only repeat the heading.
+export function ShowcaseDocumentRow({ card, subtitle, selection, inSpace = false }: { card: Card; subtitle?: string; selection?: RowSelection; inSpace?: boolean }) {
   const { services, refresh } = useApp();
   const theme = useTheme();
   const router = useRouter();
@@ -39,14 +41,15 @@ export function ShowcaseDocumentRow({ card, subtitle, selection }: { card: Card;
       accessibilityState={selection?.active ? { selected: selection.selected } : undefined} disabled={selection?.disabled}
       onLongPress={selection?.toggle} onPress={() => selection?.active ? selection.toggle() : router.push(`/card/${card.id}`)}
       testID={selection && `space-document-${card.id}`}>
+      {selection?.active && <SelectionMark selected={selection.selected} testID={`select-mark-document:${card.id}`} />}
       <View style={styles.thumb}><DocumentArtwork card={card} /></View>
-      <RowText name={name} spaceId={card.spaceId} subtitle={subtitle} />
+      <RowText name={name} spaceId={card.spaceId} showSpace={!inSpace} subtitle={subtitle} />
     </Pressable>
     {!selection?.active && <ShowcasePin pinned={card.pinned} onPress={pin} />}
   </View>;
 }
 
-export function ShowcaseNoteRow({ note, subtitle, selection }: { note: Note; subtitle?: string; selection?: RowSelection }) {
+export function ShowcaseNoteRow({ note, subtitle, selection, inSpace = false }: { note: Note; subtitle?: string; selection?: RowSelection; inSpace?: boolean }) {
   const { services, refresh } = useApp();
   const theme = useTheme();
   const router = useRouter();
@@ -59,10 +62,11 @@ export function ShowcaseNoteRow({ note, subtitle, selection }: { note: Note; sub
       accessibilityState={selection?.active ? { selected: selection.selected } : undefined} disabled={selection?.disabled}
       onLongPress={selection?.toggle} onPress={() => selection?.active ? selection.toggle() : router.push(`/note-view/${note.id}`)}
       testID={selection && `space-note-${note.id}`}>
+      {selection?.active && <SelectionMark selected={selection.selected} testID={`select-mark-note:${note.id}`} />}
       <View style={[styles.thumb, styles.noteIcon, { backgroundColor: spaceTint(find(note.spaceId), theme) }]}>
         <RetroIcon name="note" color={theme.accent} />
       </View>
-      <RowText name={name} spaceId={note.spaceId} subtitle={subtitle} />
+      <RowText name={name} spaceId={note.spaceId} showSpace={!inSpace} subtitle={subtitle} />
     </Pressable>
     {!selection?.active && <ShowcasePin pinned={note.pinned} onPress={pin} />}
   </View>;
@@ -76,12 +80,12 @@ export function ShowcasePin({ pinned, onPress, disabled = false }: { pinned: boo
   </Pressable>;
 }
 
-function RowText({ name, spaceId, subtitle }: { name: string; spaceId?: SpaceId; subtitle?: string }) {
+function RowText({ name, spaceId, showSpace, subtitle }: { name: string; spaceId?: SpaceId; showSpace: boolean; subtitle?: string }) {
   const theme = useTheme();
   const { find } = useSpaces();
   return <View style={styles.rowCopy}>
     <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={2}>{name}</Text>
-    <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>{find(spaceId).name} space</Text>
+    {showSpace && <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>{strings.spaces.rowSpace(find(spaceId).name)}</Text>}
     {!!subtitle && <Text style={{ color: theme.muted, fontSize: TYPE.caption }}>{subtitle}</Text>}
   </View>;
 }

@@ -193,19 +193,16 @@ test('a document that was just added leads Recently visited and says so', async 
   expect(screen.getAllByText(/^(Added|Opened) /).map((row) => row.props.children)).toEqual(['Added just now', 'Opened 2 minutes ago']);
 });
 
-test('the empty dashboard offers real library, search, space and creation routes', async () => {
+test('a new library shows one first step on Home, not empty panels', async () => {
   await render(<Home />);
-  expect(screen.getByText('Pin a document to keep it here.')).toBeTruthy();
-  expect(screen.getByText(strings.home.recentEmpty)).toBeTruthy();
-  expect(screen.getByText('Write a note to keep it close.')).toBeTruthy();
-  expect(screen.getByText('Choose a space to add documents and notes.')).toBeTruthy();
+  expect(screen.getByRole('header', { name: strings.home.emptyTitle })).toBeTruthy();
+  expect(screen.getByText(strings.promise)).toBeTruthy();
+  expect(screen.queryByText('Pin a document to keep it here.')).toBeNull();
+  expect(screen.queryByText(strings.home.recentEmpty)).toBeNull();
+  expect(screen.queryByText('Write a note to keep it close.')).toBeNull();
+  await fireEvent.press(screen.getByTestId('empty-add'));
+  expect(mockPush).toHaveBeenLastCalledWith('/edit/new');
 
-  await fireEvent.press(screen.getByRole('button', { name: 'View pinned documents' }));
-  expect(mockReplace).toHaveBeenLastCalledWith('/documents?mode=favorites');
-  await fireEvent.press(screen.getByRole('button', { name: 'View recently visited' }));
-  expect(mockReplace).toHaveBeenLastCalledWith('/documents?mode=recent');
-  await fireEvent.press(screen.getByRole('button', { name: 'View notes' }));
-  expect(mockReplace).toHaveBeenLastCalledWith('/notes');
   await fireEvent.press(screen.getByRole('button', { name: 'View spaces' }));
   expect(mockReplace).toHaveBeenLastCalledWith('/spaces');
   await fireEvent.press(screen.getByTestId('browse-space-travel'));

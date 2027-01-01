@@ -94,3 +94,13 @@ test('the Space picker moves documents and notes with one Undo', async () => {
   await waitFor(async () => expect(await mockPhone.notes.get('note1')).toMatchObject({ spaceId: 'travel' }));
   expect(await mockPhone.store.get('card1')).toMatchObject({ spaceId: 'travel' });
 });
+
+test('rows inside a Space skip the repeated space name, and selection shows a check mark', async () => {
+  await render(<SpacesScreen />);
+  expect(screen.queryByText(strings.spaces.rowSpace('Travel'))).toBeNull();
+  expect(screen.queryByTestId('select-mark-document:card1', { includeHiddenElements: true })).toBeNull();
+  await fireEvent(screen.getByTestId('space-document-card1'), 'longPress');
+  expect(screen.getByTestId('select-mark-document:card1', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByTestId('select-mark-note:note1', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByTestId('space-document-card1').props.accessibilityState).toMatchObject({ selected: true });
+});

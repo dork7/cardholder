@@ -95,11 +95,21 @@ const GENERIC = new Set([
   'resident identity card',
 ]);
 
+// Words printed in capitals that stay in capitals when a name is title-cased ("National ID", not "Id").
+const ACRONYMS = new Set(['ID', 'UAE', 'USA', 'US', 'UK', 'EU', 'NHS', 'DMV', 'VAT', 'TIN', 'SSN', 'NI', 'PR', 'HR', 'ATM', 'IBAN', 'NFC', 'QR', 'AAA', 'RTA', 'DHA', 'ICA']);
+
 function titleCase(s: string): string {
-  if (s !== s.toUpperCase()) return s; // already mixed case: keep the brand's own casing
-  return s
+  if (s !== s.toUpperCase()) return tidyDashes(s); // already mixed case: keep the brand's own casing
+  return tidyDashes(s
     .toLowerCase()
-    .replace(/(^|[\s\-'’&/])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+    .replace(/(^|[\s\-–—'’&/])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase())
+    .replace(/\p{L}+/gu, (word) => ACRONYMS.has(word.toUpperCase()) ? word.toUpperCase() : word));
+}
+
+// A dash with a space on one side only ("ID- BACK", "ID –Back") is a separator: space both sides.
+// A dash between letters with no spaces ("Co-op") is a hyphen and stays as it is.
+function tidyDashes(s: string): string {
+  return s.replace(/\s*([-–—])\s+|\s+([-–—])\s*/g, (_, a?: string, b?: string) => ` ${a ?? b} `).replace(/\s{2,}/g, ' ');
 }
 
 // A name is a few words; a longer line, or one ending like a sentence, is a printed notice

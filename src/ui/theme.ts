@@ -18,6 +18,8 @@ export interface Theme {
   muted: string;
   accent: string;
   action: string;
+  // Text and icons on the orange action fill. Ink, not white: white on the orange is only 3.2:1.
+  onAction: string;
   nav: string;
   navRaised: string;
   navMuted: string;
@@ -41,10 +43,10 @@ const light: Theme = {
   spaceColors: { lavender: '#E9E4DC', sage: '#E0ECE5', sand: '#EFE6D7', blue: '#DFEAE7', rose: '#F1E5DE', graphite: '#E4E4DF' },
   showcase: { start: COLORS.night, end: COLORS.night, ink: '#FFFFFF', spaces: { personal: '#E9E4DC', family: '#E0ECE5', home: '#EFE6D7', travel: '#DFEAE7', others: '#E8E5EE' } },
   counterBg: COLORS.night,
-  dock: { bar: COLORS.night, chip: COLORS.nightRaised, idle: '#AEB7B3', selected: '#FFFFFF', edge: 'transparent', action: COLORS.orange, onAction: '#FFFFFF' },
+  dock: { bar: COLORS.night, chip: COLORS.nightRaised, idle: '#AEB7B3', selected: '#FFFFFF', edge: 'transparent', action: COLORS.orange, onAction: COLORS.ink },
   bg: COLORS.bg, surface: COLORS.surface,
   glass: COLORS.surface, glassStrong: COLORS.surface,
-  text: COLORS.ink, muted: COLORS.inkMuted, accent: COLORS.teal, action: COLORS.orange,
+  text: COLORS.ink, muted: COLORS.inkMuted, accent: COLORS.teal, action: COLORS.orange, onAction: COLORS.ink,
   nav: COLORS.night, navRaised: COLORS.nightRaised, navMuted: '#AEB7B3', onAccent: '#FFFFFF',
   ornament: COLORS.teal, selection: COLORS.teal, danger: '#BD4029',
   border: COLORS.border, rosette: '#686F69',
@@ -55,9 +57,9 @@ const dark: Theme = {
   spaceColors: { lavender: '#34332F', sage: '#293A33', sand: '#3B352A', blue: '#2A3938', rose: '#3B302E', graphite: '#343A36' },
   showcase: { start: COLORS.night, end: COLORS.night, ink: '#FFFFFF', spaces: { personal: '#34332F', family: '#293A33', home: '#3B352A', travel: '#2A3938', others: '#34313D' } },
   counterBg: COLORS.night,
-  dock: { bar: COLORS.night, chip: COLORS.nightRaised, idle: '#AEB7B3', selected: '#FFFFFF', edge: 'transparent', action: COLORS.orange, onAction: '#FFFFFF' },
+  dock: { bar: COLORS.night, chip: COLORS.nightRaised, idle: '#AEB7B3', selected: '#FFFFFF', edge: 'transparent', action: COLORS.orange, onAction: COLORS.ink },
   bg: '#171E1B', surface: '#252D29', glass: '#252D29', glassStrong: '#252D29',
-  text: '#F3F0E8', muted: '#BEC8C1', accent: '#6FD3B8', action: COLORS.orange,
+  text: '#F3F0E8', muted: '#BEC8C1', accent: '#6FD3B8', action: COLORS.orange, onAction: COLORS.ink,
   nav: COLORS.night, navRaised: COLORS.nightRaised, navMuted: '#AEB7B3', onAccent: '#10241D',
   ornament: '#6FD3B8', selection: '#6FD3B8', danger: '#FF8A66',
   border: '#59645D', rosette: '#AEB7B3',

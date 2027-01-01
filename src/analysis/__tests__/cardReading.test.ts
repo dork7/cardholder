@@ -113,6 +113,15 @@ describe('reading a card', () => {
     expect(result.category?.value).toBe('insurance');
   });
 
+  test('a suggested name keeps acronyms in capitals and spaces a separating dash', () => {
+    const name = (title: string) => analyzeText(ocr([{ text: title, big: true }, 'Alex Example']), TODAY).name?.value;
+    expect(name('SAMPLE NATIONAL ID- BACK')).toBe('Sample National ID - Back');
+    expect(name('SAMPLE NATIONAL ID –BACK')).toBe('Sample National ID – Back');
+    expect(name('NHS DENTAL CARE')).toBe('NHS Dental Care');
+    expect(name('CO-OP MEMBERSHIP')).toBe('Co-Op Membership');
+    expect(name('IDEAL HOMES')).toBe('Ideal Homes');
+  });
+
   test('a gym card with no expiry: brand name and membership, no expiry guessed', () => {
     const result = analyzeText(ocr([{ text: 'FITNESS FIRST', big: true }, 'MEMBER', 'JOHN SMITH', 'Member No. 00451278']), TODAY);
     expect(result.name?.value).toBe('Fitness First');

@@ -29,6 +29,7 @@ import { deleteAllWithUndo } from '../src/cards/deleteWithUndo';
 import { IconButton } from '../src/ui/IconButton';
 import { Card } from '../src/cards/types';
 import { RetroIcon } from '../src/ui/RetroIcon';
+import { EmptyLibrary } from '../src/ui/EmptyLibrary';
 import { Screen } from '../src/ui/Surface';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { RADIUS, TRACKING, TYPE, useTheme } from '../src/ui/theme';
@@ -294,16 +295,7 @@ export default function Documents() {
         </ScrollView>
       ) : cards.length === 0 && pinnedNotes.length === 0 ? (
         <View style={[styles.inset, styles.body]}>
-          <View style={styles.empty} testID="empty-state">
-            <View style={[styles.emptyIcon, { backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
-              <RetroIcon name="folder" size={64} color={theme.accent} />
-            </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]} accessibilityRole="header">
-              {strings.home.emptyTitle}
-            </Text>
-            <Text style={[styles.promise, { color: theme.muted }]}>{strings.promise}</Text>
-            <Text style={[styles.promise, { color: theme.text }]}>{strings.home.emptyHint}</Text>
-          </View>
+          <EmptyLibrary />
         </View>
       ) : (
         <ScrollView
@@ -579,8 +571,5 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, minHeight: 48, fontSize: TYPE.body, fontFamily: FONT.regular },
   clear: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, justifyContent: 'center', paddingVertical: 12, gap: 16 },
-  empty: { alignItems: 'center', gap: 12 },
-  emptyIcon: { width: 124, height: 124, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontSize: TYPE.title, fontWeight: '700', letterSpacing: TRACKING.tight, textAlign: 'center' },
   promise: { fontSize: TYPE.body, textAlign: 'center' },
 });

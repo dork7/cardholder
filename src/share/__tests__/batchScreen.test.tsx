@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { createUndo } from '../../app/undo';
 import BatchAddScreen from '../../../app/batch-add';
 import { images as mockImages, makeStore } from '../../../test/fixtures';
 import { createSettings } from '../../storage/settings';
@@ -52,6 +53,9 @@ jest.mock('expo-file-system', () => ({
 let mockSpace: string | undefined = 'travel';
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
+const mockDismissAll = jest.fn();
+const mockUndo = createUndo();
 const mockRefresh = jest.fn(async () => {});
 const mockPick = jest.fn();
 const mockMerge = jest.fn();
@@ -62,11 +66,11 @@ const mockSuggest = jest.fn();
 jest.mock('react-native-image-crop-picker', () => ({ openPicker: () => mockPickPhotos() }));
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ space: mockSpace }),
-  useRouter: () => ({ back: mockBack, replace: mockReplace }),
+  useRouter: () => ({ back: mockBack, replace: mockReplace, push: mockPush, canDismiss: () => true, dismissAll: mockDismissAll }),
   usePreventRemove: (prevent: boolean) => mockPreventRemove(prevent),
 }));
 jest.mock('../../app/AppProvider', () => ({
-  useApp: () => ({ cards: [], savedTags: ['Rail'], services: mockPhone, unlocked: false, refresh: mockRefresh }),
+  useApp: () => ({ cards: [], savedTags: ['Rail'], services: mockPhone, unlocked: false, refresh: mockRefresh, undo: mockUndo }),
 }));
 jest.mock('../../images/pdf', () => ({ ...jest.requireActual('../../images/pdf'), canMergePhotos: true, canPickPdf: true,
   imagesToPdf: (pages: string[]) => mockWritePdf(pages.map((uri) => mockPages.get(uri))),
@@ -190,9 +194,13 @@ test('reviews the selection, applies shared settings, and saves an individual ov
     expect.objectContaining({ name: 'first', tags: ['All'], spaceId: 'travel' }),
     expect.objectContaining({ name: 'Renamed', tags: ['Only this one'], spaceId: 'travel' }),
   ]));
-  expect(mockBack).toHaveBeenCalled();
+  // Saved: no dialog, and the Space holding the new documents replaces the editor beneath.
+  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(mockDismissAll).toHaveBeenCalled();
+  expect(mockReplace).toHaveBeenLastCalledWith('/spaces?space=travel');
+  expect(mockUndo.current()).toMatchObject({ message: strings.batchAdd.saved(2, 'Travel'), action: null });
   expect(mockPreventRemove).toHaveBeenLastCalledWith(false);
-  expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(mockBack.mock.invocationCallOrder[0]);
+  expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(mockReplace.mock.invocationCallOrder.at(-1)!);
 });
 
 test('saved tags can be applied to all files and toggled per file', async () => {
@@ -422,4 +430,15 @@ test('review text follows the active palette without dropping the selection', as
     expect(nameField()).toHaveStyle({ color: theme.text });
     expect(screen.getByText(strings.tagsScreen.title)).toHaveStyle({ color: theme.text });
   }
+});
+
+test('saving one file offers View, which opens the saved document', async () => {
+  mockPick.mockResolvedValueOnce([first]);
+  await render(<BatchAddScreen />);
+  await fireEvent.press(screen.getByTestId('batch-choose'));
+  await fireEvent.press(screen.getByTestId('batch-save'));
+  const [saved] = await mockPhone.store.list();
+  expect(mockUndo.current()).toMatchObject({ message: strings.batchAdd.saved(1, 'Travel'), action: { label: strings.batchAdd.view } });
+  await mockUndo.undo();
+  expect(mockPush).toHaveBeenLastCalledWith(`/card/${saved.id}`);
 });
