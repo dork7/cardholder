@@ -13,8 +13,8 @@ import { canTakePhoto, discardFile, takePhoto } from '../src/images/capture';
 import { canMergePhotos, canPickPdf, readPdf, renderCover } from '../src/images/pdf';
 import { checkPhotoQuality } from '../src/images/photoQuality';
 import {
-  applyNameSuggestion, batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPdf, mergeBatchPhotos, PhotoUnreadError,
-  pickBatchFiles, pickBatchPhotos, saveBatch, suggestBatchName,
+  applyReview, batchMatch, canAttachBack, batchImages, BatchDefaults, batchItem, BatchItem, cropBatchPhoto, mergeBatchPdf, mergeBatchPhotos, PhotoUnreadError,
+  pickBatchFiles, pickBatchPhotos, saveBatch, reviewPhoto,
 } from '../src/share/batchImport';
 import { importIssuesText } from '../src/share/documentImport';
 import { fileKind, setPendingShared, SharedFile, takePendingBatch } from '../src/share/sharedIn';
@@ -22,7 +22,12 @@ import { allTags, normalizeTags, sameTag } from '../src/cards/tags';
 import { TagChips } from '../src/ui/TagChips';
 import { parseTags } from '../src/cards/validate';
 import { SpaceField } from '../src/spaces/SpaceField';
-import { storedSpaceId } from '../src/spaces/spaces';
+import { TagNameInput } from '../src/ui/TagNameInput';
+import { ExpiryField } from '../src/ui/ExpiryField';
+import { explainReminderPermission } from '../src/reminders/scheduler';
+import { displayName } from '../src/cards/display';
+import { Card } from '../src/cards/types';
+import { spaceFor, storedSpaceId } from '../src/spaces/spaces';
 import { strings } from '../src/strings';
 import { askPaymentNumber } from '../src/ui/askPaymentNumber';
 import { askPhotoQuality } from '../src/ui/askPhotoQuality';
@@ -47,7 +52,7 @@ function hasInvalidTags(item: BatchDefaults) {
 export default function BatchAddScreen() {
   const { space } = useLocalSearchParams<{ space?: string }>();
   const router = useRouter();
-  const { services, people = [], refresh } = useApp();
+  const { cards, spaces, services, people = [], refresh } = useApp();
   const theme = useTheme();
   const inputStyle = useInputStyle();
   const width = Math.max(1, useWindowDimensions().width - 32);
@@ -144,16 +149,19 @@ export default function BatchAddScreen() {
     setSelected(index);
     pager.current?.scrollToOffset({ offset: width * index, animated });
   };
-  // Photos without a name of their own are read one at a time, while the review stays usable,
-  // and offered the name the photo's text suggests.
-  const suggestNames = (added: readonly BatchItem[]) => void (async () => {
-    for (const item of added) {
-      if (item.name) continue;
-      const name = await suggestBatchName(item);
-      if (!mounted.current) return;
-      if (name) update(item.file.path, (previous) => applyNameSuggestion(previous, name));
-    }
-  })();
+  const [conflicts, setConflicts] = useState(new Map<string, Card>());
+  const matchFor = (item: BatchItem) => conflicts.get(item.file.path) ?? batchMatch(item, cards);
+  const match = current && matchFor(current);
+  const pending = items.find((item) => !item.reviewed && fileKind(item.file) === 'photo');
+  useEffect(() => {
+    if (!pending) return;
+    let active = true;
+    void reviewPhoto(pending).then((analysis) => {
+      if (active) update(pending.file.path, (item) => applyReview(item, analysis, allTags(cards)));
+    });
+    return () => { active = false; };
+    // Edits to fields must not restart OCR. The callback applies to the latest draft.
+  }, [pending?.file.path, pending?.cropped, pending?.rotation]); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = (photos = false) => run(async () => {
     const { files, failed: unavailable } = photos ? await pickBatchPhotos() : { files: await pickBatchFiles(true), failed: 0 };
     if (!own(files)) return;
@@ -163,7 +171,6 @@ export default function BatchAddScreen() {
       return [...previous, ...added.filter((item) => !paths.has(item.file.path))];
     });
     if (unavailable) setMessage(s.unreadable(unavailable));
-    suggestNames(added);
   });
   const chooseDrive = () => run(async () => {
     try {
@@ -181,7 +188,11 @@ export default function BatchAddScreen() {
     if (!own(files) || !files.length) return;
     const [file] = files;
     discard(item.file.path);
-    update(item.file.path, (previous) => ({ ...previous, file, cropped: null, rotation: 0, paymentNumber: undefined }));
+    update(item.file.path, (previous) => ({
+      ...batchItem(file, { ...defaults, personId: previous.personId }),
+      ...(previous.nameEdited && { name: previous.name, nameEdited: true }),
+      ...(previous.tagsEdited && { tags: previous.tags, tagsEdited: true }),
+    }));
   });
   const remove = (item: BatchItem) => {
     discard(item.file.path);
@@ -213,6 +224,15 @@ export default function BatchAddScreen() {
     router.replace(defaults.spaceId ? `/edit/new?space=${defaults.spaceId}` : '/edit/new');
   };
   const save = () => run(async () => {
+    const unresolved = items.findIndex((item) => {
+      const duplicate = matchFor(item);
+      return duplicate && duplicate.id !== item.decision?.id;
+    });
+    if (unresolved !== -1) {
+      goTo(unresolved, false);
+      setMessage(s.review);
+      return;
+    }
     const invalid = items.findIndex(hasInvalidTags);
     if (invalid !== -1) {
       goTo(invalid, true);
@@ -232,6 +252,8 @@ export default function BatchAddScreen() {
     setItems(retained);
     goTo(0, false);
     setFailed(result.failed);
+    setConflicts(result.conflicts);
+    if (result.saved.some((card) => card.expiresOn)) await explainReminderPermission().catch(() => {});
     const summary = s.results(result.saved.length, retained.length);
     setMessage(summary);
     await refresh().catch(() => {});
@@ -270,6 +292,9 @@ export default function BatchAddScreen() {
               <Text numberOfLines={1} style={{ fontSize: TYPE.caption, color: index === selected ? theme.bannerText : theme.text }}>{item.name || index + 1}</Text>
             </Pressable>)}
           </ScrollView>
+          {bothPhotos && ((items[0].documentKey && items[0].documentKey === items[1].documentKey) ||
+            (items[0].readName && items[0].readName === items[1].readName)) &&
+            <LiveText style={{ color: theme.text }}>{s.paired}</LiveText>}
           {allPhotos && <View style={styles.actions}>
             {canPickPdf && <Button variant="secondary" label={s.mergePdf} disabled={busy} onPress={() => merge(true)} testID="batch-merge-pdf" />}
             {bothPhotos && canMergePhotos && <Button variant="secondary" label={s.merge} disabled={busy} onPress={() => merge()} testID="batch-merge" />}
@@ -279,13 +304,28 @@ export default function BatchAddScreen() {
           {allPhotos && !!mergeMessage && <LiveText style={{ color: theme.text }} testID="batch-merge-status">{mergeMessage}</LiveText>}
         </>}
         {current && <Panel style={styles.group}>
+          {match && <>
+            <LiveText style={{ color: theme.text }}>{s.match(displayName(match), spaceFor(match.spaceId, spaces).name)}</LiveText>
+            <View style={styles.actions}>
+              {canAttachBack(current, match) && <Button disabled={busy} label={s.attach}
+                variant={current.decision?.action === 'back' ? 'primary' : 'secondary'}
+                onPress={() => update(current.file.path, (item) => ({ ...item, decision: { id: match.id, action: 'back' } }))} />}
+              <Button disabled={busy} label={s.keep} variant={current.decision?.action === 'keep' ? 'primary' : 'secondary'}
+                onPress={() => update(current.file.path, (item) => ({ ...item, decision: { id: match.id, action: 'keep' } }))} />
+              <Button disabled={busy} label={s.skip} variant="secondary" onPress={() => remove(current)} />
+            </View>
+          </>}
           <Field label={s.name} hint={current.nameSuggested ? strings.edit.suggested : undefined}>
             <TextInput value={current.name} onChangeText={(name) => update(current.file.path, (item) => ({ ...item, name, nameEdited: true, nameSuggested: false }))}
               editable={!busy} accessibilityLabel={s.name} style={inputStyle} testID="batch-name" />
           </Field>
-          <BatchFields value={current} onSpaceChange={items.length >= 2 ? chooseSpace : undefined} people={people} disabled={busy}
-            onChange={(values) => update(current.file.path, (item) => ({ ...item, ...values }))} />
-          {failed.has(current.file.path) && <LiveText style={{ color: theme.danger }}>{s.failed}</LiveText>}
+          <View pointerEvents={busy ? 'none' : 'auto'}>
+            <ExpiryField value={current.expiresOn ?? null} hint={current.expirySuggested ? strings.edit.suggested : undefined}
+              onChange={(expiresOn) => update(current.file.path, (item) => ({ ...item, expiresOn, expirySuggested: false }))} />
+          </View>
+          <BatchFields key={current.file.path} suggested={current.tagsSuggested} value={current} onSpaceChange={items.length >= 2 ? chooseSpace : undefined} people={people} disabled={busy}
+            onChange={(values) => update(current.file.path, (item) => ({ ...item, ...values, tagsEdited: true, tagsSuggested: false }))} />
+          {failed.has(current.file.path) && !match && <LiveText style={{ color: theme.danger }}>{s.failed}</LiveText>}
           <View style={styles.actions}>
             {fileKind(current.file) === 'photo' && <>
               <Button variant="secondary" label={s.crop} disabled={busy} onPress={() => run(async () => {
@@ -305,12 +345,12 @@ export default function BatchAddScreen() {
         {!!items.length && <Button variant="secondary" label={s.defaults} disabled={busy} onPress={() => setEditingDefaults(true)} />}
         {!!importMessage && <LiveText style={{ color: theme.text }} testID="batch-import-status">{importMessage}</LiveText>}
         {!!message && <LiveText style={{ color: theme.text }} testID="batch-status">{message}</LiveText>}
-        {items.length > 0 && <Button label={s.save} disabled={busy} onPress={save} testID="batch-save" />}
+        {items.length > 0 && <Button label={pending ? s.checking : s.save} disabled={busy || !!pending} onPress={save} testID="batch-save" />}
       </ScrollView>
     </KeyboardAvoid>
     {editingDefaults && <DefaultsSheet defaults={defaults} people={people} close={() => setEditingDefaults(false)} apply={(values) => {
       setDefaults(values);
-      setItems((previous) => previous.map((item) => ({ ...item, ...values })));
+      setItems((previous) => previous.map((item) => ({ ...item, ...values, tagsEdited: true, tagsSuggested: false })));
       setEditingDefaults(false);
     }} />}
   </Screen>;
@@ -330,28 +370,32 @@ function DefaultsSheet({ defaults, people, close, apply }: {
   </BottomSheet>;
 }
 
-function BatchFields({ value, onChange, people, disabled, onSpaceChange }: {
+function BatchFields({ suggested, value, onChange, people, disabled, onSpaceChange }: {
+  suggested?: boolean;
   onSpaceChange?: (id: NonNullable<BatchDefaults['spaceId']>) => void;
   value: BatchDefaults;
   onChange(values: BatchDefaults): void;
   people: readonly { id: string; name: string }[];
   disabled?: boolean;
 }) {
-  const inputStyle = useInputStyle();
+  const [adding, setAdding] = useState(false);
   const { cards, notes = [], savedTags = [] } = useApp();
-  const options = allTags([...cards, ...notes, { tags: savedTags }]);
   const selected = normalizeTags(value.tags.split(','));
+  const options = allTags([...cards, ...notes, { tags: [...savedTags, ...selected] }]);
+  const changeTags = (tags: string[]) => onChange({ tags: normalizeTags(tags).join(', '), personId: value.personId, spaceId: value.spaceId });
   return <>
-    <Field label={strings.tagsScreen.title} hint={s.tagHint}
+    <Field label={strings.tagsScreen.title} hint={suggested ? strings.edit.suggested : undefined}
       error={hasInvalidTags(value) ? strings.edit.errors['bad-tags'] : undefined}>
-      {!disabled && options.length > 0 && <TagChips multiple wrap tags={options} selected={selected} onPress={(tag) => {
-        if (!tag) return;
-        const remaining = selected.filter((name) => !sameTag(name, tag));
-        const tags = remaining.length === selected.length ? [...selected, tag] : remaining;
-        onChange({ tags: tags.join(', '), personId: value.personId, spaceId: value.spaceId });
-      }} />}
-      <TextInput value={value.tags} onChangeText={(tags) => onChange({ tags, personId: value.personId, spaceId: value.spaceId })}
-        editable={!disabled} accessibilityLabel={strings.tagsScreen.title} style={inputStyle} testID="batch-tags" />
+      <View testID="batch-tags" pointerEvents={disabled ? 'none' : 'auto'}>
+        <TagChips multiple wrap tags={options} selected={selected} onAddNew={adding ? undefined : () => setAdding(true)}
+          onPress={(tag) => {
+            if (!tag) return;
+            const remaining = selected.filter((name) => !sameTag(name, tag));
+            changeTags(remaining.length === selected.length ? [...selected, tag] : remaining);
+          }} />
+        {adding && <TagNameInput tags={options} onCancel={() => setAdding(false)}
+          onSubmit={(tag) => { changeTags([...selected, tag]); setAdding(false); }} />}
+      </View>
     </Field>
     {onSpaceChange && <SpaceField value={value.spaceId} onChange={onSpaceChange} />}
     {!disabled && <>

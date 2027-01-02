@@ -2,10 +2,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
-import { cardMarkdown } from '../src/cards/cardMarkdown';
 import { displayName } from '../src/cards/display';
 import { Card } from '../src/cards/types';
-import { searchDocumentTitles } from '../src/cards/documentSearch';
+import { scannedText, searchDocumentTitles } from '../src/cards/documentSearch';
 import { useDocumentSearch } from '../src/cards/useDocumentSearch';
 import { NOTES_ENABLED } from '../src/config';
 import { useCardImage } from '../src/hooks/useCardImage';
@@ -44,7 +43,7 @@ export default function LibrarySearch() {
         title,
         card,
         snippet: searchDocumentTitles([card], settled).length
-          ? '' : searchSnippet(cardMarkdown(card, folders).replace(/^#+\s*|^\s*- \*\*|\*\*|^\x60{3,}\w*/gm, ''), settled),
+          ? '' : searchSnippet(scannedText(card), settled),
       });
     }
     if (NOTES_ENABLED) {
@@ -91,7 +90,7 @@ export default function LibrarySearch() {
             <View style={styles.rowText}>
               <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
               <Text style={[styles.secondary, { color: theme.muted }]}>{item.type}</Text>
-              {!!item.snippet && <Text numberOfLines={3} style={[styles.secondary, { color: theme.text }]}>{item.snippet}</Text>}
+              {!!item.snippet && <Text numberOfLines={3} style={[styles.secondary, { color: theme.text }]}>{item.card ? highlight(item.snippet, settled) : item.snippet}</Text>}
             </View>
           </Pressable>
         )}
@@ -129,3 +128,14 @@ const styles = StyleSheet.create({
   secondary: { fontSize: TYPE.secondary },
   status: { paddingVertical: 16, fontSize: TYPE.body },
 });
+
+function highlight(snippet: string, query: string) {
+  const lower = snippet.toLowerCase();
+  const match = [query.trim(), ...query.trim().split(/\s+/)].find((word) => lower.includes(word.toLowerCase()));
+  if (!match) return snippet;
+  const start = lower.indexOf(match.toLowerCase());
+  const end = start + match.length;
+  return <>{snippet.slice(0, start)}<Text style={{ fontSize: TYPE.secondary, fontWeight: '700', textDecorationLine: 'underline' }}>
+    {snippet.slice(start, end)}
+  </Text>{snippet.slice(end)}</>;
+}

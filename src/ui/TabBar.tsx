@@ -34,7 +34,7 @@ let lastTab: TabKey | undefined;
 
 function useTabBarHeight(): number {
   const { fontScale } = useWindowDimensions();
-  return TAB_BAR_HEIGHT + Math.ceil(Math.max(0, fontScale - 1) * 2 * TYPE.caption);
+  return fontScale >= 1.5 ? TAB_BAR_HEIGHT : TAB_BAR_HEIGHT + Math.ceil(Math.max(0, fontScale - 1) * 2 * TYPE.caption);
 }
 
 // How far up from the screen's bottom edge a floating control must sit to clear the bar.
@@ -57,6 +57,7 @@ export function TabBar({ active, action }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const height = useTabBarHeight();
+  const { fontScale } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const [rowWidth, setRowWidth] = useState(0);
   const tabWidth = rowWidth ? (rowWidth - TAB_GAP * (TABS.length - 1)) / TABS.length : 0;
@@ -98,7 +99,7 @@ export function TabBar({ active, action }: Props) {
                 style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
               >
                 <RetroIcon name={tab.icon} size={24} color={color} />
-                <Text numberOfLines={2} style={[styles.caption, { color, fontWeight: selected ? '700' : '500' }]}>{tab.label}</Text>
+                {fontScale < 1.5 && <Text numberOfLines={2} style={[styles.caption, { color, fontWeight: selected ? '700' : '500' }]}>{tab.label}</Text>}
               </Pressable>
             );
           })}
