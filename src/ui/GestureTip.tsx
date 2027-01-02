@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Settings } from '../storage/settings';
 import { strings } from '../strings';
 import { Text } from './Text';
-import { TYPE, useTheme } from './theme';
+import { SPACE, TYPE, useTheme } from './theme';
 
 export type GestureTipName = 'documents';
 
@@ -112,9 +112,9 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: SPACE.sm,
     minHeight: 44,
-    paddingLeft: 16,
+    paddingLeft: SPACE.lg,
     paddingRight: 0,
     borderWidth: StyleSheet.hairlineWidth,
   },

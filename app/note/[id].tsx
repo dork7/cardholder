@@ -23,7 +23,8 @@ import { ActionFooter, Screen } from '../../src/ui/Surface';
 import { SpaceField } from '../../src/spaces/SpaceField';
 import { useSpaces } from '../../src/spaces/useSpaces';
 import { SpaceId } from '../../src/spaces/spaces';
-import { TYPE, useTheme } from '../../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../../src/ui/theme';
+import { dialog } from '../../src/ui/dialog';
 
 export default function NoteScreen() {
   const { id, documentId, space } = useLocalSearchParams<{ id: string; documentId?: string; space?: string }>();
@@ -42,7 +43,7 @@ export default function NoteScreen() {
     }).catch(() => { if (live) setProblem(strings.notes.loadFailed); });
     return () => { live = false; };
   }, [id, services]);
-  if (problem) return <Screen><LiveText style={{ color: theme.danger, padding: 16 }}>{problem}</LiveText></Screen>;
+  if (problem) return <Screen><LiveText style={{ color: theme.danger, padding: SPACE.lg }}>{problem}</LiveText></Screen>;
   if (!loaded) return <Screen><ActivityIndicator color={theme.accent} /></Screen>;
   return <Editor key={id} note={loaded.note} initialBody={loaded.initialBody} initialDocumentId={documentId} initialSpace={space ? spaces.find(space).id : undefined} />;
 }
@@ -74,7 +75,7 @@ function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { n
   const [deleted, setDeleted] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
   const [transferStatus, setTransferStatus] = useState<string | null>(null);
-  const transfer = (kind: 'share' | 'copy') => Alert.alert(
+  const transfer = (kind: 'share' | 'copy') => dialog.alert(
     kind === 'share' ? strings.notes.shareTitle : strings.notes.copyTitle,
     kind === 'share' ? strings.notes.shareWarning : strings.notes.copyWarning,
     [
@@ -150,7 +151,7 @@ function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { n
     } catch { setActionFailed(true); }
     finally { setBusy(false); }
   };
-  const remove = () => Alert.alert(strings.notes.deleteTitle, strings.notes.deleteBody, [
+  const remove = () => dialog.alert(strings.notes.deleteTitle, strings.notes.deleteBody, [
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.common.delete, style: 'destructive', onPress: () => {
       setBusy(true);
@@ -260,8 +261,8 @@ function Editor({ note, initialBody = '', initialDocumentId, initialSpace }: { n
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { padding: 16, gap: 16, flexGrow: 1 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, flexGrow: 1 },
   body: { minHeight: 240, textAlignVertical: 'top', fontSize: TYPE.body },
-  secondary: { gap: 16, marginTop: 16 },
-  actions: { padding: 16 },
+  secondary: { gap: SPACE.lg, marginTop: SPACE.lg },
+  actions: { padding: SPACE.lg },
 });

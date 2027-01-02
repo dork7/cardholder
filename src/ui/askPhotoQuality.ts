@@ -1,9 +1,9 @@
-import { Alert } from 'react-native';
 import { PhotoProblem } from '../images/photoQuality';
 import { strings } from '../strings';
+import { dialog } from './dialog';
 
 export function askPhotoQuality(problem: PhotoProblem, side: 'front' | 'back', fromCamera: boolean): Promise<'replace' | 'keep' | 'cancel'> {
-  return new Promise((resolve) => Alert.alert(
+  return new Promise((resolve) => dialog.alert(
     strings.edit.photoQuality.title,
     strings.edit.photoQuality.body(problem, side),
     [

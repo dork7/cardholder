@@ -1,5 +1,4 @@
 import { AccessibilityActionEvent, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { displayName } from '../cards/display';
 import { expiryLabel, expiryStatus, needsExpiryAlert } from '../cards/expiry';
 import { Card } from '../cards/types';
@@ -7,10 +6,11 @@ import { useCardImage } from '../hooks/useCardImage';
 import { strings } from '../strings';
 import { CardPicture } from './CardPicture';
 import { ExpiryAlert } from './ExpiryAlert';
+import { ListRow, RowSupport } from './ListRow';
 import { SelectionMark } from './SelectionMark';
 import { Panel } from './Surface';
 import { Text } from './Text';
-import { RADIUS, TRACKING, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TRACKING, TYPE, useTheme } from './theme';
 import { RetroIcon } from './RetroIcon';
 
 // "ID · Expires in 9 days": the first tag, then when it expires.
@@ -124,46 +124,40 @@ function Row({ card, meta, first, actions }: { card: Card; meta: string; first: 
   const theme = useTheme();
   const uri = useCardImage(card, 'thumb');
   const name = displayName(card);
+  const chosen = actions.selecting && (actions.selected?.has(card.id) ?? false);
   return (
-    <Pressable
+    <ListRow
       {...documentActions(card, name, meta, actions)}
+      title={name}
+      titleLines={1}
+      supporting={<RowSupport>{meta}</RowSupport>}
+      leading={<>
+        {actions.selecting && <SelectionMark selected={!!chosen} testID={`select-mark-${card.id}`} />}
+        <View style={[styles.thumb, { backgroundColor: theme.bg }]}>
+          <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} radius={RADIUS.xs} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
+        </View>
+      </>}
+      chevron={!actions.selecting}
+      selected={!!chosen}
+      divider={!first}
       testID={`row-${card.id}`}
-      style={({ pressed }) => [styles.row, { borderColor: theme.border, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-        backgroundColor: actions.selecting && actions.selected?.has(card.id) ? theme.bannerBg : 'transparent', opacity: pressed ? 0.7 : 1 }]}
-    >
-      {actions.selecting && <SelectionMark selected={actions.selected?.has(card.id) ?? false} testID={`select-mark-${card.id}`} />}
-      <View style={[styles.thumb, { backgroundColor: theme.bg }]}>
-        <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} radius={3} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
-      </View>
-      <View style={styles.rowText}>
-        <Text style={[styles.rowName, { color: theme.text }]} numberOfLines={1}>{name}</Text>
-        <Text style={[styles.meta, { color: theme.muted }]} numberOfLines={1}>{meta}</Text>
-      </View>
-      {!actions.selecting && (
-        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no">
-          <Path d="M9 6l6 6-6 6" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
-      )}
-    </Pressable>
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  heading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACE.sm },
   headingTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   headingText: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   count: { fontSize: TYPE.secondary },
-  panels: { gap: 12 },
-  panel: { padding: 12, gap: 4 },
+  panels: { gap: SPACE.md },
+  panel: { padding: SPACE.md, gap: SPACE.xs },
   photo: { aspectRatio: 1.585, borderRadius: RADIUS.sm, overflow: 'hidden', marginBottom: 6 },
   alert: { position: 'absolute', top: 8, start: 8 },
-  mark: { position: 'absolute', top: 8, end: 8, borderRadius: 14, padding: 2 },
+  mark: { position: 'absolute', top: 8, end: 8, borderRadius: RADIUS.pill, padding: SPACE.xxs },
   panelName: { fontSize: TYPE.body, fontWeight: '700' },
   meta: { fontSize: TYPE.secondary },
-  rows: { paddingHorizontal: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
-  thumb: { width: 64, height: 40, borderRadius: 3, overflow: 'hidden' },
-  rowText: { flex: 1, minWidth: 0 },
-  rowName: { fontSize: TYPE.body, fontWeight: '600' },
+  rows: { paddingHorizontal: SPACE.md },
+  thumb: { width: 64, height: 40, borderRadius: RADIUS.xs, overflow: 'hidden' },
 });

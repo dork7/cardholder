@@ -6,7 +6,7 @@ import { strings } from '../strings';
 import { Button } from './Button';
 import { Field } from './Field';
 import { LoadingPhoto } from './LoadingPhoto';
-import { RADIUS, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 
 interface Props {
   label: string;
@@ -49,7 +49,7 @@ export function ImageField({ label, hint, uri, onLibrary, onCamera, onPdf, pdfLa
               <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
             </>
           ) : (
-            <Text style={{ color: theme.muted, fontSize: 16 }}>{strings.edit.tapToAddPhoto}</Text>
+            <Text style={{ color: theme.muted, fontSize: TYPE.body }}>{strings.edit.tapToAddPhoto}</Text>
           )}
         </Pressable>
         {removeAsCross && onRemove && uri && (
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   },
   // ID-1 turned upright, narrower so the form doesn't become one long picture.
   previewVertical: { aspectRatio: 1 / 1.586, width: '62%', alignSelf: 'center' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
   // Over the picture's top right corner.
   crossSlot: { position: 'absolute', top: 8, right: 8 },
   cross: {

@@ -6,6 +6,7 @@ import ProfileQr from '../../../app/profile/qr';
 import PeopleScreen from '../../../app/people';
 import { Card, Person } from '../../cards/types';
 import { strings } from '../../strings';
+import { RADIUS } from '../../ui/theme';
 import { ProfileDetails } from '../profile';
 
 jest.mock('@react-native-community/datetimepicker', () => ({
@@ -149,7 +150,7 @@ describe('profile form', () => {
     await waitFor(() => expect(mockPickImage).toHaveBeenCalledWith('square'));
     expect(screen.getByTestId('profile-photo-preview').props.source[0].uri).toContain(frontImage('picked', 1).jpegBase64);
     expect(screen.getByTestId('profile-card-photo').props.source.uri).toContain(frontImage('picked', 1).jpegBase64);
-    expect(StyleSheet.flatten(screen.getByTestId('profile-card-photo').props.style)).toMatchObject({ width: 56, height: 56, borderRadius: 28 });
+    expect(StyleSheet.flatten(screen.getByTestId('profile-card-photo').props.style)).toMatchObject({ width: 56, height: 56, borderRadius: RADIUS.pill });
     await save();
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(mockCreate.mock.calls[0][1]).toMatchObject({ profilePhoto: image('picked', 1) });

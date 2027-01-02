@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { Text } from '../ui/Text';
 import { strings } from '../strings';
 import { showError } from '../ui/errorAlert';
 import { Button } from '../ui/Button';
 import { Panel, Screen } from '../ui/Surface';
-import { useTheme } from '../ui/theme';
+import { SPACE, TYPE, useTheme } from '../ui/theme';
 import { useBoot } from './AppProvider';
+import { dialog } from '../ui/dialog';
 
 export function BootScreen() {
   const { phase, startFresh, retry } = useBoot();
@@ -15,7 +16,7 @@ export function BootScreen() {
 
   // Both choices wipe the locked cards, so both confirm first.
   const confirm = (thenImport: boolean) =>
-    Alert.alert(strings.boot.startFreshConfirmTitle, strings.boot.startFreshConfirmBody, [
+    dialog.alert(strings.boot.startFreshConfirmTitle, strings.boot.startFreshConfirmBody, [
       { text: strings.common.cancel, style: 'cancel' },
       {
         text: thenImport ? strings.boot.importBackup : strings.boot.startFresh,
@@ -70,9 +71,9 @@ export function BootScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', padding: 16 },
-  panel: { padding: 24, gap: 16 },
+  content: { flexGrow: 1, justifyContent: 'center', padding: SPACE.lg },
+  panel: { padding: SPACE.xl, gap: SPACE.lg },
   spinner: { alignSelf: 'flex-start' },
-  title: { fontSize: 24, fontWeight: '700' },
-  body: { fontSize: 18 },
+  title: { fontSize: TYPE.headline, fontWeight: '700' },
+  body: { fontSize: TYPE.section },
 });

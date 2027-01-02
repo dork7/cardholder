@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DocumentSort } from '../cards/listing';
 import { strings } from '../strings';
-import { Sheet } from './Sheet';
+import { BottomSheet } from './BottomSheet';
 import { Text } from './Text';
-import { TYPE, useTheme } from './theme';
+import { SPACE, TYPE, useTheme } from './theme';
 
 interface Props {
   visible: boolean;
@@ -24,7 +24,7 @@ const orders: [DocumentSort, string][] = [
 export function SortSheet({ visible, sort, expiringOnly, showOrder = true, onSort, onExpiringOnly, onClose }: Props) {
   const theme = useTheme();
   return (
-    <Sheet visible={visible} onClose={onClose} backdropLabel={strings.common.close} style={styles.sheet} testID="sort-sheet">
+    <BottomSheet visible={visible} onClose={onClose} backdropLabel={strings.common.close} style={styles.sheet} testID="sort-sheet">
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">{strings.home.sortLabel}</Text>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={strings.common.close} testID="sort-close" style={styles.close}>
@@ -56,14 +56,14 @@ export function SortSheet({ visible, sort, expiringOnly, showOrder = true, onSor
       >
         <Text style={{ color: theme.text, fontSize: TYPE.body }}>{strings.home.expiringSoon}</Text>
       </Pressable>
-    </Sheet>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { gap: 12 },
+  sheet: { gap: SPACE.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: TYPE.section, fontWeight: '700' },
-  close: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  option: { minHeight: 48, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
+  close: { minHeight: 44, paddingHorizontal: SPACE.md, justifyContent: 'center' },
+  option: { minHeight: 48, paddingHorizontal: SPACE.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
 });

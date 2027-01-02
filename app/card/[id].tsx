@@ -14,10 +14,10 @@ import { sidewaysBox } from '../../src/ui/CardPicture';
 import { Button } from '../../src/ui/Button';
 import { IconButton } from '../../src/ui/IconButton';
 import { ActionSheet } from '../../src/ui/ActionSheet';
-import { Sheet } from '../../src/ui/Sheet';
+import { BottomSheet } from '../../src/ui/BottomSheet';
 import { Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { RADIUS, TRACKING, TYPE, useTheme } from '../../src/ui/theme';
+import { RADIUS, SPACE, TRACKING, TYPE, useTheme } from '../../src/ui/theme';
 import { useCardImage } from '../../src/hooks/useCardImage';
 import { useCardPdf } from '../../src/hooks/usePdf';
 import { PdfPager } from '../../src/ui/PdfPager';
@@ -37,6 +37,7 @@ import { isId, tagOptions } from '../../src/cards/tags';
 import { MAX_TAGS, NOTES_ENABLED, PEOPLE_ENABLED } from '../../src/config';
 import { AddTagPill, TagPill } from '../../src/ui/TagPill';
 import { TagSheet } from '../../src/ui/TagSheet';
+import { ScreenHeader } from '../../src/ui/ScreenHeader';
 import { canReadText, readPhotoText } from '../../src/analysis/readPhoto';
 import { rereadCard } from '../../src/cards/readBackfill';
 import { ChipRow } from '../../src/ui/ChipRow';
@@ -45,7 +46,6 @@ import { strings } from '../../src/strings';
 import { showError } from '../../src/ui/errorAlert';
 import { LiveText } from '../../src/ui/LiveText';
 import { useAppLocked } from '../../src/security/AppLockGate';
-import { ShowcaseIcon } from '../../src/showcase/ShowcaseActions';
 import { recordDocumentVisit } from '../../src/showcase/documentVisits';
 import { SpaceField } from '../../src/spaces/SpaceField';
 import { SpaceId } from '../../src/spaces/spaces';
@@ -442,7 +442,7 @@ export default function CardView() {
                 {expiryLabel(card, now)}
               </Text>
             </View>}
-            {card.paymentCard && !staff && <View style={{ gap: 8 }} testID="payment-card-fields">
+            {card.paymentCard && !staff && <View style={{ gap: SPACE.sm }} testID="payment-card-fields">
               {!!card.paymentCard.cardholder && <Text style={[styles.meta, { color: theme.text }]}>{card.paymentCard.cardholder}</Text>}
               <Text style={[styles.meta, { color: theme.text, fontVariant: ['tabular-nums'] }]} testID="payment-card-number">
                 {numberRevealed ? card.paymentCard.number : hasLegacyPaymentFields(card.paymentCard)
@@ -499,7 +499,7 @@ export default function CardView() {
             </View>
           ) : sides.map((side, index) => (
             <View key={side.label} style={styles.side}>
-              <Text style={{ fontSize: 14, color: theme.muted, textAlign: 'center' }}>{side.label}</Text>
+              <Text style={{ fontSize: TYPE.secondary, color: theme.muted, textAlign: 'center' }}>{side.label}</Text>
               <View style={styles.frame}>
                 <ZoomableImage
                   uri={side.uri} accessibilityLabel={strings.card.imageLabel(displayName(card), side.label)}
@@ -524,10 +524,7 @@ export default function CardView() {
     >
       <Stack.Screen options={{ gestureEnabled: !frontZoomed && !backZoomed }} />
       <StatusBar hidden={false} />
-      {!landscape && <View style={[styles.inset, styles.screenHeader]}>
-        <ShowcaseIcon icon="back" label="Go back" onPress={() => router.back()} />
-        <Text style={[styles.screenTitle, { color: theme.text }]}>Document</Text>
-      </View>}
+      {!landscape && <ScreenHeader title={strings.card.title} onBack={() => router.back()} />}
       {/* The photos sit straight on the page: the card is the card, panels are only the chrome.
           In landscape the front and back sit side by side, for staff who need to see both. */}
       {view === 'details' && !landscape ? (
@@ -608,12 +605,12 @@ export default function CardView() {
       />
       <ShareWatermarkSheet visible={watermarkSheet} onClose={() => setWatermarkSheet(false)}
         onQuickShare={() => { setWatermarkSheet(false); quickShare(); }} onShare={shareMarked} />
-      <Sheet visible={targetSpace !== undefined} onClose={() => setTargetSpace(undefined)} testID="move-space-sheet">
+      <BottomSheet visible={targetSpace !== undefined} onClose={() => setTargetSpace(undefined)} testID="move-space-sheet">
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.card.moveToSpace}</Text>
         <SpaceField value={targetSpace} onChange={setTargetSpace} />
         <Button label={strings.card.moveToSpace} disabled={savingSpace || targetSpace === currentSpace.id}
           onPress={() => void saveSpace()} testID="save-space" />
-      </Sheet>
+      </BottomSheet>
       <TagSheet
         visible={tagging}
         title={strings.tags.titleOne}
@@ -623,15 +620,15 @@ export default function CardView() {
         onApply={replaceCardTags}
         onClose={() => setTagging(false)}
       />
-      <Sheet visible={linkingNote} onClose={() => setLinkingNote(false)} testID="link-note-sheet">
+      <BottomSheet visible={linkingNote} onClose={() => setLinkingNote(false)} testID="link-note-sheet">
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{strings.notes.linkExistingNote}</Text>
-        <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: SPACE.sm }}>
           {notes.filter((note) => note.documentId !== card.id).map((note) =>
             <Button key={note.id} variant="secondary" label={note.title.trim() || strings.notes.untitled}
               onPress={() => void linkNote(note.id)} testID={`link-note-${note.id}`} />)}
         </ScrollView>
         <Button variant="secondary" label={strings.common.cancel} onPress={() => setLinkingNote(false)} />
-      </Sheet>
+      </BottomSheet>
     </Screen>
   );
 }
@@ -658,40 +655,38 @@ function StaffWindow({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   staff: { flex: 1, padding: 0, overflow: 'hidden' },
-  staffControls: { width: '100%', gap: 8 },
+  staffControls: { width: '100%', gap: SPACE.sm },
   // The toggle row lines up on the right edge above Flip and Done; under RTL it mirrors to the left.
-  staffToggles: { flexDirection: 'row', gap: 8, alignSelf: 'flex-end' },
-  staffPortrait: { alignItems: 'stretch', gap: 8, paddingTop: 8 },
+  staffToggles: { flexDirection: 'row', gap: SPACE.sm, alignSelf: 'flex-end' },
+  staffPortrait: { alignItems: 'stretch', gap: SPACE.sm, paddingTop: SPACE.sm },
   staffLandscape: { flexDirection: 'row' },
   fill: { flex: 1 },
   turnedStaff: { position: 'absolute' },
-  staffSide: { width: 220, paddingStart: 8, justifyContent: 'flex-end', alignItems: 'stretch', gap: 8 },
-  screenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  screenTitle: { fontSize: TYPE.body, fontWeight: '700' },
-  documentContent: { gap: 18, paddingBottom: 8 },
-  padded: { padding: 16, gap: 12 },
-  inset: { paddingHorizontal: 16 },
-  header: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
+  staffSide: { width: 220, paddingStart: SPACE.sm, justifyContent: 'flex-end', alignItems: 'stretch', gap: SPACE.sm },
+  documentContent: { gap: 18, paddingBottom: SPACE.sm },
+  padded: { padding: SPACE.lg, gap: SPACE.md },
+  inset: { paddingHorizontal: SPACE.lg },
+  header: { paddingHorizontal: 20, paddingVertical: SPACE.md, gap: 6 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   meta: { fontSize: TYPE.secondary, fontWeight: '600' },
-  spaceChip: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm, overflow: 'hidden' },
-  expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  spaceChip: { alignSelf: 'flex-start', paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs, borderRadius: RADIUS.sm, overflow: 'hidden' },
+  expiryRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   // The card's tags as small pills under its expiry, wrapping onto more lines when there are many.
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  sides: { flex: 1, gap: 16 },
+  sides: { flex: 1, gap: SPACE.lg },
   sidesRow: { flexDirection: 'row' },
-  side: { flex: 1, gap: 4 },
+  side: { flex: 1, gap: SPACE.xs },
   frame: { flex: 1 },
-  footer: { gap: 12, padding: 12 },
-  top: { gap: 8 },
+  footer: { gap: SPACE.md, padding: SPACE.md },
+  top: { gap: SPACE.sm },
   details: { flex: 1, overflow: 'hidden' },
-  detailsText: { padding: 16 },
+  detailsText: { padding: SPACE.lg },
   detailsActions: { flexDirection: 'row', gap: 10 },
   flex: { flex: 1 },
   // Shown as the file it saves as: monospaced, so the Markdown reads as written.
-  markdown: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13, lineHeight: 19 },
+  markdown: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: TYPE.caption, lineHeight: 19 },
   // Share, Pin and More keep their compact captioned actions.
-  actions: { flexDirection: 'row', gap: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  hint: { fontSize: TYPE.secondary, textAlign: 'center', paddingHorizontal: 8, paddingVertical: 4, maxWidth: '100%' },
+  actions: { flexDirection: 'row', gap: SPACE.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  hint: { fontSize: TYPE.secondary, textAlign: 'center', paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs, maxWidth: '100%' },
 });

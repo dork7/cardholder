@@ -6,6 +6,8 @@ import { CrashPrompt } from '../CrashPrompt';
 import { dismissCrash, setPendingCrash } from '../crashes';
 import { createMemoryDiagnosticsFiles } from '../files';
 
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
+
 let mockCrashParam: string | undefined;
 const mockShare = jest.fn(async (_text: string) => {});
 const mockPush = jest.fn();

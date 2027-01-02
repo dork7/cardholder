@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
-import { RADIUS, TYPE, useTheme } from '../ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../ui/theme';
 import { loadWatermarks, MAX_WATERMARK_LENGTH, rememberWatermark } from './watermarks';
 
 export function ShareWatermarkSheet({ visible, onClose, onQuickShare, onShare }: {
@@ -73,8 +73,8 @@ export function ShareWatermarkSheet({ visible, onClose, onQuickShare, onShare }:
 }
 
 const styles = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: 12, fontSize: TYPE.body },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  input: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: SPACE.md, fontSize: TYPE.body },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
   option: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS.lg, justifyContent: 'center', paddingHorizontal: 14 },
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
 import { AutoBackupConfig, BackupFrequency, loadAutoBackup } from '../src/backup/autoBackup';
 import { androidAutoBackup, canAutoBackup, pickBackupFolder } from '../src/backup/androidAutoBackup';
@@ -11,8 +11,9 @@ import { Field, useInputStyle } from '../src/ui/Field';
 import { LiveText } from '../src/ui/LiveText';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
+import { notify } from '../src/ui/dialog';
 
 export default function AutoBackupScreen() {
   const { services } = useApp();
@@ -49,7 +50,7 @@ export default function AutoBackupScreen() {
       setConfig(await loadAutoBackup(services.settings));
       setPassphrase('');
       setConfirmation('');
-      Alert.alert(strings.autoBackup.saved);
+      notify(strings.autoBackup.saved);
     } catch {
       setError(strings.autoBackup.failed);
     } finally {
@@ -110,7 +111,7 @@ export default function AutoBackupScreen() {
   </Screen>;
 }
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  group: { padding: 16, gap: 16 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  group: { padding: SPACE.lg, gap: SPACE.lg },
   body: { fontSize: TYPE.body },
 });

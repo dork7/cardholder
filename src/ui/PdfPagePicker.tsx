@@ -5,7 +5,7 @@ import { strings } from '../strings';
 import { Field } from './Field';
 import { LoadingPhoto } from './LoadingPhoto';
 import { Text } from './Text';
-import { TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 
 interface Props {
   pdfBase64: string | null; // null while the stored PDF is loading
@@ -77,11 +77,11 @@ export function PdfPagePicker({ pdfBase64, pageCount, coverPage, onChange }: Pro
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 12, paddingVertical: 4 },
+  row: { gap: SPACE.md, paddingVertical: SPACE.xs },
   item: { alignItems: 'center', gap: 6 },
   preview: {
     height: PREVIEW_HEIGHT,
-    borderRadius: 4,
+    borderRadius: RADIUS.xs,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

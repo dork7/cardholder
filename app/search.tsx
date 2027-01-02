@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { useApp } from '../src/app/AppProvider';
 import { displayName } from '../src/cards/display';
 import { Card } from '../src/cards/types';
@@ -13,12 +13,13 @@ import { searchSnippet } from '../src/search/librarySearch';
 import { strings } from '../src/strings';
 import { useInputStyle } from '../src/ui/Field';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
+import { ListRow, RowSupport } from '../src/ui/ListRow';
 import { LiveText } from '../src/ui/LiveText';
 import { CardPicture } from '../src/ui/CardPicture';
 import { RetroIcon } from '../src/ui/RetroIcon';
 import { Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
 const s = strings.librarySearch;
@@ -80,19 +81,18 @@ export default function LibrarySearch() {
         keyExtractor={(item) => item.key}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<LiveText style={[styles.status, { color: theme.muted }]}>{status}</LiveText>}
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
+        renderItem={({ item, index }) => (
+          <ListRow
+            title={item.title}
+            titleLines={3}
+            divider={index > 0}
             onPress={() => router.push(item.href)}
-            style={[styles.row, { borderBottomColor: theme.border }]}
-          >
-            <ResultThumb card={item.card} testID={`search-thumb-${item.key}`} />
-            <View style={styles.rowText}>
-              <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
-              <Text style={[styles.secondary, { color: theme.muted }]}>{item.type}</Text>
-              {!!item.snippet && <Text numberOfLines={3} style={[styles.secondary, { color: theme.text }]}>{item.card ? highlight(item.snippet, settled) : item.snippet}</Text>}
-            </View>
-          </Pressable>
+            leading={<ResultThumb card={item.card} testID={`search-thumb-${item.key}`} />}
+            supporting={<>
+              <RowSupport>{item.type}</RowSupport>
+              {!!item.snippet && <RowSupport lines={3} color={theme.text}>{item.card ? highlight(item.snippet, settled) : item.snippet}</RowSupport>}
+            </>}
+          />
         )}
       />
       </KeyboardAvoid>
@@ -111,7 +111,7 @@ function ResultThumb({ card, testID }: { card?: Card; testID: string }) {
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {card && uri ? (
         <>
-          <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} radius={3} />
+          <CardPicture uri={uri} vertical={card.vertical} blurPreview={card.blurPreview} radius={RADIUS.xs} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.photoDim }]} />
         </>
       ) : <View testID={`${testID}-placeholder`}><RetroIcon name={icon} size={20} color={theme.muted} /></View>}
@@ -120,13 +120,9 @@ function ResultThumb({ card, testID }: { card?: Card; testID: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingHorizontal: 16, paddingTop: 8 },
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  rowText: { flex: 1, minWidth: 0, gap: 4 },
-  thumb: { width: 48, height: 30, marginTop: 2, borderRadius: 3, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: TYPE.body, fontWeight: '600' },
-  secondary: { fontSize: TYPE.secondary },
-  status: { paddingVertical: 16, fontSize: TYPE.body },
+  screen: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm },
+  thumb: { width: 48, height: 30, marginTop: SPACE.xxs, borderRadius: RADIUS.xs, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  status: { paddingVertical: SPACE.lg, fontSize: TYPE.body },
 });
 
 function highlight(snippet: string, query: string) {

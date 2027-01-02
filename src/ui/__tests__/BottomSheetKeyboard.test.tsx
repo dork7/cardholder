@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { Keyboard, Platform, StyleSheet, Text } from 'react-native';
-import { Sheet } from '../Sheet';
+import { BottomSheet as Sheet } from '../BottomSheet';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }) }));
 

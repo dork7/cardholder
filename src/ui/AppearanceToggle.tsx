@@ -28,7 +28,7 @@ export function AppearanceToggle({ placement = 'header' }: { placement?: 'header
       testID={inTabBar ? 'tab-bar-appearance-toggle' : 'appearance-toggle'}
       style={({ pressed }) => [styles.button, inTabBar
         ? styles.tabBarButton
-        : { backgroundColor: theme.glassStrong, borderColor: theme.border }, { opacity: pressed ? 0.6 : 1 }]}
+        : { backgroundColor: theme.glassStrong }, { opacity: pressed ? 0.6 : 1 }]}
     >
       <RetroIcon name="appearance" size={24} appearance={appearance} color={inTabBar ? theme.dock.idle : undefined} />
       {tooltip}
@@ -37,14 +37,8 @@ export function AppearanceToggle({ placement = 'header' }: { placement?: 'header
 }
 
 const styles = StyleSheet.create({
-  // Inside the dark pill: no tile of its own, round like the tabs beside it.
-  tabBarButton: { width: 48, height: 48, borderRadius: 24, borderWidth: 0 },
-  button: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Inside the dark pill: no fill of its own, round like the tabs beside it.
+  tabBarButton: { width: 48, height: 48, borderRadius: RADIUS.pill },
+  // In a header: the same 48 dp circle as the search and settings buttons beside it (audit UX-15).
+  button: { width: 48, height: 48, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
 });

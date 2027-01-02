@@ -15,7 +15,7 @@ import { CardPicture } from '../src/ui/CardPicture';
 import { CARD_RADIUS, ID1_RATIO } from '../src/ui/cardDimensions';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 
 const THUMB_W = 64;
 
@@ -195,15 +195,15 @@ function DeletedRow({ card, left, busy, onRestore, onDeleteNow }: RowProps) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12, paddingBottom: 32 },
-  intro: { paddingHorizontal: 4 },
-  row: { gap: 12, padding: 16 },
-  main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  thumb: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  content: { padding: SPACE.lg, gap: SPACE.md, paddingBottom: SPACE.xxl },
+  intro: { paddingHorizontal: SPACE.xs },
+  row: { gap: SPACE.md, padding: SPACE.lg },
+  main: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  thumb: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   picture: { width: THUMB_W, height: THUMB_W / ID1_RATIO, overflow: 'hidden' },
-  text: { flex: 1, gap: 4 },
+  text: { flex: 1, gap: SPACE.xs },
   restore: { minWidth: 96 },
-  danger: { alignItems: 'flex-start', paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  danger: { alignItems: 'flex-start', paddingTop: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth },
   title: { fontSize: TYPE.body, fontWeight: '700' },
   caption: { fontSize: TYPE.secondary },
 });

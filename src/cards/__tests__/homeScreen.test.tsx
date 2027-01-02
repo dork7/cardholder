@@ -1,12 +1,15 @@
 import { UNDO_MS } from '../../app/undo';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert, AlertButton, Dimensions } from 'react-native';
+import { Alert, AlertButton, Dimensions, StyleSheet } from 'react-native';
+import { RADIUS } from '../../ui/theme';
 import { makeCard } from '../../../test/fixtures';
 import { Note } from '../../notes/noteStore';
 import { Folder, Person } from '../types';
 import { DocumentVisit } from '../../showcase/documentVisits';
 import Home from '../../../app/documents';
 import { strings } from '../../strings';
+
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
 
 // These cover notes and people as they work when shown (NOTES_ENABLED / PEOPLE_ENABLED hide them for now).
 jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true, PEOPLE_ENABLED: true }));
@@ -214,6 +217,8 @@ test('the appearance toggle says what is on and moves to the next choice', async
   await renderHome();
   const toggle = screen.getByTestId('appearance-toggle');
   expect(toggle.props.accessibilityValue).toEqual({ text: strings.home.appearances.system });
+  // A 48 dp circle like the search and settings buttons beside it, not a rounded square.
+  expect(StyleSheet.flatten(toggle.props.style)).toMatchObject({ width: 48, height: 48, borderRadius: RADIUS.pill });
   await fireEvent.press(toggle);
   expect(mockSetAppearance).toHaveBeenCalledWith('light');
 });

@@ -2,7 +2,7 @@ import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useRef } from 'react';
 import { strings } from '../strings';
 import { Text } from '../ui/Text';
-import { RADIUS, TYPE, useTheme } from '../ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../ui/theme';
 
 // Web addresses typed in a note. Trailing sentence punctuation stays outside the link.
 const WEB_LINK = /\b(?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)\]'']/gi;
@@ -115,8 +115,8 @@ export function NoteBody({ body, onChange, disabled = false, tasksOnly = false }
 
 const styles = StyleSheet.create({
   checklistToggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  lines: { gap: 8 },
-  task: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  lines: { gap: SPACE.sm },
+  task: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   box: { width: 24, height: 24, borderWidth: 1, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
   // A tick, drawn as the short and long arms of a rotated corner, not a bar that reads as "remove" (#45).
   tick: { width: 7, height: 13, borderEndWidth: 2, borderBottomWidth: 2, marginTop: -3, transform: [{ rotate: '45deg' }] },

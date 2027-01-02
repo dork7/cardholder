@@ -4,7 +4,7 @@ import { strings } from '../strings';
 import { formatDate, fromIsoDate } from '../time/dates';
 import { CARD_RADIUS, ID1_RATIO } from '../ui/cardDimensions';
 import { Text } from '../ui/Text';
-import { TRACKING, useTheme } from '../ui/theme';
+import { RADIUS, SPACE, TRACKING, TYPE, useTheme } from '../ui/theme';
 import { ageOn, ProfileDetails, showsField } from './profile';
 
 // The drawn card's size in points. It is captured to an image at the screen's pixel density, so it
@@ -85,6 +85,10 @@ export function ProfileCard({ name, profile, now, photo, ref }: { name: string; 
   );
 }
 
+// The card is drawn like a printed ID card, with its own small print and a big blood group; the
+// other sizes are the app's type scale.
+const CARD_TYPE = { label: 11, meta: 13, blood: 40 } as const;
+
 const styles = StyleSheet.create({
   card: {
     width: PROFILE_CARD_WIDTH, borderRadius: PROFILE_CARD_WIDTH * CARD_RADIUS,
@@ -92,15 +96,15 @@ const styles = StyleSheet.create({
   },
   top: { minHeight: PROFILE_CARD_HEIGHT, flexDirection: 'row' },
   main: { flex: 1, padding: 18, gap: 6 },
-  photo: { width: 56, height: 56, borderRadius: 28 },
-  kind: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2, opacity: 0.8 },
-  name: { fontSize: 24, fontWeight: '700', letterSpacing: TRACKING.tight, marginTop: 'auto' },
-  meta: { fontSize: 13, fontWeight: '600', opacity: 0.9 },
-  blood: { width: 112, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, gap: 4 },
-  bloodLabel: { fontSize: 11, fontWeight: '700', opacity: 0.85, textAlign: 'center' },
-  bloodValue: { fontSize: 40, fontWeight: '700', letterSpacing: TRACKING.tight },
-  bloodUnknown: { fontSize: 18 },
-  detail: { paddingHorizontal: 18, paddingVertical: 8 },
-  detailLabel: { fontSize: 11, fontWeight: '700' },
-  detailValue: { fontSize: 14, fontWeight: '600' },
+  photo: { width: 56, height: 56, borderRadius: RADIUS.pill },
+  kind: { fontSize: CARD_TYPE.label, fontWeight: '700', letterSpacing: 1.2, opacity: 0.8 },
+  name: { fontSize: TYPE.headline, fontWeight: '700', letterSpacing: TRACKING.tight, marginTop: 'auto' },
+  meta: { fontSize: CARD_TYPE.meta, fontWeight: '600', opacity: 0.9 },
+  blood: { width: 112, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, gap: SPACE.xs },
+  bloodLabel: { fontSize: CARD_TYPE.label, fontWeight: '700', opacity: 0.85, textAlign: 'center' },
+  bloodValue: { fontSize: CARD_TYPE.blood, fontWeight: '700', letterSpacing: TRACKING.tight },
+  bloodUnknown: { fontSize: TYPE.section },
+  detail: { paddingHorizontal: 18, paddingVertical: SPACE.sm },
+  detailLabel: { fontSize: CARD_TYPE.label, fontWeight: '700' },
+  detailValue: { fontSize: TYPE.secondary, fontWeight: '600' },
 });

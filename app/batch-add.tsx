@@ -1,6 +1,6 @@
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { readPhotoText } from '../src/analysis/readPhoto';
 import { useApp } from '../src/app/AppProvider';
 import { loadDriveBackup } from '../src/backup/drive/driveBackup';
@@ -41,7 +41,8 @@ import { LiveText } from '../src/ui/LiveText';
 import { RetroIcon } from '../src/ui/RetroIcon';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { RADIUS, TYPE, useTheme } from '../src/ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../src/ui/theme';
+import { dialog } from '../src/ui/dialog';
 
 const s = strings.batchAdd;
 
@@ -100,7 +101,7 @@ export default function BatchAddScreen() {
   }, [services.settings]);
 
   const disablePrevention = usePreventRemove(!leaving && (items.length > 0 || busy), ({ repeat }) => {
-    if (!working.current) Alert.alert(s.leave, s.leaveBody, [
+    if (!working.current) dialog.alert(s.leave, s.leaveBody, [
       { text: strings.common.cancel, style: 'cancel' },
       { text: strings.common.delete, style: 'destructive', onPress: () => {
         setLeaving(true);
@@ -440,12 +441,12 @@ function FilePreview({ item, active, width }: { item: BatchItem; active: boolean
 
 const PREVIEW_HEIGHT = 208;
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12, paddingBottom: 24 },
-  group: { padding: 16, gap: 12 },
+  content: { padding: SPACE.lg, gap: SPACE.md, paddingBottom: SPACE.xl },
+  group: { padding: SPACE.lg, gap: SPACE.md },
   heading: { fontSize: TYPE.section, fontWeight: '700' },
   preview: { height: PREVIEW_HEIGHT, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: RADIUS.sm },
-  strip: { gap: 8 },
+  strip: { gap: SPACE.sm },
   tile: { width: 84, minHeight: 64, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: RADIUS.sm },
   thumbnail: { width: 72, height: 40 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
 });

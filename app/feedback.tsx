@@ -12,7 +12,7 @@ import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
 import { showError } from '../src/ui/errorAlert';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 
 const s = strings.feedback;
 const KINDS: FeedbackKind[] = ['crash', 'bug', 'feedback'];
@@ -80,10 +80,10 @@ export default function FeedbackScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12 },
+  content: { padding: SPACE.lg, gap: SPACE.md },
   input: { minHeight: 120, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  row: { flexDirection: 'row', gap: SPACE.md, alignItems: 'center' },
   label: { flex: 1, fontWeight: '600' },
   heading: { fontSize: TYPE.section, fontWeight: '700' },
-  preview: { padding: 16 },
+  preview: { padding: SPACE.lg },
 });

@@ -5,7 +5,7 @@ import { strings } from '../strings';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { LiveText } from '../ui/LiveText';
-import { useTheme } from '../ui/theme';
+import { SPACE, useTheme } from '../ui/theme';
 
 export function NoteReminder({ value, disabled, onSave }: {
   value?: number;
@@ -31,7 +31,7 @@ export function NoteReminder({ value, disabled, onSave }: {
     });
     setError(null);
   };
-  return <View style={{ gap: 12 }}>
+  return <View style={{ gap: SPACE.md }}>
     {value !== undefined && <LiveText style={{ color: theme.muted }}>{strings.notes.reminderScheduled(new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</LiveText>}
     <Button variant="secondary" label={strings.notes.remind} disabled={disabled} onPress={() => {
       setDraft(new Date(value ?? Date.now() + 3600000)); setError(null); setOpen(true);

@@ -11,7 +11,7 @@ import { Field, useInputStyle } from '../src/ui/Field';
 import { LiveText } from '../src/ui/LiveText';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 
 type Step =
@@ -97,8 +97,8 @@ export default function VerifyBackupScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  group: { padding: 16, gap: 16 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  group: { padding: SPACE.lg, gap: SPACE.lg },
   body: { fontSize: TYPE.body },
-  busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 48 },
+  busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md, minHeight: 48 },
 });

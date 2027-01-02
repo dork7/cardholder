@@ -4,7 +4,7 @@ import { showError } from '../ui/errorAlert';
 import { formatAgo } from '../time/dates';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
-import { TYPE, useTheme } from '../ui/theme';
+import { SPACE, TYPE, useTheme } from '../ui/theme';
 import { CrashRecord, dismissCrash, usePendingCrash } from './crashes';
 import { canEmail, emailReport, shareReport } from './send';
 
@@ -64,5 +64,5 @@ export async function sendReport(record: CrashRecord | null, how: 'email' | 'sha
 const styles = StyleSheet.create({
   body: { fontSize: TYPE.body },
   caption: { fontSize: TYPE.secondary },
-  crash: { gap: 4 },
+  crash: { gap: SPACE.xs },
 });

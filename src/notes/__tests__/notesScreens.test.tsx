@@ -17,6 +17,8 @@ import { createNoteEditors } from '../noteEditors';
 import { NoteStore } from '../noteStore';
 import { strings } from '../../strings';
 
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
+
 // These cover notes as they work when the feature is shown (NOTES_ENABLED hides it for now).
 jest.mock('../../config', () => ({ ...jest.requireActual('../../config'), NOTES_ENABLED: true }));
 

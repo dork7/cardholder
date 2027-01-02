@@ -9,6 +9,8 @@ import { MIN_PASSPHRASE_LENGTH } from '../../config';
 import { strings } from '../../strings';
 import { formatAgo, formatDate } from '../../time/dates';
 import { BackupError } from '../backupFile';
+
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '2.3.4' }));
 
 const mockRouter = { back: jest.fn(), push: jest.fn(), dismissAll: jest.fn(), replace: jest.fn(), canDismiss: jest.fn(() => true) };

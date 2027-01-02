@@ -5,6 +5,8 @@ import ImportScreen from '../../../app/import';
 import { strings } from '../../strings';
 import { DriveError } from '../drive/driveApi';
 
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
+
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn(), dismissAll: jest.fn(), canDismiss: () => true, replace: jest.fn() }) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ File: class {} }));

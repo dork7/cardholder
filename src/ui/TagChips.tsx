@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { sameTag } from '../cards/tags';
 import { strings } from '../strings';
-import { RADIUS, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 
 interface Props {
   tags: readonly string[]; // the chips, in order
@@ -80,9 +80,9 @@ export function TagChips({ tags, selected, onPress, includeAll = false, multiple
 const styles = StyleSheet.create({
   // A horizontal ScrollView otherwise grows to fill a column, stretching every chip tall.
   scroller: { flexGrow: 0 },
-  row: { gap: 8, paddingVertical: 4 },
+  row: { gap: SPACE.sm, paddingVertical: SPACE.xs },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   // 44 pt: the smallest comfortable touch target.
-  chip: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
+  chip: { minHeight: 44, paddingHorizontal: SPACE.lg, justifyContent: 'center', borderRadius: RADIUS.lg, borderWidth: 1 },
   text: { fontSize: TYPE.secondary },
 });

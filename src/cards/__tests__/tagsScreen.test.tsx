@@ -5,6 +5,8 @@ import TagsScreen from '../../../app/tags';
 import { strings } from '../../strings';
 import { Card, CardFields } from '../types';
 
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
+
 const mockUpdate = jest.fn();
 const mockRefresh = jest.fn();
 let mockCards: Card[] = [];

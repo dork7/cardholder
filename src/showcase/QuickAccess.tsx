@@ -12,7 +12,7 @@ import { strings } from '../strings';
 import { showError } from '../ui/errorAlert';
 import { RetroIcon } from '../ui/RetroIcon';
 import { Text } from '../ui/Text';
-import { RADIUS, TYPE, useTheme } from '../ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../ui/theme';
 import { ShowcaseIcon } from './ShowcaseActions';
 import { DocumentArtwork } from './ShowcaseLibrary';
 import { dropIndex, movePinned, QUICK_ACCESS_COLUMNS, QUICK_ACCESS_LIMIT } from './pinOrder';
@@ -145,14 +145,14 @@ function QuickTile({ card, index, total, count, width, onOpen, onMove, onUnpin }
 }
 
 const styles = StyleSheet.create({
-  section: { borderRadius: RADIUS.lg, overflow: 'hidden', padding: 16, gap: 12 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  section: { borderRadius: RADIUS.lg, overflow: 'hidden', padding: SPACE.lg, gap: SPACE.md },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   title: { flex: 1, fontSize: TYPE.section + 3, fontWeight: '700' },
   empty: { minHeight: 126, alignItems: 'center', justifyContent: 'center', gap: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   tile: { borderRadius: RADIUS.md, overflow: 'hidden' },
   artwork: { aspectRatio: 1.585 },
-  label: { padding: 10, gap: 2 },
+  label: { padding: 10, gap: SPACE.xxs },
   name: { fontSize: TYPE.secondary, fontWeight: '700' },
   viewAll: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   viewAllText: { fontSize: TYPE.body, fontWeight: '700', textDecorationLine: 'underline' },

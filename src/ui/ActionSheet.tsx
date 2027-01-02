@@ -1,10 +1,10 @@
 import { Pressable, StyleSheet } from 'react-native';
 import { strings } from '../strings';
 import { Button } from './Button';
-import { Sheet } from './Sheet';
+import { BottomSheet } from './BottomSheet';
 import { ActionIconName, RetroIcon, RetroIconName } from './RetroIcon';
 import { Text } from './Text';
-import { RADIUS, TRACKING, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TRACKING, TYPE, useTheme } from './theme';
 
 export interface SheetAction {
   key: string;
@@ -31,7 +31,7 @@ interface Props {
 export function ActionSheet({ visible, title, actions, onClose, testID }: Props) {
   const theme = useTheme();
   return (
-    <Sheet visible={visible} onClose={onClose} accessibilityRole="menu" style={styles.sheet} testID={testID}>
+    <BottomSheet visible={visible} onClose={onClose} accessibilityRole="menu" style={styles.sheet} testID={testID}>
       <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
         {title}
       </Text>
@@ -66,23 +66,23 @@ export function ActionSheet({ visible, title, actions, onClose, testID }: Props)
         onPress={onClose}
         testID={testID ? `${testID}-cancel` : undefined}
       />
-    </Sheet>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { gap: 8 },
-  title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight, paddingHorizontal: 4, paddingBottom: 4 },
+  sheet: { gap: SPACE.sm },
+  title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight, paddingHorizontal: SPACE.xs, paddingBottom: SPACE.xs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: SPACE.md,
     minHeight: 48,
-    paddingHorizontal: 16,
+    paddingHorizontal: SPACE.lg,
     paddingVertical: 10,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
   },
-  separate: { marginTop: 16 },
+  separate: { marginTop: SPACE.lg },
   label: { flex: 1, fontSize: TYPE.body, fontWeight: '600' },
 });

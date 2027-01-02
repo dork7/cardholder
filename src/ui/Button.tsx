@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Text } from './Text';
-import { RADIUS, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 import { RetroIcon, RetroIconName } from './RetroIcon';
 
 // How long a button with onLongPress must be held before it acts.
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingVertical: SPACE.md,
     borderRadius: RADIUS.control,
     borderWidth: 1,
     alignItems: 'center',
@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, bottom: 0, start: 0, opacity: 0.45 },
   // Sentence case at body size, semibold: weight, not capitals, sets a label apart from content.
   label: { flexShrink: 1, fontSize: TYPE.body, fontWeight: '600', textAlign: 'center' },
-  primaryLabel: { fontSize: 18, fontWeight: '700' },
+  primaryLabel: { fontSize: TYPE.button, fontWeight: '700' },
 });

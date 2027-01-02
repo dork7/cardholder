@@ -6,7 +6,7 @@ import { strings } from '../strings';
 import { Button } from '../ui/Button';
 import { RetroIcon } from '../ui/RetroIcon';
 import { Text } from '../ui/Text';
-import { RADIUS, TRACKING, TYPE, useTheme } from '../ui/theme';
+import { RADIUS, SPACE, TRACKING, TYPE, useTheme } from '../ui/theme';
 import { lockOnReturn } from './appLock';
 import { authenticate } from './deviceAuth';
 
@@ -114,10 +114,10 @@ export function AppLockGate({ enabled, children }: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'space-between', paddingHorizontal: 16 },
-  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'space-between', paddingHorizontal: SPACE.lg },
+  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACE.md },
   lockIcon: { width: 124, height: 124, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: TYPE.title, fontWeight: '700', letterSpacing: TRACKING.tight, textAlign: 'center' },
   body: { fontSize: TYPE.body, textAlign: 'center' },
-  action: { paddingHorizontal: 16 },
+  action: { paddingHorizontal: SPACE.lg },
 });

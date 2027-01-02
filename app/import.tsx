@@ -17,9 +17,10 @@ import { Button } from '../src/ui/Button';
 import { Field, useInputStyle } from '../src/ui/Field';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 import { LiveText } from '../src/ui/LiveText';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
+import { notify } from '../src/ui/dialog';
 
 type Step =
   | { kind: 'pick' }
@@ -85,8 +86,9 @@ export default function ImportScreen() {
       await refresh();
       const done = strings.import.done(result.added, result.skipped, result.notesAdded, result.notesSkipped);
       const notRead = skippedMessage(skipped);
+      // Anything not restored needs reading, so it stays a dialog; a clean restore is a notice.
       if (notRead) Alert.alert(done, notRead);
-      else Alert.alert(done);
+      else notify(done);
       // Nothing to pop when Import is the only screen (a backup opened from outside the app).
       if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
@@ -311,8 +313,8 @@ const driveLabel = (file: DriveFile) =>
   strings.driveBackup.restoreItem(formatDate(Date.parse(file.createdTime)), `${Math.max(0.1, file.size / 1_048_576).toFixed(1)} MB`);
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  group: { padding: 16, gap: 20 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  group: { padding: SPACE.lg, gap: 20 },
   body: { fontSize: TYPE.body },
-  busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 48 },
+  busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md, minHeight: 48 },
 });

@@ -4,9 +4,9 @@ import { normalizeTags, resolveTag, sameTag } from '../cards/tags';
 import { strings } from '../strings';
 import { Button } from './Button';
 import { LiveText } from './LiveText';
-import { Sheet } from './Sheet';
+import { BottomSheet } from './BottomSheet';
 import { FONT, Text } from './Text';
-import { RADIUS, TRACKING, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TRACKING, TYPE, useTheme } from './theme';
 
 interface Props {
   visible: boolean;
@@ -56,7 +56,7 @@ export function TagSheet({ visible, title, existing, selected = [], mode = 'add'
   const apply = () => (draftRefused ? setRefused(true) : onApply(withDraft));
 
   return (
-    <Sheet visible={visible} onClose={onClose} avoidKeyboard style={styles.sheet} testID="tag-sheet">
+    <BottomSheet visible={visible} onClose={onClose} avoidKeyboard style={styles.sheet} testID="tag-sheet">
       <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
         {title}
       </Text>
@@ -127,19 +127,19 @@ export function TagSheet({ visible, title, existing, selected = [], mode = 'add'
         onPress={apply}
         testID="tag-sheet-apply"
       />
-    </Sheet>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { gap: 12, maxHeight: '80%' },
-  title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight, paddingHorizontal: 4 },
-  field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: RADIUS.sm, borderWidth: 1, paddingLeft: 16, paddingRight: 6 },
+  sheet: { gap: SPACE.md, maxHeight: '80%' },
+  title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight, paddingHorizontal: SPACE.xs },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: RADIUS.sm, borderWidth: 1, paddingLeft: SPACE.lg, paddingRight: 6 },
   input: { flex: 1, minHeight: 48, fontSize: TYPE.body, fontFamily: FONT.regular },
   addNew: { minHeight: 44, paddingHorizontal: 14, borderRadius: RADIUS.sm, justifyContent: 'center' },
   addNewText: { fontSize: TYPE.secondary, fontWeight: '700' },
   list: { flexGrow: 0 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
   chip: { minHeight: 44, borderRadius: RADIUS.sm, paddingHorizontal: 14, justifyContent: 'center', maxWidth: '100%' },
   chipText: { fontSize: TYPE.secondary, fontWeight: '700' },
 });

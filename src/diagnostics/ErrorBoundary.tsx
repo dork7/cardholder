@@ -4,7 +4,7 @@ import { strings } from '../strings';
 import { Button } from '../ui/Button';
 import { Panel, Screen } from '../ui/Surface';
 import { Text } from '../ui/Text';
-import { useTheme } from '../ui/theme';
+import { SPACE, TYPE, useTheme } from '../ui/theme';
 import { CrashRecord, toRecord } from './crashes';
 import { log } from './install';
 import { sendReport } from './ProblemsSettings';
@@ -57,8 +57,8 @@ function CrashScreen({ record, onRetry }: { record: CrashRecord; onRetry: () => 
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', padding: 16 },
-  panel: { padding: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: '700' },
-  body: { fontSize: 18 },
+  content: { flexGrow: 1, justifyContent: 'center', padding: SPACE.lg },
+  panel: { padding: SPACE.xl, gap: SPACE.lg },
+  title: { fontSize: TYPE.headline, fontWeight: '700' },
+  body: { fontSize: TYPE.section },
 });
