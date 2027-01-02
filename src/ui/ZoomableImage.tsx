@@ -7,7 +7,7 @@ import { Button } from './Button';
 import { LoadingPhoto } from './LoadingPhoto';
 import { strings } from '../strings';
 import { Text } from './Text';
-import { useTheme } from './theme';
+import { SPACE, useTheme } from './theme';
 
 const MAX_ZOOM = 4;
 const FIT_SNAP_ZOOM = 1.02;
@@ -217,6 +217,6 @@ function ZoomablePhoto({ uri, accessibilityLabel, fitRef, onZoomChange, onPress 
 const styles = StyleSheet.create({
   fill: { flex: 1, alignSelf: 'stretch' },
   clip: { overflow: 'hidden' },
-  fit: { alignSelf: 'center', paddingTop: 8 },
-  empty: { alignItems: 'center', justifyContent: 'center', gap: 8 },
+  fit: { alignSelf: 'center', paddingTop: SPACE.sm },
+  empty: { alignItems: 'center', justifyContent: 'center', gap: SPACE.sm },
 });

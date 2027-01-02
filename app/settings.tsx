@@ -27,10 +27,11 @@ import {
   useUpdateState,
 } from '../src/update/updateStore';
 import { Button } from '../src/ui/Button';
+import { ListRow } from '../src/ui/ListRow';
 import { TabBar } from '../src/ui/TabBar';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TRACKING, TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TRACKING, TYPE, useTheme } from '../src/ui/theme';
 import { LiveText } from '../src/ui/LiveText';
 import { ActionIconName, RetroIcon, RetroIconName } from '../src/ui/RetroIcon';
 
@@ -99,8 +100,7 @@ export default function SettingsScreen() {
         <Text style={[styles.screenTitle, { color: theme.text }]} accessibilityRole="header">{strings.settings.title}</Text>
         <Section title={strings.tip.title}>
           <Text style={[styles.body, { color: theme.text }]}>{strings.tip.body}</Text>
-          <Button variant="secondary" label={strings.tip.title}
-            onPress={() => router.push('/tip')} testID="open-tip" />
+          <NavRow label={strings.tip.title} onPress={() => router.push('/tip')} testID="open-tip" />
         </Section>
         <Section icon="lock" title={strings.settings.security}>
           <SwitchRow
@@ -129,24 +129,14 @@ export default function SettingsScreen() {
           />
         </Section>
         <Section title={strings.tagsScreen.title}>
-          <Button
-            variant="secondary"
-            label={strings.tagsScreen.manage}
-            onPress={() => router.push('/tags')}
-            testID="manage-tags"
-          />
+          <NavRow label={strings.tagsScreen.manage} onPress={() => router.push('/tags')} testID="manage-tags" />
         </Section>
         {PEOPLE_ENABLED && <Section title={strings.people.title}>
-          <Button variant="secondary" label={strings.people.manage} onPress={() => router.push('/people')} testID="manage-people" />
+          <NavRow label={strings.people.manage} onPress={() => router.push('/people')} testID="manage-people" />
         </Section>}
         <Section title={strings.recentlyDeleted.title}>
           <Text style={[styles.caption, { color: theme.muted }]}>{strings.recentlyDeleted.intro}</Text>
-          <Button
-            variant="secondary"
-            label={strings.recentlyDeleted.entry(deletedCount)}
-            onPress={() => router.push('/recently-deleted')}
-            testID="recently-deleted"
-          />
+          <NavRow label={strings.recentlyDeleted.entry(deletedCount)} onPress={() => router.push('/recently-deleted')} testID="recently-deleted" />
         </Section>
         <Section icon="backup" title={strings.settings.backup}>
           <Text style={[styles.body, { color: theme.muted }]} testID="last-backup">
@@ -165,23 +155,23 @@ export default function SettingsScreen() {
           {driveProblem && <Text style={[styles.body, { color: theme.text }]}>{strings.driveBackup.problem[driveProblem]}</Text>}
           {Platform.OS === 'ios' && <Text style={[styles.caption, { color: theme.muted }]}>{strings.autoBackup.ios}</Text>}
           <Button icon="backup" label={strings.settings.exportBackup} onPress={() => router.push('/export')} />
-          <Button icon="import" variant="secondary" label={strings.settings.importBackup} onPress={() => router.push('/import')} />
-          <Button variant="secondary" label={strings.verify.title} onPress={() => router.push('/verify-backup')} />
-          {Platform.OS === 'android' && googleAuth.isAvailable() && <Button variant="secondary" label={strings.driveBackup.title} onPress={() => router.push('/drive-backup')} testID="drive-backup" />}
-          {Platform.OS === 'android' && <Button variant="secondary" label={strings.autoBackup.title} onPress={() => router.push('/auto-backup')} />}
+          <NavRow icon="import" label={strings.settings.importBackup} onPress={() => router.push('/import')} />
+          <NavRow label={strings.verify.title} onPress={() => router.push('/verify-backup')} />
+          {Platform.OS === 'android' && googleAuth.isAvailable() && <NavRow label={strings.driveBackup.title} onPress={() => router.push('/drive-backup')} testID="drive-backup" />}
+          {Platform.OS === 'android' && <NavRow label={strings.autoBackup.title} onPress={() => router.push('/auto-backup')} />}
         </Section>
         {PROFILES_ENABLED && emergencyInfoAvailable && <Section title={strings.emergency.title}>
-          <Button variant="secondary" label={strings.emergency.settings} onPress={() => router.push('/emergency-info')} />
+          <NavRow label={strings.emergency.settings} onPress={() => router.push('/emergency-info')} />
         </Section>}
         {canSelfUpdate && <UpdateSection />}
         {Platform.OS === 'android' && <Section title={strings.widget.title}><WidgetSettings /></Section>}
         <Section title={strings.report.title}>
-          <Button variant="secondary" label={strings.feedback.open} onPress={() => router.push('/feedback')} />
+          <NavRow label={strings.feedback.open} onPress={() => router.push('/feedback')} />
           <ProblemsSettings />
         </Section>
         <Section title={strings.settings.about}>
           <Text style={[styles.body, { color: theme.text }]}>{strings.promise}</Text>
-          <Button variant="secondary" label={strings.settings.privacyPolicy} onPress={() => router.push('/privacy')} />
+          <NavRow label={strings.settings.privacyPolicy} onPress={() => router.push('/privacy')} />
           <Text style={[styles.caption, { color: theme.muted }]}>
             {strings.settings.version(Application.nativeApplicationVersion ?? '')}
           </Text>
@@ -288,6 +278,13 @@ function Section({ title, icon, children }: { title: string; icon?: RetroIconNam
   );
 }
 
+// A link to another settings page: the shared list row with a chevron, in place of a stack of buttons.
+function NavRow({ label, onPress, icon, testID }: { label: string; onPress: () => void; icon?: RetroIconName | ActionIconName; testID?: string }) {
+  const theme = useTheme();
+  return <ListRow title={label} chevron onPress={onPress} testID={testID}
+    leading={icon && <RetroIcon name={icon} size={20} color={theme.muted} />} />;
+}
+
 function SwitchRow(props: {
   label: string;
   hint: string;
@@ -319,14 +316,14 @@ function SwitchRow(props: {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  section: { padding: 16, gap: 12 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  section: { padding: SPACE.lg, gap: SPACE.md },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   screenTitle: { fontSize: TYPE.title, fontWeight: '700', letterSpacing: TRACKING.tight },
   body: { fontSize: TYPE.body },
   caption: { fontSize: TYPE.secondary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowText: { flex: 1, gap: 4 },
-  notes: { gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  rowText: { flex: 1, gap: SPACE.xs },
+  notes: { gap: SPACE.xs },
 });

@@ -10,6 +10,7 @@ export const strings = {
     save: 'Save',
     delete: 'Delete',
     close: 'Close',
+    back: 'Go back',
   },
   // What failed, then what to try. errorMessage (src/ui/errorAlert.ts) swaps the body for storageFull
   // when the phone is out of space, for pdfUnavailable when this build can't make PDFs,
@@ -369,6 +370,7 @@ export const strings = {
     dontAskAgain: "Don't ask again",
   },
   card: {
+    title: 'Document', // the viewer's header
     unnamed: 'Document', // a document with no name and no tags
     viewCard: 'Document',
     viewDetails: 'Details',

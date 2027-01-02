@@ -13,9 +13,10 @@ import { Button } from '../src/ui/Button';
 import { Field, useInputStyle } from '../src/ui/Field';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 import { LiveText } from '../src/ui/LiveText';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
+import { notify } from '../src/ui/dialog';
 
 export default function ExportScreen() {
   const { services } = useApp();
@@ -57,7 +58,7 @@ export default function ExportScreen() {
       const saved = await saveBackupFile(bytes, new Date(now));
       if (saved === null) return; // the folder picker was cancelled: nothing happened
       await recordExport(services.settings, now);
-      Alert.alert(strings.export.done(saved));
+      notify(strings.export.done(saved));
       router.back();
     } catch (e) {
       console.warn('Export failed', e);
@@ -135,11 +136,11 @@ export default function ExportScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  group: { padding: 16, gap: 20 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  group: { padding: SPACE.lg, gap: 20 },
   body: { fontSize: TYPE.body },
   warning: { fontWeight: '700' },
-  busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 48 },
-  actions: { gap: 12 },
+  busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md, minHeight: 48 },
+  actions: { gap: SPACE.md },
   hint: { fontSize: TYPE.secondary, textAlign: 'center' },
 });

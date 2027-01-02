@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 import { ActionIconName, RetroIcon } from './RetroIcon';
 import { Text } from './Text';
-import { RADIUS, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 import { useTooltip } from './Tooltip';
 
 export type IconName = ActionIconName;
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: SPACE.xxs,
     paddingVertical: 6,
   },
   // 48 pt square: small, but still a full touch target.

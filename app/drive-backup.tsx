@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { useApp } from '../src/app/AppProvider';
 import { BackupFrequency } from '../src/backup/autoBackup';
@@ -14,7 +14,8 @@ import { Field, useInputStyle } from '../src/ui/Field';
 import { LiveText } from '../src/ui/LiveText';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
+import { dialog, notify } from '../src/ui/dialog';
 
 // Automatic backup to the user's own Google Drive (ADR-0010).
 export default function DriveBackupScreen() {
@@ -77,7 +78,7 @@ export default function DriveBackupScreen() {
           await services.noteEditors.flushAll();
           const result = await androidDriveBackup(services).enable({ frequency, allowMobileData, mode });
           if (result === 'cancelled') return;
-          Alert.alert(strings.driveBackup.savedReadable);
+          notify(strings.driveBackup.savedReadable);
         } catch {
           setError(strings.driveBackup.failed);
         }
@@ -99,7 +100,7 @@ export default function DriveBackupScreen() {
         if (result === 'cancelled') return;
         setPassphrase('');
         setConfirmation('');
-        Alert.alert(strings.driveBackup.saved);
+        notify(strings.driveBackup.saved);
       } catch {
         setError(strings.driveBackup.failed);
       }
@@ -148,13 +149,13 @@ export default function DriveBackupScreen() {
         await androidDriveBackup(services).switchMode(target === 'encrypted'
           ? { mode: target, passphrase: switchPassphrase } : { mode: target });
         closeSwitch();
-        Alert.alert(strings.driveBackup.switched[target]);
+        notify(strings.driveBackup.switched[target]);
       } catch (e) {
         if (!cancelled(e)) setError(strings.driveBackup.switchFailed);
       }
     });
   };
-  const confirmDisable = () => Alert.alert(strings.driveBackup.disableTitle,
+  const confirmDisable = () => dialog.alert(strings.driveBackup.disableTitle,
     config?.mode === 'readable' ? strings.driveBackup.disableBodyReadable : strings.driveBackup.disableBody, [
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.driveBackup.remove, style: 'destructive', onPress: () => disable(true) },
@@ -276,9 +277,9 @@ export default function DriveBackupScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  group: { padding: 16, gap: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  group: { padding: SPACE.lg, gap: SPACE.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   grow: { flex: 1 },
   body: { fontSize: TYPE.body },
   label: { fontWeight: '600' },

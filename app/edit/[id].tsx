@@ -58,7 +58,7 @@ import { ImageField } from '../../src/ui/ImageField';
 import { PdfPagePicker } from '../../src/ui/PdfPagePicker';
 import { ActionFooter, Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { useTheme } from '../../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../../src/ui/theme';
 import { useConfirmDiscard } from '../../src/ui/useConfirmDiscard';
 import { recordDocumentVisit } from '../../src/showcase/documentVisits';
 import { SpaceField } from '../../src/spaces/SpaceField';
@@ -176,7 +176,7 @@ export default function EditCard() {
     return (
       <Screen style={styles.content}>
           <Panel style={styles.group}>
-          <Text style={{ color: theme.text, fontSize: 18 }}>{strings.edit.notFound}</Text>
+          <Text style={{ color: theme.text, fontSize: TYPE.section }}>{strings.edit.notFound}</Text>
         </Panel>
       </Screen>
     );
@@ -660,13 +660,13 @@ export default function EditCard() {
             {busy && (
               <View style={styles.busyRow}>
                 <ActivityIndicator color={theme.accent} />
-                <LiveText style={{ color: theme.muted, fontSize: 16 }} testID="busy-card">
+                <LiveText style={{ color: theme.muted, fontSize: TYPE.body }} testID="busy-card">
                   {busy}
                 </LiveText>
               </View>
             )}
             {reading > 0 && (
-              <LiveText style={{ color: theme.muted, fontSize: 16 }} testID="reading-card">
+              <LiveText style={{ color: theme.muted, fontSize: TYPE.body }} testID="reading-card">
                 {strings.edit.reading}
               </LiveText>
             )}
@@ -751,11 +751,11 @@ export default function EditCard() {
               </>}
             </>}
             {PEOPLE_ENABLED && <Field label={strings.people.person}>
-              {namingPerson ? <View style={{ gap: 8 }}>
+              {namingPerson ? <View style={{ gap: SPACE.sm }}>
                 <TextInput value={personName} onChangeText={setPersonName} maxLength={PERSON_NAME_MAX_LENGTH} autoFocus autoCorrect={false} autoCapitalize="words"
                   accessibilityLabel={strings.people.name} placeholder={strings.people.name}
                   placeholderTextColor={theme.muted} style={inputStyle} testID="person-name" />
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   <Button variant="secondary" label={strings.common.cancel} onPress={() => setNamingPerson(false)} />
                   <Button label={strings.people.create} onPress={() => {
                     const name = parsePersonName(personName);
@@ -778,7 +778,7 @@ export default function EditCard() {
               onPress={() => void extractExpiryFromDocument()} disabled={!!busy}
               testID="extract-expiry" />}
             {errorText('bad-expiry') && (
-              <LiveText style={{ color: theme.danger, fontSize: 16 }}>{strings.edit.errors['bad-expiry']}</LiveText>
+              <LiveText style={{ color: theme.danger, fontSize: TYPE.body }}>{strings.edit.errors['bad-expiry']}</LiveText>
             )}
             {draft.expiresOn !== null && (
               <Animated.View entering={ENTER} exiting={EXIT}>
@@ -797,7 +797,7 @@ export default function EditCard() {
                       style={inputStyle}
                     />
                   )}
-                  <Text style={{ color: theme.muted, fontSize: 14 }}>
+                  <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>
                     {strings.edit.remindDaysHint(parseRemindDays(draft.remindDaysBefore) ?? DEFAULT_REMIND_DAYS)}
                   </Text>
                 </Field>
@@ -814,7 +814,7 @@ export default function EditCard() {
         </ScrollView>
         {/* Pinned below the scroll so both actions are always in thumb reach and ride above the keyboard;
             Close on the left, the primary action last on the right. */}
-        <ActionFooter style={[styles.inset, { paddingBottom: 8 + insets.bottom }]} testID="edit-footer">
+        <ActionFooter style={[styles.inset, { paddingBottom: SPACE.sm + insets.bottom }]} testID="edit-footer">
           <View style={styles.bar}>
             <View style={styles.action}>
               <Button variant="secondary" label={strings.common.close} onPress={() => router.back()} testID="close-edit" />
@@ -841,12 +841,12 @@ const ENTER_AFTER_EXIT = FadeIn.delay(150).duration(200).easing(EASE_OUT);
 const MOVE = LinearTransition.duration(200).easing(EASE_OUT);
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  group: { padding: 16, gap: 20 },
-  busyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  group: { padding: SPACE.lg, gap: 20 },
+  busyRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   danger: { marginTop: 28 },
-  offer: { gap: 8, padding: 16 },
-  inset: { paddingHorizontal: 16, paddingTop: 8 },
-  bar: { flexDirection: 'row', gap: 12 },
+  offer: { gap: SPACE.sm, padding: SPACE.lg },
+  inset: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm },
+  bar: { flexDirection: 'row', gap: SPACE.md },
   action: { flex: 1 },
 });

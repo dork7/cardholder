@@ -32,7 +32,7 @@ import { RetroIcon } from '../src/ui/RetroIcon';
 import { EmptyLibrary } from '../src/ui/EmptyLibrary';
 import { Screen } from '../src/ui/Surface';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
-import { RADIUS, TRACKING, TYPE, useTheme } from '../src/ui/theme';
+import { RADIUS, SHADOW, SPACE, TRACKING, TYPE, useTheme } from '../src/ui/theme';
 import { useTooltip } from '../src/ui/Tooltip';
 import { LiveText } from '../src/ui/LiveText';
 import { GestureTip, useGestureTips } from '../src/ui/GestureTip';
@@ -41,6 +41,7 @@ import { DocumentVisit, listDocumentVisits, visitLabel } from '../src/showcase/d
 import { ShowcaseSearchButton } from '../src/showcase/ShowcaseActions';
 import { MoveSelectionSheet } from '../src/spaces/MoveSelectionSheet';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
+import { dialog } from '../src/ui/dialog';
 
 const isExpiryChoice = (value: unknown): value is 'on' | 'off' => value === 'on' || value === 'off';
 
@@ -176,7 +177,7 @@ export default function Documents() {
     setRereading(null);
     clearSelection();
     await refresh().catch((e) => console.warn('Refresh after reading again failed', e));
-    Alert.alert(
+    dialog.alert(
       strings.recreate.button,
       failed > 0 ? strings.home.selectionFailed(failed) : strings.recreate.doneMany(picked.length),
     );
@@ -263,7 +264,7 @@ export default function Documents() {
         <ScrollView
           style={styles.fill}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: 16 }]}
+          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: SPACE.lg }]}
           testID="document-list"
         >
           <View style={styles.section}>
@@ -301,7 +302,7 @@ export default function Documents() {
         <ScrollView
           style={styles.fill}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: 16 }]}
+          contentContainerStyle={[styles.inset, styles.library, { paddingBottom: SPACE.lg }]}
           testID="document-list"
         >
           {!selecting && (pinned.length > 0 || rest.length > 0) && tips.showing('documents') && (
@@ -531,23 +532,23 @@ function useSavedChoice<T extends string>(key: 'gallerySort' | 'galleryExpiring'
 }
 
 const styles = StyleSheet.create({
-  sortChip: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', borderWidth: 1, borderRadius: RADIUS.sm },
+  sortChip: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: SPACE.lg, justifyContent: 'center', borderWidth: 1, borderRadius: RADIUS.sm },
   fill: { flex: 1 },
   // Clear of the + button at the end (20 pt inset, 56 pt wide).
-  library: { paddingTop: 12, gap: 24 },
-  section: { gap: 12 },
-  backfill: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  library: { paddingTop: SPACE.md, gap: SPACE.xl },
+  section: { gap: SPACE.md },
+  backfill: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   titles: { flex: 1 },
-  subtitle: { fontSize: TYPE.secondary, marginTop: 2 },
-  selectionBar: { marginHorizontal: 8, gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderRadius: RADIUS.lg },
-  selectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  selectionActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  subtitle: { fontSize: TYPE.secondary, marginTop: SPACE.xxs },
+  selectionBar: { marginHorizontal: SPACE.sm, gap: 10, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderWidth: 1, borderRadius: RADIUS.lg },
+  selectionRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  selectionActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.sm },
   selectionButton: { width: '30%' },
   selectionCount: { flex: 1, fontSize: TYPE.secondary, fontWeight: '700' },
   selectionAction: { minWidth: 112 },
-  inset: { paddingHorizontal: 16 },
-  top: { gap: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  inset: { paddingHorizontal: SPACE.lg },
+  top: { gap: SPACE.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.xs },
   title: { fontSize: TYPE.title, fontWeight: '700', letterSpacing: TRACKING.tight },
   round: {
     width: 44,
@@ -562,14 +563,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     minHeight: 48,
-    paddingLeft: 16,
-    paddingRight: 8,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.sm,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    shadowColor: '#314570', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 3 },
+    ...SHADOW.soft,
   },
   searchInput: { flex: 1, minHeight: 48, fontSize: TYPE.body, fontFamily: FONT.regular },
   clear: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, justifyContent: 'center', paddingVertical: 12, gap: 16 },
+  body: { flex: 1, justifyContent: 'center', paddingVertical: SPACE.md, gap: SPACE.lg },
   promise: { fontSize: TYPE.body, textAlign: 'center' },
 });

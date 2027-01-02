@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { RADIUS, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 
 export interface Chip {
   key: string;
@@ -75,9 +75,9 @@ function ChipButton({ chip }: { chip: Chip }) {
 const styles = StyleSheet.create({
   // A horizontal ScrollView otherwise grows to fill a column, stretching every chip tall.
   scroller: { flexGrow: 0 },
-  row: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
+  row: { flexDirection: 'row', gap: SPACE.sm, paddingVertical: SPACE.xs },
   // 44 pt: the smallest comfortable touch target.
-  chip: { minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: RADIUS.lg, borderWidth: 1 },
+  chip: { minHeight: 44, paddingHorizontal: SPACE.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, borderRadius: RADIUS.lg, borderWidth: 1 },
   swatch: { width: 14, height: 14, borderWidth: 1 },
   text: { fontSize: TYPE.secondary },
 });

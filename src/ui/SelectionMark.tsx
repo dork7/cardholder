@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useTheme } from './theme';
+import { RADIUS, useTheme } from './theme';
 
 // A leading circle on a row while selecting: an outline when not chosen, filled with a check when
 // chosen, so selection never depends on the row's tint alone (WCAG 1.4.1). The row itself carries
@@ -16,5 +16,5 @@ export function SelectionMark({ selected, testID }: { selected: boolean; testID?
 }
 
 const styles = StyleSheet.create({
-  mark: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 24, height: 24, borderRadius: RADIUS.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

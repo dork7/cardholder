@@ -3,6 +3,8 @@ import { Alert, Linking } from 'react-native';
 import { explainReminderPermission } from '../scheduler';
 import { strings } from '../../strings';
 
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
+
 jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(),
 }));

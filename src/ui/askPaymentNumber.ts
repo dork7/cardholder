@@ -1,9 +1,10 @@
 import { paymentEnding } from '../analysis/paymentCard';
-import { Alert } from 'react-native';
+
 import { strings } from '../strings';
+import { dialog } from './dialog';
 
 export function askPaymentNumber(number: string, replacing: boolean): Promise<boolean> {
-  return new Promise((resolve) => Alert.alert(
+  return new Promise((resolve) => dialog.alert(
     strings.edit.confirmNumber(paymentEnding(number)),
     replacing ? strings.edit.replaceNumberBody : strings.edit.confirmNumberBody,
     [

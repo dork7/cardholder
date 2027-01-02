@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FONT, Text } from './Text';
-import { useTheme } from './theme';
+import { SPACE, TYPE, useTheme } from './theme';
 import { LiveText } from './LiveText';
 import { RetroIcon, RetroIconName } from './RetroIcon';
 
@@ -32,10 +32,10 @@ export function useInputStyle() {
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 8 },
-  labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
-  label: { fontSize: 16, fontWeight: '600' },
-  hint: { fontSize: 14 },
-  error: { fontSize: 16 },
-  input: { minHeight: 48, borderBottomWidth: 1, paddingHorizontal: 2, paddingVertical: 10, fontSize: 16, fontFamily: FONT.regular },
+  field: { gap: SPACE.sm },
+  labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, flexWrap: 'wrap' },
+  label: { fontSize: TYPE.body, fontWeight: '600' },
+  hint: { fontSize: TYPE.secondary },
+  error: { fontSize: TYPE.body },
+  input: { minHeight: 48, borderBottomWidth: 1, paddingHorizontal: SPACE.xxs, paddingVertical: 10, fontSize: TYPE.body, fontFamily: FONT.regular },
 });

@@ -8,7 +8,8 @@ import { Button } from '../src/ui/Button';
 import { TagNameInput } from '../src/ui/TagNameInput';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
+import { dialog } from '../src/ui/dialog';
 
 // Tags attached to items and tags saved for later, with usage counts.
 export default function TagsScreen() {
@@ -57,7 +58,7 @@ export default function TagsScreen() {
   };
 
   const confirmDelete = (tag: string) =>
-    Alert.alert(strings.tagsScreen.deleteConfirmTitle(tag), strings.tagsScreen.deleteConfirmBody(cardsWithTag(tag, cards).length, notesWithTag(tag).length), [
+    dialog.alert(strings.tagsScreen.deleteConfirmTitle(tag), strings.tagsScreen.deleteConfirmBody(cardsWithTag(tag, cards).length, notesWithTag(tag).length), [
       { text: strings.common.cancel, style: 'cancel' },
       { text: strings.common.delete, style: 'destructive', onPress: () => void remove(tag) },
     ]);
@@ -95,11 +96,11 @@ export default function TagsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12, paddingBottom: 32 },
-  create: { padding: 16 },
-  intro: { paddingHorizontal: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  text: { flex: 1, gap: 4 },
+  content: { padding: SPACE.lg, gap: SPACE.md, paddingBottom: SPACE.xxl },
+  create: { padding: SPACE.lg },
+  intro: { paddingHorizontal: SPACE.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.lg },
+  text: { flex: 1, gap: SPACE.xs },
   title: { fontSize: TYPE.body, fontWeight: '700' },
   caption: { fontSize: TYPE.secondary },
 });

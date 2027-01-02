@@ -4,7 +4,7 @@ import { resolveTag } from '../cards/tags';
 import { strings } from '../strings';
 import { Button } from './Button';
 import { Field, useInputStyle } from './Field';
-import { useTheme } from './theme';
+import { SPACE, useTheme } from './theme';
 
 interface Props {
   tags: readonly string[]; // a typed name that matches one of these picks it instead
@@ -61,7 +61,7 @@ export function TagNameInput({ tags, onSubmit, onCancel, onChangeName, invalid =
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 12 },
-  actions: { flexDirection: 'row', gap: 12 },
+  box: { gap: SPACE.md },
+  actions: { flexDirection: 'row', gap: SPACE.md },
   action: { flex: 1 },
 });

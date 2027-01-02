@@ -24,7 +24,7 @@ import { Screen } from '../src/ui/Surface';
 import { TabBar } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
 import { LiveText } from '../src/ui/LiveText';
-import { TRACKING, TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TRACKING, TYPE, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 import { UndoBar } from '../src/ui/UndoBar';
 
@@ -106,7 +106,7 @@ export default function NotesScreen() {
           autoCorrect={false} autoCapitalize="none" style={inputStyle} testID="notes-search" />
       </View>
       {presentTags.length > 0 && <TagChips tags={presentTags} selected={activeTag ? [activeTag] : []} includeAll onPress={(value) => { clearSelection(); setTag(value); }} />}
-      {saveFailed && <LiveText style={{ color: theme.danger, padding: 16 }}>{strings.notes.failed}</LiveText>}
+      {saveFailed && <LiveText style={{ color: theme.danger, padding: SPACE.lg }}>{strings.notes.failed}</LiveText>}
       {loading ? <ActivityIndicator color={theme.accent} /> : failed ? (
         <View style={styles.search}>
           <LiveText style={{ color: theme.danger }}>{strings.notes.loadFailed}</LiveText>
@@ -181,14 +181,14 @@ export default function NotesScreen() {
 }
 
 const styles = StyleSheet.create({
-  search: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
-  heading: { fontSize: TYPE.section, fontWeight: '700', paddingTop: 12, paddingBottom: 6 },
+  search: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md, gap: SPACE.md },
+  heading: { fontSize: TYPE.section, fontWeight: '700', paddingTop: SPACE.md, paddingBottom: 6 },
   noteLink: { flex: 1, minHeight: 48, justifyContent: 'center' },
-  noteHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  list: { paddingHorizontal: 16, paddingBottom: 16, flexGrow: 1 },
-  row: { paddingVertical: 16, minHeight: 64, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
+  noteHeading: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  list: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg, flexGrow: 1 },
+  row: { paddingVertical: SPACE.lg, minHeight: 64, borderBottomWidth: StyleSheet.hairlineWidth, gap: SPACE.sm },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   body: { fontSize: TYPE.body },
   caption: { fontSize: TYPE.caption },
-  empty: { fontSize: TYPE.body, textAlign: 'center', paddingVertical: 32 },
+  empty: { fontSize: TYPE.body, textAlign: 'center', paddingVertical: SPACE.xxl },
 });

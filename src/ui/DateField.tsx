@@ -4,6 +4,7 @@ import { formatDate, fromIsoDate, toIsoDate } from '../time/dates';
 import { Button } from './Button';
 import { Field } from './Field';
 import { RetroIconName } from './RetroIcon';
+import { SPACE } from './theme';
 
 // An optional calendar date, picked with the system date picker. `value` is YYYY-MM-DD or null.
 export function DateField({
@@ -71,5 +72,5 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, flexWrap: 'wrap' },
 });

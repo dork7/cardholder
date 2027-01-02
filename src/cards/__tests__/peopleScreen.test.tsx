@@ -4,6 +4,8 @@ import PeopleScreen from '../../../app/people';
 import { Person } from '../types';
 import { makeCard } from '../../../test/fixtures';
 import { strings } from '../../strings';
+
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
 const mockDrawProfile = jest.fn();
 jest.mock('../../profiles/drawCard', () => ({ drawCard: (...args: unknown[]) => mockDrawProfile(...args) }));
 

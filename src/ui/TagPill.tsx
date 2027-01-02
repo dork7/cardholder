@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { strings } from '../strings';
 import { Text } from './Text';
-import { RADIUS, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 
 interface Props {
   tag: string;
@@ -52,8 +52,8 @@ export function AddTagPill({ onPress }: { onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  pill: { borderRadius: RADIUS.sm, paddingHorizontal: 12, paddingVertical: 5, maxWidth: '100%', overflow: 'hidden', justifyContent: 'center' },
-  add: { borderWidth: 1, paddingVertical: 4 },
+  pill: { borderRadius: RADIUS.sm, paddingHorizontal: SPACE.md, paddingVertical: 5, maxWidth: '100%', overflow: 'hidden', justifyContent: 'center' },
+  add: { borderWidth: 1, paddingVertical: SPACE.xs },
   // The × fills the pill's height, so the pill is 44 pt tall and the name sits left of it.
   removable: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingRight: 0 },
   name: { flexShrink: 1 },

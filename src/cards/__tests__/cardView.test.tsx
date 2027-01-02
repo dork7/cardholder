@@ -8,6 +8,8 @@ import CardView from '../../../app/card/[id]';
 import { createUndo, Removal } from '../../app/undo';
 import { PdfUnavailableError } from '../../share/pdfUnavailable';
 import { strings } from '../../strings';
+
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockRefresh = jest.fn(() => Promise.resolve());

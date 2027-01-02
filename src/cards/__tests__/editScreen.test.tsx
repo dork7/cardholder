@@ -7,6 +7,8 @@ import { Removal } from '../../app/undo';
 import { strings } from '../../strings';
 import { setPendingShared, takePendingShared } from '../../share/sharedIn';
 
+jest.mock('../../ui/dialog', () => require('../../../test/dialogAsAlert').dialogAsAlert());
+
 let mockParams: { id: string; space?: string } = { id: 'new' };
 const mockPush = jest.fn();
 const mockBack = jest.fn();

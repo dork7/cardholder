@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { strings } from '../strings';
 import { Button } from './Button';
 import { LiveText } from './LiveText';
-import { useTheme } from './theme';
+import { SPACE, useTheme } from './theme';
 
 export function LibrarySelectionBar({ count, allPinned, busy, clear, pin, tag, move, remove, share, testID, deleteID }: {
   count: number;
@@ -36,6 +36,6 @@ export function LibrarySelectionBar({ count, allPinned, busy, clear, pin, tag, m
 }
 
 const styles = StyleSheet.create({
-  bar: { gap: 8, padding: 16 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  bar: { gap: SPACE.sm, padding: SPACE.lg },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACE.sm },
 });

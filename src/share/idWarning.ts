@@ -1,6 +1,6 @@
-import { Alert } from 'react-native';
 import { Settings } from '../storage/settings';
 import { strings } from '../strings';
+import { dialog } from '../ui/dialog';
 
 // Whether sharing an ID asks first. On until turned off: only a stored '0' skips the warning.
 export async function loadWarnIdShare(settings: Settings): Promise<boolean> {
@@ -28,7 +28,7 @@ export function confirmIdShare(options: {
     void go();
     return;
   }
-  Alert.alert(title, body, [
+  dialog.alert(title, body, [
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.idShare.share, onPress: () => void go() },
     {

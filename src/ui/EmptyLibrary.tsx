@@ -3,7 +3,7 @@ import { strings } from '../strings';
 import { Button } from './Button';
 import { RetroIcon } from './RetroIcon';
 import { Text } from './Text';
-import { RADIUS, TRACKING, TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TRACKING, TYPE, useTheme } from './theme';
 
 // The first-run hero: the encryption promise and the one thing to do next. With `onAdd` it carries
 // the add action itself (Home); without, it points to the + button (Documents).
@@ -22,7 +22,7 @@ export function EmptyLibrary({ onAdd }: { onAdd?: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  empty: { alignItems: 'center', gap: 12 },
+  empty: { alignItems: 'center', gap: SPACE.md },
   icon: { width: 124, height: 124, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: TYPE.title, fontWeight: '700', letterSpacing: TRACKING.tight, textAlign: 'center' },
   promise: { fontSize: TYPE.body, textAlign: 'center' },

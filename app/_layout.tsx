@@ -15,6 +15,8 @@ import { removeModelFiles } from '../src/app/removeModelFiles';
 import { AppLockGate } from '../src/security/AppLockGate';
 import { ShareInReceiver } from '../src/share/ShareInReceiver';
 import { BootScreen } from '../src/app/BootScreen';
+import { DialogHost, NoticeHost } from '../src/ui/dialog';
+import { ScreenHeader } from '../src/ui/ScreenHeader';
 import { CrashPrompt } from '../src/diagnostics/CrashPrompt';
 import { ErrorBoundary } from '../src/diagnostics/ErrorBoundary';
 import { installDiagnostics } from '../src/diagnostics/install';
@@ -48,6 +50,8 @@ export default function RootLayout() {
           <RootNavigator />
         </AppProvider>
       </ErrorBoundary>
+      <DialogHost />
+      <NoticeHost />
       <PrivacyShield />
     </GestureHandlerRootView>
   );
@@ -66,8 +70,11 @@ function RootNavigator() {
       <Stack
         screenOptions={{
           animation: reduceMotion ? 'none' : 'default',
-          headerStyle: { backgroundColor: theme.surface },
-          headerTintColor: theme.text,
+          // One header for every pushed screen: the app's own, not the native top bar (audit UX-15).
+          header: ({ options, back, navigation }) => (
+            <ScreenHeader title={typeof options.title === 'string' ? options.title : ''} insetTop
+              onBack={back ? () => navigation.goBack() : undefined} />
+          ),
           contentStyle: { backgroundColor: theme.bg },
         }}
       >

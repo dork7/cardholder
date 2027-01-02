@@ -9,7 +9,7 @@ import { strings } from '../../src/strings';
 import { Button } from '../../src/ui/Button';
 import { Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { useTheme } from '../../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../../src/ui/theme';
 
 // Display only. QR generation is local JS + SVG; no payload is sent to a service.
 export default function ProfileQr() {
@@ -40,9 +40,9 @@ export default function ProfileQr() {
 }
 
 const styles = StyleSheet.create({
-  content: { flex: 1, justifyContent: 'center', padding: 16 },
-  panel: { padding: 24, alignItems: 'center', gap: 20 },
-  title: { fontSize: 24, fontWeight: '700' },
-  code: { padding: 12, backgroundColor: '#FFFFFF' },
-  hint: { fontSize: 14, textAlign: 'center' },
+  content: { flex: 1, justifyContent: 'center', padding: SPACE.lg },
+  panel: { padding: SPACE.xl, alignItems: 'center', gap: 20 },
+  title: { fontSize: TYPE.headline, fontWeight: '700' },
+  code: { padding: SPACE.md, backgroundColor: '#FFFFFF' },
+  hint: { fontSize: TYPE.secondary, textAlign: 'center' },
 });

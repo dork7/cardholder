@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { strings } from '../strings';
 import { RetroIcon } from '../ui/RetroIcon';
 import { Text } from '../ui/Text';
-import { RADIUS, TYPE, useTheme } from '../ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../ui/theme';
 
 // Accept only titles and opaque IDs: a home tile must never derive a preview from note text.
 export function PinnedNotes({ notes, compact = false, onOpen }: {
@@ -31,9 +31,9 @@ export function PinnedNotes({ notes, compact = false, onOpen }: {
 }
 
 const styles = StyleSheet.create({
-  tiles: { gap: 12 },
-  strip: { flexGrow: 0, marginBottom: 12 },
-  tile: { minHeight: 72, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.sm },
+  tiles: { gap: SPACE.md },
+  strip: { flexGrow: 0, marginBottom: SPACE.md },
+  tile: { minHeight: 72, padding: SPACE.lg, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.sm },
   compact: { width: 200 },
-  words: { flex: 1, gap: 4 },
+  words: { flex: 1, gap: SPACE.xs },
 });

@@ -7,7 +7,7 @@ import { Button } from '../src/ui/Button';
 import { LiveText } from '../src/ui/LiveText';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TRACKING, TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TRACKING, TYPE, useTheme } from '../src/ui/theme';
 
 export default function TipScreen() {
   const router = useRouter();
@@ -48,8 +48,8 @@ export default function TipScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16 },
-  panel: { padding: 20, gap: 16 },
+  content: { padding: SPACE.lg },
+  panel: { padding: 20, gap: SPACE.lg },
   title: { fontSize: TYPE.section, fontWeight: '700', letterSpacing: TRACKING.tight },
   body: { fontSize: TYPE.body },
 });

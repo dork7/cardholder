@@ -15,7 +15,8 @@ import { Field, useInputStyle } from '../src/ui/Field';
 import { KeyboardAvoid } from '../src/ui/KeyboardAvoid';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
+import { dialog } from '../src/ui/dialog';
 
 export default function PeopleScreen() {
   const { cards, people, services, refresh } = useApp();
@@ -58,7 +59,7 @@ export default function PeopleScreen() {
     } catch { setError(strings.people.changeFailed); }
     finally { setBusy(false); }
   };
-  const remove = (person: Person) => Alert.alert(strings.people.deleteTitle(person.name),
+  const remove = (person: Person) => dialog.alert(strings.people.deleteTitle(person.name),
     profileOf(cards, person.id) ? strings.people.deleteWithProfileBody : strings.people.deleteBody, [
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.common.delete, style: 'destructive', onPress: () => {
@@ -111,9 +112,9 @@ function ProfileButton({ profileId, personId, onOpen, onCreate }: { profileId?: 
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16 },
-  panel: { padding: 16, gap: 12 },
-  editor: { gap: 12 },
-  actions: { flexDirection: 'row', gap: 8 },
+  content: { padding: SPACE.lg, gap: SPACE.lg },
+  panel: { padding: SPACE.lg, gap: SPACE.md },
+  editor: { gap: SPACE.md },
+  actions: { flexDirection: 'row', gap: SPACE.sm },
   capture: { position: 'absolute', top: -10000 },
 });

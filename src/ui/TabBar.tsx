@@ -7,7 +7,7 @@ import { NOTES_ENABLED } from '../config';
 import { strings } from '../strings';
 import { Fab, FabProps } from './Fab';
 import { Text } from './Text';
-import { TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 import { RetroIcon, RetroIconName } from './RetroIcon';
 
 export type TabKey = 'home' | 'documents' | 'notes' | 'spaces' | 'settings';
@@ -111,19 +111,19 @@ export function TabBar({ active, action }: Props) {
 }
 
 const styles = StyleSheet.create({
-  dock: { paddingTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dock: { paddingTop: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: 10 },
   bar: {
     flex: 1,
-    borderRadius: 999,
+    borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,
     padding: PAD,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: SPACE.xs,
     shadowOpacity: 0, elevation: 0,
   },
   tabs: { alignSelf: 'stretch', flexDirection: 'row', gap: TAB_GAP, flex: 1 },
-  chip: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 999 },
-  tab: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  chip: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: RADIUS.pill },
+  tab: { flex: 1, minHeight: 48, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', gap: SPACE.xxs },
   caption: { fontSize: TYPE.caption, textAlign: 'center' },
 });

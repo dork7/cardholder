@@ -18,7 +18,7 @@ import { ChipRow } from '../src/ui/ChipRow';
 import { Screen } from '../src/ui/Surface';
 import { TabBar } from '../src/ui/TabBar';
 import { Text } from '../src/ui/Text';
-import { RADIUS, TYPE, useTheme } from '../src/ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../src/ui/theme';
 import { UndoBar } from '../src/ui/UndoBar';
 import { EmptyLibrary } from '../src/ui/EmptyLibrary';
 
@@ -80,7 +80,7 @@ export default function Home() {
       <ShowcaseSearchButton />
       <ShowcaseIcon icon="settings" label={strings.home.settings} onPress={() => router.push('/settings')} />
     </View>
-    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 }]} testID="showcase-home">
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: SPACE.xl }]} testID="showcase-home">
       {pdfBackfill && <View style={styles.panel}>
         <Text style={{ color: theme.text }}>{strings.home.backfillProgress(pdfBackfill.done, pdfBackfill.total)}</Text>
         <Button variant="secondary" label={strings.common.cancel} onPress={stopPdfBackfill} testID="backfill-cancel" />
@@ -113,12 +113,12 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: SPACE.lg, paddingVertical: 14, gap: SPACE.sm },
   brandMark: { width: 34, height: 34, marginEnd: 3 },
-  brandDot: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
+  brandDot: { position: 'absolute', width: 10, height: 10, borderRadius: RADIUS.pill },
   brand: { flex: 1, minWidth: 106 },
   brandName: { fontWeight: '700', fontSize: TYPE.section, letterSpacing: -0.4 },
-  content: { padding: PAGE_INSET, paddingTop: 0, gap: 16, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
-  hero: { paddingVertical: 24 },
-  panel: { borderRadius: RADIUS.lg, borderWidth: 1, padding: 16, gap: 4 },
+  content: { padding: PAGE_INSET, paddingTop: 0, gap: SPACE.lg, width: '100%', maxWidth: HOME_MAX_WIDTH, alignSelf: 'center' },
+  hero: { paddingVertical: SPACE.xl },
+  panel: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACE.lg, gap: SPACE.xs },
 });

@@ -13,7 +13,7 @@ import { ChipRow } from '../src/ui/ChipRow';
 import { LiveText } from '../src/ui/LiveText';
 import { Panel, Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 
 const s = strings.emergency;
 const labels: Record<EmergencyField, string> = {
@@ -145,10 +145,10 @@ export default function EmergencySettings() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16 },
-  panel: { padding: 16, gap: 8 },
+  content: { padding: SPACE.lg, gap: SPACE.lg },
+  panel: { padding: SPACE.lg, gap: SPACE.sm },
   heading: { fontSize: TYPE.section, fontWeight: '700' },
-  actions: { gap: 8 },
-  field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 },
+  actions: { gap: SPACE.sm },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: SPACE.md },
   fieldLabel: { flex: 1 },
 });

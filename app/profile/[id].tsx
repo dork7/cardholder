@@ -24,7 +24,7 @@ import { showError } from '../../src/ui/errorAlert';
 import { Field, useInputStyle } from '../../src/ui/Field';
 import { ActionFooter, Panel, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { useTheme } from '../../src/ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../../src/ui/theme';
 import { useConfirmDiscard } from '../../src/ui/useConfirmDiscard';
 import { KeyboardAvoid } from '../../src/ui/KeyboardAvoid';
 
@@ -178,7 +178,7 @@ export default function ProfileForm() {
     return (
       <Screen style={styles.content}>
         <Panel style={styles.group}>
-          <Text style={{ color: theme.text, fontSize: 18 }}>{strings.edit.notFound}</Text>
+          <Text style={{ color: theme.text, fontSize: TYPE.section }}>{strings.edit.notFound}</Text>
         </Panel>
       </Screen>
     );
@@ -279,7 +279,7 @@ export default function ProfileForm() {
         <Stack.Screen options={{ title: isNew ? strings.profiles.newTitle : strings.profiles.editTitle }} />
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.preview}>
-            <Text style={{ color: theme.muted, fontSize: 14 }}>{strings.profiles.preview}</Text>
+            <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>{strings.profiles.preview}</Text>
             <ProfileCard ref={cardView} name={name || strings.people.name} profile={details} now={new Date()} photo={photo?.jpegBase64} />
           </View>
           <Panel style={styles.group}>
@@ -293,9 +293,9 @@ export default function ProfileForm() {
               {photo && <Button variant="danger" label={strings.profiles.removePhoto} onPress={() => { photoEdited.current = true; setPhoto(null); setPhotoChange(null); }} testID="profile-photo-remove" />}
             </Field>
             <Field label={strings.profiles.person} error={error ?? undefined}>
-              {!isNew && <Text style={{ color: theme.text, fontSize: 16 }} testID="profile-person">{chosen?.name}</Text>}
+              {!isNew && <Text style={{ color: theme.text, fontSize: TYPE.body }} testID="profile-person">{chosen?.name}</Text>}
               {isNew && <>
-                <Text style={{ color: theme.muted, fontSize: 14 }}>{strings.profiles.personHint}</Text>
+                <Text style={{ color: theme.muted, fontSize: TYPE.secondary }}>{strings.profiles.personHint}</Text>
                 <ChipRow chips={personChips} accessibilityLabel={strings.profiles.person} />
                 {draft.newName !== null && (
                   <TextInput value={draft.newName} onChangeText={(newName) => update({ newName })} maxLength={PERSON_NAME_MAX_LENGTH} autoFocus
@@ -358,7 +358,7 @@ export default function ProfileForm() {
             <SpaceField value={draft.spaceId} onChange={(spaceId) => update({ spaceId })} />
           </Panel>
         </ScrollView>
-        <ActionFooter style={[styles.inset, { paddingBottom: 8 + insets.bottom }]} testID="profile-footer">
+        <ActionFooter style={[styles.inset, { paddingBottom: SPACE.sm + insets.bottom }]} testID="profile-footer">
           <View style={styles.bar}>
             <View style={styles.action}>
               <Button variant="secondary" label={strings.common.close} onPress={() => router.back()} testID="close-profile" />
@@ -375,16 +375,16 @@ export default function ProfileForm() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  preview: { alignItems: 'center', gap: 8 },
-  group: { padding: 16, gap: 20 },
-  inset: { paddingHorizontal: 16, paddingTop: 8 },
-  bar: { flexDirection: 'row', gap: 12 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
+  preview: { alignItems: 'center', gap: SPACE.sm },
+  group: { padding: SPACE.lg, gap: 20 },
+  inset: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm },
+  bar: { flexDirection: 'row', gap: SPACE.md },
   action: { flex: 1 },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   entryInput: { flex: 1 },
-  contact: { gap: 8, paddingVertical: 8 },
-  contactActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  photoPreview: { width: 80, height: 80, borderRadius: 40 },
-  photoActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  contact: { gap: SPACE.sm, paddingVertical: SPACE.sm },
+  contactActions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
+  photoPreview: { width: 80, height: 80, borderRadius: RADIUS.pill },
+  photoActions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
 });

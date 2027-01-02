@@ -238,6 +238,7 @@ Each entry lists its location (file:line), its screenshot evidence, the current 
 - On Documents, the appearance toggle is a rounded square between two circles ([07](qa/ui-ux-audit-2027-01-01/07-after-save.jpg)).
 - About 360 literal padding and margin values, 31 literal `fontSize` values and 11 literal radii bypass tokens. Examples: `src/ui/Button.tsx:85`, `src/ui/Field.tsx:37-40`, `app/card/[id].tsx:570`, and a shadow colour left over from the blue theme at `app/documents.tsx:574`.
 - **Recommendation:** see §9.
+- **Status (#240 phase 3):** Implemented. Every stack screen now draws the app's own compact header (`src/ui/ScreenHeader.tsx`: round back button, title, on the page colour) instead of the native Material bar; root screens use its large variant, and the card viewer uses the compact one. The appearance toggle is now a 48 dp circle like its neighbours. Token migration: see §9. Verified: Jest (`ScreenHeader.test.tsx`, `homeScreen.test.tsx`). Not checked on the emulator, because it would not boot (see the phase 3 PR).
 
 ### UX-16 · Long lists are not virtualized; thumbnails are oversized; the image cache never evicts — P2 · M · Hypothesis (code only)
 - **Where:**
@@ -343,16 +344,23 @@ Based on runtime screenshots, the uiautomator tree, and code. **TalkBack was not
 ## 9. Design system recommendations
 
 1. **Pick one canonical source** (Swiss skill, design.md Showcase, or the shipped cream/teal/orange) and update the other two to match. Until then, every contributor gets conflicting guidance.
+   - **Status (#240 phase 3):** Skipped, needs the owner's choice; asked on [#240](https://github.com/dork7/cardholder/issues/240#issuecomment-8301069318). Meanwhile the shipped theme is the reference.
 2. **Add spacing tokens** (`SPACE = {xs:4, sm:8, md:12, lg:16, xl:24, xxl:32}`) and migrate the about 360 literal values screen by screen.
+   - **Status (#240 phase 3):** Implemented. `SPACE` (with `xxs: 2`) is in `theme.ts`; 288 on-scale padding, margin and gap literals in `app/` and `src/` now use it. 43 off-scale values (6, 10, 14, 18 and similar) stay literal on purpose, for optical alignment; moving them onto the scale would change layout and is left for screen-by-screen review with screenshots.
 3. **Finish the type tokens:**
    - Replace the 31 literal `fontSize` values, including `Button.tsx:85` (18) and `Field.tsx:37-40`, with `TYPE` roles.
    - Add a `TYPE.button` role.
+   - **Status (#240 phase 3):** Implemented. `TYPE.button` (18) and `TYPE.headline` (24) added; no literal `fontSize` is left except the profile card's own printed-card sizes, named in `CARD_TYPE` (`src/profiles/ProfileCard.tsx`). The viewer's Markdown text moved from 13 to `TYPE.caption` (12). Literal radii now use `RADIUS` (`none`, `xs`, `pill` added; circles use `pill`, 3 dp thumbnails use `xs`).
 4. **Colour roles:**
    - Primary buttons should use `theme.onAction`, and the action colour should pass 4.5:1 with it (UX-08).
    - Remove the `#314570` leftover at `documents.tsx:574`.
+   - **Status (#240 phase 3):** Implemented. `onAction` landed in phase 2; the `#314570` shadow on the Documents search field is now `SHADOW.soft` (flat, like every other surface).
 5. **One header component** for all screens (custom large title on roots, a compact variant on pushed screens, the same back affordance), replacing the mix of native and custom headers.
+   - **Status (#240 phase 3):** Implemented. `ScreenHeader` (large and compact) is the header for the root showcase screens, every Stack screen (through `screenOptions.header` in `app/_layout.tsx`) and the card viewer.
 6. **One sheet primitive.** Merge `Sheet` and `BottomSheet`. Replace the remaining confirm-style native `Alert`s with `ConfirmSheet`, and success alerts with a snackbar component (the Undo bar is a good base).
+   - **Status (#240 phase 3):** Implemented. `Sheet` is merged into `BottomSheet` (titled: header with Close and scrolling content; untitled: menus, tags, sort). Confirm-style `Alert.alert` calls now use `dialog.alert` (same arguments), drawn by `DialogHost` as a bottom sheet with the Cancel choice first; closing the sheet counts as Cancel. Success alerts (backup saved, Drive backup saved or switched, export done, clean restore) are a top snackbar via `notify`. Error-only alerts, and a restore that skipped some files, stay system alerts. Verified: Jest (`dialog.test.tsx`, `BottomSheet.test.tsx`, `BottomSheetKeyboard.test.tsx`, screen suites).
 7. **List row component** (leading icon or thumbnail, title, supporting text, trailing control) for Settings, Spaces, Search and Documents.
+   - **Status (#240 phase 3):** Implemented. `ListRow` (`src/ui/ListRow.tsx`: leading, title, supporting text, chevron or a separate trailing control, 56 dp minimum) is used by Documents rows, Space and Home rows (with Pin), Search results and the Settings links (which were secondary buttons). Verified: Jest (`ListRow.test.tsx`, `DocumentList.test.tsx`, `spaceSelection.test.tsx`, `searchScreen.test.tsx`, `settings` suites).
 
 ---
 

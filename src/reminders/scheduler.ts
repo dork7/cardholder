@@ -1,10 +1,11 @@
 import * as Notifications from 'expo-notifications';
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { MAX_SCHEDULED_REMINDERS } from '../config';
 import { Note } from '../notes/noteStore';
 import { Card, Person } from '../cards/types';
 import { strings } from '../strings';
 import { planReminders } from './plan';
+import { dialog } from '../ui/dialog';
 
 const CHANNEL_ID = 'reminders';
 let declinedThisSession = false;
@@ -55,7 +56,7 @@ export async function explainReminderPermission(): Promise<boolean> {
   if (permission.status === 'granted') return true;
   if (declinedThisSession) return false;
   const permanent = permission.status === 'denied' && !permission.canAskAgain;
-  return new Promise((resolve) => Alert.alert(strings.reminders.permissionTitle, strings.reminders.permissionBody, [
+  return new Promise((resolve) => dialog.alert(strings.reminders.permissionTitle, strings.reminders.permissionBody, [
     { text: strings.reminders.notNow, style: 'cancel', onPress: () => { declinedThisSession = true; resolve(false); } },
     { text: permanent ? strings.reminders.openSettings : strings.reminders.allow, onPress: () => {
       if (permanent) {

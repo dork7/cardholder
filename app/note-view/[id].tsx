@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/app/AppProvider';
 import { ChecklistToggle, NoteBody } from '../../src/notes/NoteBody';
@@ -12,7 +12,8 @@ import { ShowcasePin } from '../../src/showcase/ShowcaseLibrary';
 import { RetroIcon } from '../../src/ui/RetroIcon';
 import { ActionFooter, Screen } from '../../src/ui/Surface';
 import { Text } from '../../src/ui/Text';
-import { RADIUS, TYPE, useTheme } from '../../src/ui/theme';
+import { RADIUS, SPACE, TYPE, useTheme } from '../../src/ui/theme';
+import { dialog } from '../../src/ui/dialog';
 
 export default function NoteDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,7 +43,7 @@ export default function NoteDetail() {
     } catch { setFailed(true); }
     finally { setBusy(false); }
   };
-  const remove = () => Alert.alert(strings.notes.deleteTitle, strings.notes.deleteBody, [
+  const remove = () => dialog.alert(strings.notes.deleteTitle, strings.notes.deleteBody, [
     { text: strings.common.cancel, style: 'cancel' },
     { text: strings.common.delete, style: 'destructive', onPress: () => void act(() => services.notes.remove(note.id), true) },
   ]);
@@ -76,13 +77,13 @@ export default function NoteDetail() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, gap: 16 },
+  content: { padding: 20, gap: SPACE.lg },
   missing: { padding: 20 },
   mark: { width: 64, height: 64, borderRadius: RADIUS.control, alignItems: 'center', justifyContent: 'center' },
   space: { fontSize: TYPE.secondary, fontWeight: '600' },
   title: { fontSize: TYPE.title, fontWeight: '700' },
-  footer: { padding: 12, gap: 8, flexDirection: 'row', alignItems: 'center' },
+  footer: { padding: SPACE.md, gap: SPACE.sm, flexDirection: 'row', alignItems: 'center' },
   action: { flex: 1 },
-  reminder: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  danger: { marginTop: 24, paddingTop: 24, borderTopWidth: StyleSheet.hairlineWidth },
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  danger: { marginTop: SPACE.xl, paddingTop: SPACE.xl, borderTopWidth: StyleSheet.hairlineWidth },
 });

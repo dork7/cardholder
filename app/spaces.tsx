@@ -31,7 +31,7 @@ import { showError } from '../src/ui/errorAlert';
 import { useInputStyle } from '../src/ui/Field';
 import { Screen } from '../src/ui/Surface';
 import { TabBar } from '../src/ui/TabBar';
-import { RADIUS, useTheme } from '../src/ui/theme';
+import { RADIUS, SPACE, useTheme } from '../src/ui/theme';
 import { useDebouncedQuery } from '../src/ui/useDebouncedQuery';
 
 export default function SpacesScreen() {
@@ -185,6 +185,6 @@ export default function SpacesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 24 },
-  group: { padding: 16, borderRadius: RADIUS.lg, gap: 4 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xl },
+  group: { padding: SPACE.lg, borderRadius: RADIUS.lg, gap: SPACE.xs },
 });

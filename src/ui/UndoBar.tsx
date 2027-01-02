@@ -6,7 +6,7 @@ import { Button } from './Button';
 import { showError } from './errorAlert';
 import { LiveText } from './LiveText';
 import { GlassSurface } from './Surface';
-import { TYPE, useTheme } from './theme';
+import { RADIUS, SPACE, TYPE, useTheme } from './theme';
 
 // "Deleted Passport · Undo" while a removal can still be taken back (see app/undo.ts), floating in the
 // same glass as the home dock. The message is a live region, so screen readers hear it, and Undo is a
@@ -42,15 +42,15 @@ export function UndoBar({ undo, atTop = false }: { undo: Undo; atTop?: boolean }
 
 const styles = StyleSheet.create({
   // Screen already applies the status bar inset outside its content wrapper.
-  top: { position: 'absolute', top: 0, start: 0, end: 0, zIndex: 1, borderRadius: 0 },
+  top: { position: 'absolute', top: 0, start: 0, end: 0, zIndex: 1, borderRadius: RADIUS.none },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 8,
-    paddingLeft: 16,
-    paddingRight: 8,
-    marginBottom: 8,
+    gap: SPACE.md,
+    paddingVertical: SPACE.sm,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.sm,
+    marginBottom: SPACE.sm,
   },
   message: { flex: 1, fontSize: TYPE.secondary, fontWeight: '600' },
   action: { minWidth: 96 },

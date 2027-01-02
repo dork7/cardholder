@@ -3,7 +3,7 @@ import { FlatList, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, S
 import { IMAGE_MAX_EDGE } from '../config';
 import { usePdfPages } from '../hooks/usePdf';
 import { strings } from '../strings';
-import { TYPE, useTheme } from './theme';
+import { SPACE, TYPE, useTheme } from './theme';
 import { ZoomableImage } from './ZoomableImage';
 import { LiveText } from './LiveText';
 
@@ -80,5 +80,5 @@ export function PdfPager({ pdfBase64, pageCount, name, initialPage = 0, onPageCh
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, gap: 4 },
+  fill: { flex: 1, gap: SPACE.xs },
 });

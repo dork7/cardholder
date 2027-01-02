@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { strings } from '../src/strings';
 import { Screen } from '../src/ui/Surface';
 import { Text } from '../src/ui/Text';
-import { TYPE, useTheme } from '../src/ui/theme';
+import { SPACE, TYPE, useTheme } from '../src/ui/theme';
 
 export default function PrivacyScreen() {
   const theme = useTheme();
@@ -20,6 +20,6 @@ export default function PrivacyScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
+  content: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: SPACE.xxl },
   body: { fontSize: TYPE.body, lineHeight: 24 },
 });
